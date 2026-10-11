@@ -1,0 +1,20 @@
+{
+  "name": "fedenia-cove",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=@fedenia/website",
+    "dev:website": "npm run dev --workspace=@fedenia/website",
+    "dev:booking": "npm run dev --workspace=@fedenia/booking",
+    "build": "npm run build:website && npm run build:booking",
+    "build:website": "npm run build --workspace=@fedenia/website",
+    "build:booking": "npm run build --workspace=@fedenia/booking",
+    "preview": "npm run preview --workspace=@fedenia/website",
+    "preview:booking": "npm run preview --workspace=@fedenia/booking"
+  }
+}
