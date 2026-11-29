@@ -86,10 +86,10 @@ const roomPhotos = [
         {bookingUrl ? (
           <a class="booking-cta" href={bookingUrl}>Book Now</a>
         ) : (
-          <details class="booking-preview">
-            <summary class="booking-cta">Book Now</summary>
-            <p>Online booking is coming soon.</p>
-          </details>
+          <>
+            <button class="booking-cta" type="button" aria-haspopup="dialog" aria-controls="booking-dialog" data-booking-trigger hidden>Coming soon</button>
+            <noscript><span>Booking coming soon</span></noscript>
+          </>
         )}
       </nav>
     </header>
@@ -223,6 +223,17 @@ const roomPhotos = [
         )}
       </section>
     </main>
+    {!bookingUrl && (
+      <dialog id="booking-dialog" class="booking-dialog" aria-labelledby="booking-title" aria-describedby="booking-description" data-lenis-prevent>
+        <div class="booking-dialog-content">
+          <h2 id="booking-title">Coming soon</h2>
+          <p id="booking-description">Fedenia Cove is still in development. We’ll share the opening date and booking details here when they’re ready.</p>
+          <form method="dialog">
+            <button class="dialog-close" type="submit" autofocus>Close</button>
+          </form>
+        </div>
+      </dialog>
+    )}
     <div class="footer-skyline" aria-hidden="true"></div>
     <footer class="site-footer">
       <div class="footer-grid">
@@ -454,6 +465,63 @@ const roomPhotos = [
     padding: 0;
     background: none;
     color: inherit;
+  }
+
+  :global(html.booking-dialog-open) {
+    overflow: hidden;
+    padding-inline-end: var(--booking-scrollbar-width, 0px);
+  }
+
+  :global(html.booking-dialog-open) .site-header {
+    inset-inline-end: var(--booking-scrollbar-width, 0px);
+  }
+
+  .booking-dialog {
+    inline-size: min(28rem, calc(100% - 2rem));
+    box-sizing: border-box;
+    padding: 0;
+    border: 0;
+    background: #fff;
+    color: #252c30;
+    box-shadow: 0 1rem 4rem rgb(8 31 58 / 30%);
+  }
+
+  .booking-dialog::backdrop {
+    background: rgb(8 31 58 / 62%);
+  }
+
+  .booking-dialog-content {
+    padding: clamp(1.5rem, 5vw, 2.25rem);
+  }
+
+  .booking-dialog h2 {
+    margin: 0;
+    color: var(--santorini-blue);
+    font: 400 clamp(1.75rem, 5vw, 2.25rem)/1.15 Zodiak, Georgia, serif;
+  }
+
+  .booking-dialog p {
+    margin: 0.75rem 0 1.5rem;
+    line-height: 1.5;
+  }
+
+  .dialog-close {
+    min-block-size: 2.75rem;
+    padding-inline: 1.25rem;
+    border: 0;
+    background: var(--santorini-blue);
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .dialog-close:hover {
+    background: #102c48;
+  }
+
+  .dialog-close:focus-visible {
+    outline: 2px solid var(--santorini-blue);
+    outline-offset: 3px;
   }
 
   .footer-skyline {
@@ -918,12 +986,17 @@ const roomPhotos = [
     border: 1px solid rgb(255 255 255 / 70%);
     background-color: rgb(8 31 58 / 30%);
     color: inherit;
+    font-family: inherit;
     font-size: 1.0625rem;
     line-height: 1.25;
     text-decoration: none;
     text-shadow: none;
     white-space: nowrap;
     cursor: pointer;
+  }
+
+  .booking-cta[hidden] {
+    display: none;
   }
 
   .booking-cta:hover {
@@ -1051,6 +1124,29 @@ const roomPhotos = [
 
   gsap.registerPlugin(ScrollTrigger);
 
+  const bookingDialog = document.querySelector<HTMLDialogElement>('#booking-dialog');
+  let smoothScroll: Lenis | undefined;
+  if (bookingDialog) {
+    const root = document.documentElement;
+    document.querySelectorAll<HTMLButtonElement>('[data-booking-trigger]').forEach(trigger => {
+      trigger.addEventListener('click', () => {
+        root.style.setProperty('--booking-scrollbar-width', `${innerWidth - root.clientWidth}px`);
+        root.classList.add('booking-dialog-open');
+        bookingDialog.showModal();
+        smoothScroll?.stop();
+      });
+      trigger.hidden = false;
+    });
+    bookingDialog.addEventListener('close', () => {
+      smoothScroll?.start();
+      root.classList.remove('booking-dialog-open');
+      root.style.removeProperty('--booking-scrollbar-width');
+    });
+    bookingDialog.addEventListener('click', event => {
+      if (event.target === bookingDialog) bookingDialog.close();
+    });
+  }
+
   const header = document.querySelector<HTMLElement>('.site-header')!;
   const hero = document.querySelector<HTMLElement>('.hero-stage')!;
   let heroBottom = 0;
@@ -1127,6 +1223,8 @@ const roomPhotos = [
     const [greeting, title, supportingCopy] = introText;
 
     const lenis = new Lenis({ autoRaf: false, lerp: 0.11 });
+    smoothScroll = lenis;
+    if (bookingDialog?.open) lenis.stop();
     const tick = (seconds: number) => lenis.raf(seconds * 1000);
     lenis.on('scroll', ScrollTrigger.update);
     gsap.ticker.add(tick);
@@ -1231,6 +1329,7 @@ const roomPhotos = [
       gsap.ticker.remove(playEntrance);
       gsap.ticker.remove(tick);
       lenis.destroy();
+      smoothScroll = undefined;
     };
   });
 </script>
