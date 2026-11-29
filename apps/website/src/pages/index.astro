@@ -1,9 +1,1260 @@
+---
+import 'lenis/dist/lenis.css';
+import '../styles/tailwind.css';
+import { getImage } from 'astro:assets';
+import heroPhoto from '../assets/hero-resort-render.webp';
+import santoriniSunset from '../assets/santorini-sunset.png';
+import santoriniBlueHour from '../assets/santorini-blue-hour.png';
+import stayInterior from '../assets/stay-interior.webp';
+import stayTerrace from '../assets/stay-terrace.webp';
+import loungeCeiling from '../assets/lounge-ceiling.webp';
+import guestRoomDaylight from '../assets/guest-room-daylight.webp';
+import guestRoomSittingArea from '../assets/guest-room-sitting-area.webp';
+
+const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim();
+const heroWidths = [960, 1448, 2172];
+const heroSizes = `max(100vw, ${(100 * heroPhoto.width / heroPhoto.height).toFixed(2)}dvh)`;
+const heroVariants = await Promise.all(
+  heroWidths.map(width => getImage({ src: heroPhoto, width, format: 'webp', quality: 90 })),
+);
+const heroFallback = heroVariants[1].src;
+const heroVariantSources = heroVariants.map((image, index) => `${image.src} ${heroWidths[index]}w`);
+const mobileHeroSrcSet = heroVariantSources.join(', ');
+const heroSrcSet = [
+  ...heroVariantSources,
+  `${heroPhoto.src} ${heroPhoto.width}w`,
+].join(', ');
+const roomPhotos = [
+  {
+    image: loungeCeiling,
+    type: 'Cove Suite',
+    nightlyRate: 6500,
+    description: 'An arched lounge opens onto a balcony overlooking the sea.',
+    alt: 'A warm, arched lounge with a sea view beyond its open balcony doors',
+    position: '60% center',
+  },
+  {
+    image: guestRoomDaylight,
+    type: 'Classic Room',
+    nightlyRate: 3200,
+    description: 'A bright white room with striped linens and an open doorway.',
+    alt: 'A white guest room with striped bedding beside an open doorway',
+    position: '73% center',
+  },
+  {
+    image: guestRoomSittingArea,
+    type: 'Deluxe Room',
+    nightlyRate: 4800,
+    description: 'A softly lit bedroom with an adjoining sitting area.',
+    alt: 'A guest room with a tufted headboard and an adjoining sitting area',
+    position: '36% center',
+  },
+];
+const roomRate = new Intl.NumberFormat('en-PH', {
+  style: 'currency',
+  currency: 'PHP',
+  maximumFractionDigits: 0,
+});
+---
+
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Blank Website</title>
+    <title>Fedenia Cove</title>
+    <link rel="icon" type="image/svg+xml" href="/brand/working-logo/emblem.svg" />
+    <link rel="preconnect" href="https://api.fontshare.com" />
+    <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin="anonymous" />
+    <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f%5B%5D=zodiak%40400&amp;display=swap" />
+    <script is:inline>
+      if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+        const root = document.documentElement;
+        root.classList.add('hero-motion-pending');
+        setTimeout(() => root.classList.remove('hero-motion-pending'), 2500);
+      }
+    </script>
   </head>
-  <body></body>
+  <body>
+    <header class="site-header">
+      <nav class="site-nav" aria-label="Main navigation">
+        <a class="site-home" href="/" aria-label="Fedenia Cove home">
+          <img class="site-logo" src="/brand/working-logo/emblem.svg" alt="" width="972" height="962" />
+        </a>
+        <div class="site-nav-actions">
+          <a class="site-nav-link" href="#stay">Stay</a>
+          {bookingUrl ? (
+            <a class="booking-cta" href={bookingUrl}>Book Now</a>
+          ) : (
+            <details class="booking-preview">
+              <summary class="booking-cta">Book Now</summary>
+              <p>Online booking is coming soon.</p>
+            </details>
+          )}
+        </div>
+      </nav>
+    </header>
+    <main>
+      <div id="about" class="hero-stage" style={`--hero-image-ratio: ${heroPhoto.width} / ${heroPhoto.height}`}>
+        <picture class="hero-image">
+          <source media="(max-width: 42rem)" srcset={mobileHeroSrcSet} sizes={heroSizes} />
+          <img
+            src={heroFallback}
+            srcset={heroSrcSet}
+            sizes={heroSizes}
+            alt="Concept rendering of Fedenia Cove with whitewashed buildings, blue domes, and a pool"
+            width={heroPhoto.width}
+            height={heroPhoto.height}
+            fetchpriority="high"
+          />
+        </picture>
+        <picture class="hero-foreground" aria-hidden="true">
+          <source media="(max-width: 42rem)" srcset={mobileHeroSrcSet} sizes={heroSizes} />
+          <img src={heroFallback} srcset={heroSrcSet} sizes={heroSizes} alt="" width={heroPhoto.width} height={heroPhoto.height} />
+        </picture>
+        <section class="hero-copy" aria-labelledby="welcome-title">
+          <h1 id="welcome-title">
+            <span class="hero-greeting" data-hero-intro>Welcome to</span>
+            <span class="hero-name" data-hero-intro>Fedenia Cove</span>
+          </h1>
+          <div class="hero-actions" data-hero-intro>
+            <p class="hero-tagline">Themed Resort, Minglanilla</p>
+            <p class="hero-description">Discover a Santorini-inspired retreat in Minglanilla, Cebu, where whitewashed architecture and blue domes set the scene for a slower pace.</p>
+          </div>
+        </section>
+      </div>
+      <section id="stay" class="stay-section" aria-labelledby="stay-title">
+        <div class="stay-layout">
+          <div class="stay-copy">
+            <h2 id="stay-title" data-reveal-title>Staying at <span>Fedenia Cove</span></h2>
+            <p>Take your time over a morning coffee, spend the afternoon in good company, and leave a little room for doing nothing. Fedenia Cove brings a touch of Santorini to Minglanilla, Cebu.</p>
+          </div>
+          <figure class="stay-photos" data-reveal-photos>
+            <div class="stay-photo">
+              <img
+                src={stayTerrace.src}
+                width={stayTerrace.width}
+                height={stayTerrace.height}
+                alt="A whitewashed terrace with a plunge pool and a view of the sea at dusk"
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+            <div class="stay-photo stay-photo--offset">
+              <img
+                src={stayInterior.src}
+                width={stayInterior.width}
+                height={stayInterior.height}
+                alt="An arched lounge with soft lighting and doors opening onto a sea-facing balcony"
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+          </figure>
+        </div>
+        <div id="evenings" class="stay-layout stay-layout--evening">
+          <div class="stay-copy">
+            <h3 data-reveal-title>Evenings at the Cove</h3>
+            <p>As the light fades, settle into the lounge and let the conversation run a little longer. It’s the kind of evening you don’t need to plan.</p>
+          </div>
+          <figure class="stay-photos" data-reveal-photos>
+            <div class="stay-photo">
+              <img
+                src={santoriniSunset.src}
+                width={santoriniSunset.width}
+                height={santoriniSunset.height}
+                alt="Golden lights on Santorini’s cliffside terraces under a pink sunset"
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+            <div class="stay-photo stay-photo--offset">
+              <img
+                src={santoriniBlueHour.src}
+                width={santoriniBlueHour.width}
+                height={santoriniBlueHour.height}
+                alt="Whitewashed buildings and warm path lights along Santorini’s cliffs at blue hour"
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+          </figure>
+        </div>
+      </section>
+      <section id="rooms" class="rooms-section" aria-label="Rooms and rates">
+        <div class="lounge-scene">
+          <div id="room-gallery" class="room-gallery" role="region" aria-label="Room photos" tabindex="0" data-lenis-prevent-horizontal>
+            {roomPhotos.map(({ image, type, nightlyRate, description, alt, position }) => (
+              <img
+                src={image.src}
+                width={image.width}
+                height={image.height}
+                alt={alt}
+                data-room-type={type}
+                data-room-rate={roomRate.format(nightlyRate)}
+                data-room-description={description}
+                style={`object-position: ${position}`}
+                loading="lazy"
+                decoding="async"
+              />
+            ))}
+          </div>
+          <div class="room-rates-card">
+            <div aria-live="polite" aria-atomic="true">
+              <h2 class="room-type">{roomPhotos[0].type}</h2>
+              <p class="room-description">{roomPhotos[0].description}</p>
+              <p><span class="room-rate-amount">{roomRate.format(roomPhotos[0].nightlyRate)}</span> / night</p>
+            </div>
+            {bookingUrl && (
+              <a class="booking-cta" href={bookingUrl}>Check availability</a>
+            )}
+            <div class="room-gallery-controls" role="group" aria-label="Room photo controls" hidden>
+              <button type="button" aria-label="Previous room photo" aria-controls="room-gallery" aria-disabled="true">←</button>
+              <span class="room-gallery-position">1 / {roomPhotos.length}</span>
+              <button type="button" aria-label="Next room photo" aria-controls="room-gallery">→</button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="book" class="closing-cta" aria-labelledby="closing-title">
+        <h2 id="closing-title">Make time for the Cove.</h2>
+        <p>Spend a few unhurried days in Minglanilla, Cebu.</p>
+        {bookingUrl ? (
+          <a class="booking-cta" href={bookingUrl}>Book your stay</a>
+        ) : (
+          <details class="booking-preview">
+            <summary class="booking-cta">Book your stay</summary>
+            <p>Online booking is coming soon.</p>
+          </details>
+        )}
+      </section>
+    </main>
+    <div class="footer-skyline" aria-hidden="true"></div>
+    <footer class="site-footer">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="footer-home" href="/">
+            <img src="/brand/working-logo/emblem.svg" alt="" width="972" height="962" />
+            <span>Fedenia Cove</span>
+          </a>
+          <p>A Santorini-inspired retreat in Cebu for unhurried days and evenings together.</p>
+        </div>
+        <nav aria-labelledby="footer-explore">
+          <h2 id="footer-explore">Explore</h2>
+          <ul>
+            <li><a href="#about">About us</a></li>
+            <li><a href="#stay">Staying at the Cove</a></li>
+            <li><a href="#evenings">Evenings at the Cove</a></li>
+          </ul>
+        </nav>
+        <nav aria-labelledby="footer-guest-info">
+          <h2 id="footer-guest-info">Plan your stay</h2>
+          <ul>
+            <li><a href="#rooms">Rooms &amp; rates</a></li>
+            <li><a href={bookingUrl || '#book'}>Book your stay</a></li>
+            <li><a href="#contact">Contact</a></li>
+            <li>FAQs <span class="footer-status">Coming soon</span></li>
+          </ul>
+        </nav>
+        <div id="contact" class="footer-contact">
+          <h2>Contact</h2>
+          <p>Minglanilla, Cebu<br />Philippines</p>
+          <p class="footer-status">Contact details coming soon.</p>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <small>© {new Date().getFullYear()} Fedenia Cove</small>
+        <ul aria-label="Policies coming soon">
+          <li>Privacy policy</li>
+          <li>Terms &amp; conditions</li>
+          <li class="footer-status">Coming soon</li>
+        </ul>
+      </div>
+    </footer>
+  </body>
 </html>
+
+<style>
+  body {
+    --page-gutter: clamp(1.5rem, 5vw, 7rem);
+    --santorini-blue: #1256a0;
+    --footer-surface: #102c48;
+    margin: 0;
+    background: #fff;
+    font-family: system-ui, sans-serif;
+    font-weight: 400;
+  }
+
+  .stay-section {
+    scroll-margin-block-start: 4.75rem;
+    padding: clamp(2.75rem, 4vw, 5rem) var(--page-gutter);
+    background-color: #fcfaf5;
+    color: #252c30;
+  }
+
+  .rooms-section > :global(.pin-spacer) {
+    max-inline-size: 100%;
+  }
+
+  .lounge-scene {
+    position: relative;
+    display: grid;
+    align-items: end;
+    justify-items: end;
+    box-sizing: border-box;
+    /* Cap ScrollTrigger's inline width while its resize refresh is pending. */
+    max-inline-size: 100% !important;
+    min-block-size: 100vh;
+    min-block-size: 100dvh;
+    padding: clamp(1.5rem, 4vh, 3rem) var(--page-gutter);
+    overflow: clip;
+    isolation: isolate;
+    background-color: #fcfaf5;
+  }
+
+  .room-gallery {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    overflow: auto hidden;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    transform-origin: center top;
+    background-color: #a78a76;
+  }
+
+  .room-gallery[data-lenis-prevent-horizontal] {
+    overscroll-behavior: contain auto;
+  }
+
+  .room-gallery.is-scroll-driven {
+    overflow: hidden;
+    scroll-snap-type: none;
+  }
+
+  .room-gallery:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -4px;
+  }
+
+  .room-gallery img {
+    display: block;
+    flex: 0 0 100%;
+    min-inline-size: 0;
+    block-size: 100%;
+    object-fit: cover;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+
+  .room-rates-card {
+    z-index: 1;
+    box-sizing: border-box;
+    inline-size: min(100%, 24rem);
+    padding: clamp(1.25rem, 2.5vw, 2.25rem);
+    background-color: #fff;
+    color: #252c30;
+  }
+
+  .room-rates-card h2 {
+    margin: 0;
+    color: var(--santorini-blue);
+    font: 400 clamp(1.75rem, 3.2vw, 3rem)/1.1 Zodiak, Georgia, serif;
+    letter-spacing: -0.035em;
+  }
+
+  .room-rates-card p {
+    margin: 0.75rem 0 0;
+    line-height: 1.55;
+  }
+
+  .room-rates-card .room-description {
+    min-block-size: 2lh;
+    margin-block-start: 0.5rem;
+    color: #465360;
+    font-size: 0.9375rem;
+    line-height: 1.45;
+  }
+
+  .room-rate-amount {
+    font-size: 1.25rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .room-rates-card .booking-cta {
+    margin-block-start: 1rem;
+  }
+
+  .room-rates-card .booking-cta:focus-visible {
+    outline-color: var(--santorini-blue);
+  }
+
+  .room-rates-card:focus-within {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .room-gallery-controls:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    margin-block-start: 1rem;
+    color: var(--santorini-blue);
+  }
+
+  .room-gallery-controls button {
+    display: grid;
+    place-items: center;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    padding: 0;
+    border: 1px solid currentColor;
+    background: #fff;
+    color: inherit;
+    font: 1.25rem/1 system-ui, sans-serif;
+    cursor: pointer;
+  }
+
+  .room-gallery-controls button[aria-disabled='true'] {
+    color: #697480;
+    cursor: default;
+  }
+
+  .room-gallery-controls button:not([aria-disabled='true']):hover {
+    background: var(--santorini-blue);
+    color: #fff;
+  }
+
+  .room-gallery-controls button:focus-visible {
+    outline: 2px solid var(--santorini-blue);
+    outline-offset: 3px;
+  }
+
+  .room-gallery-position {
+    min-inline-size: 2.5rem;
+    text-align: center;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .closing-cta {
+    display: grid;
+    justify-items: center;
+    padding-block: clamp(4rem, 6.5vw, 7rem);
+    padding-inline: var(--page-gutter);
+    scroll-margin-block-start: 4.75rem;
+    background: #fff;
+    color: #252c30;
+    text-align: center;
+  }
+
+  .closing-cta h2 {
+    margin: 0;
+    color: var(--santorini-blue);
+    font: 400 clamp(2.25rem, 5vw, 5.5rem)/1.08 Zodiak, Georgia, serif;
+    letter-spacing: -0.04em;
+    text-wrap: balance;
+  }
+
+  .closing-cta > p {
+    max-inline-size: 46ch;
+    margin: clamp(0.875rem, 1.25vw, 1.125rem) 0 0;
+    font-size: clamp(1rem, 1.25vw, 1.125rem);
+    line-height: 1.5;
+    text-wrap: balance;
+  }
+
+  .closing-cta .booking-cta {
+    margin-block-start: 1.5rem;
+    padding-inline: 1.5rem;
+    background: var(--santorini-blue);
+    color: #fff;
+    font-family: Zodiak, Georgia, serif;
+  }
+
+  .closing-cta .booking-cta:hover {
+    background: #102c48;
+  }
+
+  .closing-cta .booking-cta:focus-visible {
+    outline-color: var(--santorini-blue);
+  }
+
+  .closing-cta .booking-preview p {
+    position: static;
+    margin: 0.75rem auto 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+  }
+
+  .footer-skyline {
+    --footer-skyline-fill: var(--footer-surface);
+    inline-size: 100%;
+    aspect-ratio: 2172 / 695;
+    margin-block-end: -1px;
+    background-color: var(--footer-skyline-fill);
+    mask: url('../assets/footer-skyline.svg') center bottom / contain no-repeat;
+  }
+
+  .site-footer {
+    padding: clamp(2.75rem, 5vw, 5rem) var(--page-gutter) 1.5rem;
+    background: var(--footer-surface);
+    color: #fff;
+  }
+
+  .footer-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) repeat(3, minmax(0, 1fr));
+    gap: clamp(1.75rem, 3.5vw, 4rem);
+    align-items: start;
+  }
+
+  .site-footer a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .site-footer a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+
+  .site-footer a:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 4px;
+  }
+
+  .footer-home {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    font: 400 clamp(1.375rem, 2vw, 2rem)/1.1 Zodiak, Georgia, serif;
+  }
+
+  .footer-home img {
+    inline-size: 2.75rem;
+    block-size: auto;
+    filter: brightness(0) invert(1);
+  }
+
+  .site-footer h2 {
+    margin: 0 0 0.875rem;
+    font: 400 1.25rem/1.2 Zodiak, Georgia, serif;
+  }
+
+  .site-footer p {
+    margin: 0;
+    line-height: 1.55;
+    color: #dce7f1;
+  }
+
+  .footer-brand p {
+    max-inline-size: 29ch;
+    margin-block-start: 1rem;
+  }
+
+  .site-footer ul {
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .site-footer nav ul {
+    display: grid;
+    gap: 0.625rem;
+    font-size: 0.9375rem;
+  }
+
+  .site-footer .footer-status {
+    color: #b8cadb;
+    font-size: 0.8125rem;
+  }
+
+  .site-footer nav .footer-status {
+    margin-inline-start: 0.375rem;
+  }
+
+  .footer-contact .footer-status {
+    margin-block-start: 0.75rem;
+  }
+
+  .footer-bottom {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.75rem 1.5rem;
+    margin-block-start: clamp(2.5rem, 5vw, 4rem);
+    padding-block-start: 1.25rem;
+    border-block-start: 1px solid rgb(220 231 241 / 25%);
+    color: #dce7f1;
+  }
+
+  .footer-bottom ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem 1rem;
+    font-size: 0.8125rem;
+  }
+
+  @media (max-width: 56rem) {
+    .footer-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 32rem) {
+    .footer-brand,
+    .footer-contact {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .stay-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.65fr);
+    align-items: center;
+    gap: clamp(1.75rem, 3vw, 4.5rem);
+  }
+
+  .stay-layout--evening {
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 0.85fr);
+    grid-template-areas: 'photo copy';
+    margin-block-start: clamp(3.75rem, 7vw, 8rem);
+    scroll-margin-block-start: 4.75rem;
+  }
+
+  .stay-layout--evening .stay-copy {
+    grid-area: copy;
+  }
+
+  .stay-layout--evening .stay-photos {
+    grid-area: photo;
+  }
+
+  .stay-copy :is(h2, h3) {
+    position: relative;
+    inline-size: fit-content;
+    margin: 0;
+    color: var(--santorini-blue);
+    font-family: Zodiak, Georgia, serif;
+    font-weight: 400;
+    line-height: 1.1;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+
+  .stay-copy h2 {
+    font-size: clamp(1.875rem, 4.15vw, 5.5rem);
+  }
+
+  .stay-copy h2 span {
+    white-space: nowrap;
+  }
+
+  .stay-copy h3 {
+    font-size: clamp(1.75rem, 3.3vw, 4.25rem);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .stay-copy [data-reveal-title='ready'] {
+      color: transparent;
+    }
+
+    .stay-copy [data-reveal-title='playing'] {
+      animation: stay-title-text 1s step-end both;
+    }
+
+    .stay-copy [data-reveal-title='playing']::after {
+      position: absolute;
+      inset: 0;
+      background: var(--santorini-blue);
+      pointer-events: none;
+      animation: stay-title-block 1s cubic-bezier(0.86, 0, 0.07, 1) both;
+      content: '';
+    }
+
+    @keyframes stay-title-text {
+      0% { color: transparent; }
+      50%, 100% { color: var(--santorini-blue); }
+    }
+
+    @keyframes stay-title-block {
+      0% { clip-path: inset(0 100% 0 0); }
+      50% { clip-path: inset(0); }
+      100% { clip-path: inset(0 0 0 100%); }
+    }
+  }
+
+  .stay-copy p {
+    max-inline-size: 43ch;
+    margin: 1.5rem 0 0;
+    font-size: clamp(1rem, 1.3vw, 1.375rem);
+    line-height: 1.65;
+  }
+
+  .stay-photos {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(0.625rem, 1.1vw, 1.25rem);
+    margin: 0;
+  }
+
+  .stay-photo {
+    overflow: hidden;
+    aspect-ratio: 21 / 20;
+  }
+
+  .stay-photo--offset {
+    margin-block-start: clamp(2.5rem, 5vw, 6rem);
+    aspect-ratio: 1;
+  }
+
+  .stay-photo img {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+
+  @media (max-width: 50rem) {
+    .stay-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .stay-layout--evening {
+      grid-template-areas: 'copy' 'photo';
+    }
+  }
+
+  @media (max-width: 36rem) {
+    .stay-photos {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .stay-photo {
+      inline-size: 94%;
+      aspect-ratio: 6 / 5;
+    }
+
+    .stay-photo--offset {
+      align-self: flex-end;
+      margin-block-start: 0;
+    }
+  }
+
+  .hero-stage {
+    --photo-position: 65% top;
+    font-family: Zodiak, Georgia, serif;
+    position: relative;
+    display: grid;
+    inline-size: 100%;
+    aspect-ratio: var(--hero-image-ratio);
+    min-block-size: 100vh;
+    min-block-size: 100dvh;
+    overflow: hidden;
+    isolation: isolate;
+    background: #004cb3;
+  }
+
+  .site-header {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 10;
+    padding: clamp(1rem, 2.25vh, 2rem) var(--page-gutter);
+    color: #fff;
+    font-family: Zodiak, Georgia, serif;
+  }
+
+  .site-header[data-scrolled] {
+    padding-block: 0.625rem;
+  }
+
+  .site-header::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 -1rem;
+    background: linear-gradient(to bottom, rgb(8 31 58 / 55%), transparent);
+    opacity: 0;
+    content: '';
+    pointer-events: none;
+  }
+
+  .site-header[data-scrolled]:not([data-past-hero])::before {
+    opacity: 1;
+  }
+
+  .site-header[data-past-hero] {
+    background-color: #102c48;
+  }
+
+  .site-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .site-home {
+    flex: none;
+  }
+
+  .site-nav-actions {
+    display: flex;
+    align-items: center;
+    gap: clamp(0.75rem, 2.5vw, 2rem);
+  }
+
+  .site-nav-link {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    color: inherit;
+    text-decoration: none;
+    text-shadow: 0 1px 4px rgb(8 38 83 / 65%);
+  }
+
+  .site-nav-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+
+  .site-home:focus-visible,
+  .site-nav-link:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 4px;
+  }
+
+  .site-header[data-past-hero] .site-nav-link {
+    text-shadow: none;
+  }
+
+  .site-logo {
+    display: block;
+    width: clamp(4.75rem, 29vw, 112px);
+    height: auto;
+    filter: brightness(0) invert(1);
+  }
+
+  .site-header[data-scrolled] .site-logo {
+    width: 52px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .site-header {
+      transition: padding-block 220ms ease, background-color 220ms ease;
+    }
+
+    .site-header::before {
+      transition: opacity 220ms ease;
+    }
+
+    .site-logo {
+      transition: width 220ms ease;
+    }
+  }
+
+  .hero-image,
+  .hero-foreground {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+
+  :is(.hero-image, .hero-foreground) img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: var(--photo-position);
+  }
+
+  .hero-foreground {
+    z-index: 2;
+    mask: url('../assets/hero-resort-foreground.svg') var(--photo-position) / cover no-repeat;
+    will-change: transform;
+    pointer-events: none;
+  }
+
+  .hero-copy {
+    --hero-copy-offset: min(8.5vh, 78px);
+    position: relative;
+    align-self: start;
+    margin-inline: var(--page-gutter);
+    margin-block-start: calc(clamp(9.5rem, 14vh, 13rem) + var(--hero-copy-offset));
+    color: #fff;
+  }
+
+  .hero-copy h1 {
+    position: relative;
+    z-index: 1;
+    margin: 0;
+    font-weight: inherit;
+    line-height: 1;
+  }
+
+  :global(.hero-motion-pending) [data-hero-intro] {
+    opacity: 0;
+  }
+
+  :global(.hero-motion-pending) :is(.hero-image, .hero-foreground) {
+    transform: translateY(64%);
+  }
+
+  .hero-greeting {
+    display: block;
+    margin-block-end: -0.12em;
+    font-size: clamp(1.375rem, 2.15vw, 2.625rem);
+    line-height: 1.08;
+  }
+
+  .hero-name {
+    --title-stretch: 2.55;
+    display: block;
+    margin-block-end: calc(0.82em * (var(--title-stretch) - 1));
+    font-size: clamp(2rem, min(11.25vw, 22vh), 18rem);
+    line-height: 0.82;
+    font-kerning: normal;
+    letter-spacing: 0.01em;
+    word-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    transform: scaleY(var(--title-stretch));
+    transform-origin: top left;
+  }
+
+  .hero-actions {
+    position: relative;
+    z-index: 3;
+    max-inline-size: 29rem;
+    padding-block-start: 0.875rem;
+  }
+
+  .hero-tagline {
+    margin: 0;
+    font-size: clamp(1rem, 1.65vw, 1.375rem);
+    line-height: 1.25;
+    letter-spacing: 0.035em;
+    text-shadow: 0 1px 4px rgb(8 38 83 / 65%);
+  }
+
+  .hero-description {
+    margin: 0.875rem 0 1.375rem;
+    font-size: clamp(1.0625rem, 1.43vw, 1.25rem);
+    line-height: 1.5;
+    text-shadow: 0 1px 4px rgb(8 38 83 / 65%);
+  }
+
+  .booking-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-block-size: 2.75rem;
+    padding: 0.625rem clamp(0.625rem, 3vw, 1rem);
+    border: 1px solid rgb(255 255 255 / 70%);
+    background-color: rgb(8 31 58 / 30%);
+    color: inherit;
+    font-size: 1.0625rem;
+    line-height: 1.25;
+    text-decoration: none;
+    text-shadow: none;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .booking-cta:hover {
+    background-color: #214f80;
+  }
+
+  .booking-cta:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 4px;
+  }
+
+  .booking-cta::-webkit-details-marker {
+    display: none;
+  }
+
+  .booking-preview {
+    position: relative;
+  }
+
+  .booking-preview p {
+    position: absolute;
+    inset: calc(100% + 0.5rem) 0 auto auto;
+    inline-size: max-content;
+    max-inline-size: min(16rem, 70vw);
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0.75rem 1rem;
+    background-color: #102c48;
+    color: #fff;
+  }
+
+  @media (max-width: 42rem) {
+    .site-header {
+      padding-block: 0.875rem;
+    }
+
+    .site-logo {
+      width: clamp(3.25rem, 16vw, 4.25rem);
+    }
+
+    .hero-stage {
+      --photo-position: 70% top;
+    }
+
+    .hero-stage::after {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      background: linear-gradient(to bottom, transparent 10%, rgb(8 31 58 / 24%) 39%, transparent 65%);
+      content: '';
+      pointer-events: none;
+    }
+
+    .hero-copy {
+      margin-block-start: clamp(6.25rem, 19svh, 15rem);
+    }
+
+    .hero-name {
+      --title-stretch: 2.35;
+      font-size: clamp(1.75rem, min(10.35vw, 9svh), 4.25rem);
+    }
+
+    .hero-description {
+      max-inline-size: 36ch;
+      margin-block: 0.875rem 0;
+      font-size: 1rem;
+      line-height: 1.45;
+      text-wrap: pretty;
+    }
+  }
+
+  @media (max-width: 42rem) and (max-height: 40rem) {
+    .hero-copy {
+      margin-block-start: max(6.25rem, 16svh);
+    }
+  }
+
+  @media (max-width: 42rem) and (orientation: landscape) {
+    .hero-description {
+      max-inline-size: 30ch;
+    }
+  }
+
+  @media (min-width: 44rem) and (max-height: 33rem) {
+    .hero-copy {
+      margin-inline-start: calc(var(--page-gutter) + 8rem);
+      margin-block-start: calc(15vh + var(--hero-copy-offset));
+    }
+
+    .hero-name {
+      --title-stretch: 2.35;
+      font-size: min(8.25vw, 14vh);
+    }
+
+    .hero-description {
+      margin-block: 0.75rem 1.25rem;
+    }
+  }
+</style>
+
+<script>
+  import { gsap } from 'gsap';
+  import { ScrollTrigger } from 'gsap/ScrollTrigger';
+  import Lenis from 'lenis';
+
+  gsap.registerPlugin(ScrollTrigger);
+
+  const header = document.querySelector<HTMLElement>('.site-header')!;
+  const hero = document.querySelector<HTMLElement>('.hero-stage')!;
+  let heroBottom = 0;
+  let headerHeight = 0;
+  const updateHeader = () => {
+    const scrollTop = window.scrollY;
+    const scrolled = scrollTop > 64;
+    const pastHero = scrolled && scrollTop >= heroBottom - headerHeight;
+    header.toggleAttribute('data-scrolled', scrolled);
+    header.toggleAttribute('data-past-hero', pastHero);
+  };
+  const measureHeader = () => {
+    heroBottom = hero.getBoundingClientRect().bottom + window.scrollY;
+    headerHeight = header.offsetHeight;
+    updateHeader();
+  };
+  const headerObserver = new ResizeObserver(measureHeader);
+  headerObserver.observe(header);
+  headerObserver.observe(hero);
+  window.addEventListener('scroll', updateHeader, { passive: true });
+  window.addEventListener('pageshow', measureHeader);
+  measureHeader();
+
+  const roomGallery = document.querySelector<HTMLElement>('#room-gallery')!;
+  const roomSlides = roomGallery.querySelectorAll<HTMLImageElement>('img');
+  const roomType = document.querySelector<HTMLElement>('.room-type')!;
+  const roomDescription = document.querySelector<HTMLElement>('.room-description')!;
+  const roomRateAmount = document.querySelector<HTMLElement>('.room-rate-amount')!;
+  const roomControls = document.querySelector<HTMLElement>('.room-gallery-controls')!;
+  const roomPosition = roomControls.querySelector<HTMLElement>('.room-gallery-position')!;
+  const [previousRoom, nextRoom] = roomControls.querySelectorAll('button');
+  const roomCount = roomSlides.length;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let scrollPageToRoom: ((index: number) => void) | undefined;
+
+  const currentRoom = () => Math.round(roomGallery.scrollLeft / roomGallery.clientWidth);
+  const updateRoomCard = () => {
+    const index = currentRoom();
+    const position = `${index + 1} / ${roomCount}`;
+    if (roomPosition.textContent === position) return;
+    roomPosition.textContent = position;
+    roomType.textContent = roomSlides[index].dataset.roomType!;
+    roomDescription.textContent = roomSlides[index].dataset.roomDescription!;
+    roomRateAmount.textContent = roomSlides[index].dataset.roomRate!;
+    previousRoom.setAttribute('aria-disabled', String(index === 0));
+    nextRoom.setAttribute('aria-disabled', String(index === roomCount - 1));
+  };
+
+  const scrollRoom = (direction: number) => {
+    const index = currentRoom();
+    const target = Math.max(0, Math.min(index + direction, roomCount - 1));
+    if (target === index) return;
+    if (scrollPageToRoom) {
+      scrollPageToRoom(target);
+      return;
+    }
+    roomGallery.scrollTo({ left: target * roomGallery.clientWidth, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+  };
+
+  previousRoom.addEventListener('click', () => scrollRoom(-1));
+  nextRoom.addEventListener('click', () => scrollRoom(1));
+  roomGallery.addEventListener('scroll', updateRoomCard, { passive: true });
+  roomGallery.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    scrollRoom(event.key === 'ArrowLeft' ? -1 : 1);
+  });
+  updateRoomCard();
+  roomControls.hidden = false;
+
+  gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
+    const photo = hero.querySelector<HTMLImageElement>('.hero-image img')!;
+    const photoLayers = hero.querySelectorAll('.hero-image, .hero-foreground');
+    const copyLayers = hero.querySelectorAll('.hero-copy h1, .hero-actions');
+    const introText = hero.querySelectorAll('[data-hero-intro]');
+    const [greeting, title, supportingCopy] = introText;
+
+    const lenis = new Lenis({ autoRaf: false, lerp: 0.11 });
+    const tick = (seconds: number) => lenis.raf(seconds * 1000);
+    lenis.on('scroll', ScrollTrigger.update);
+    gsap.ticker.add(tick);
+    gsap.ticker.lagSmoothing(0);
+
+    gsap.set(photoLayers, { y: 0, yPercent: 64 });
+    gsap.set(introText, { opacity: 0 });
+
+    gsap.to(greeting, { opacity: 1, duration: 0.55, delay: 0.08, ease: 'sine.out' });
+
+    const entrance = gsap.timeline({ paused: true, defaults: { ease: 'sine.out' } });
+    entrance
+      .to(photoLayers, { yPercent: 0, duration: 1.85, ease: 'sine.inOut' }, 0)
+      .to(title, { opacity: 1, duration: 0.75 }, 0.52)
+      .to(supportingCopy, { opacity: 1, duration: 0.65 }, 1.16);
+
+    let active = true;
+    const playEntrance = () => {
+      gsap.ticker.remove(playEntrance);
+      if (hero.getBoundingClientRect().bottom <= 0) entrance.progress(1);
+      else entrance.play();
+    };
+    const queueEntrance = () => {
+      // Start on a fresh tick so time spent decoding the photo doesn't skip the opening frames.
+      if (active) gsap.ticker.add(playEntrance);
+    };
+    void photo.decode().then(queueEntrance, queueEntrance);
+
+    gsap.to(copyLayers, {
+      y: () => hero.clientHeight * -0.12,
+      ease: 'none',
+      scrollTrigger: {
+        trigger: hero,
+        start: 'top top',
+        end: 'bottom top',
+        scrub: true,
+        invalidateOnRefresh: true,
+      },
+    });
+
+    const stayTitles = document.querySelectorAll<HTMLElement>('[data-reveal-title]');
+    stayTitles.forEach(title => {
+      title.dataset.revealTitle = 'ready';
+      ScrollTrigger.create({
+        trigger: title,
+        start: 'clamp(top 90%)',
+        once: true,
+        onEnter: () => { title.dataset.revealTitle = 'playing'; },
+      });
+    });
+
+    document.querySelectorAll('[data-reveal-photos]').forEach(photos => {
+      gsap.fromTo(photos.querySelectorAll('img'), {
+        clipPath: 'inset(0% 0% 100% 0%)',
+      }, {
+        clipPath: 'inset(0% 0% 0% 0%)',
+        ease: 'none',
+        scrollTrigger: {
+          trigger: photos,
+          start: 'clamp(top bottom)',
+          end: 'clamp(bottom 85%)',
+          scrub: true,
+        },
+      });
+    });
+
+    const loungeReveal = gsap.timeline({
+      scrollTrigger: {
+        trigger: '.rooms-section',
+        start: 'clamp(top bottom)',
+        end: 'clamp(top top)',
+        scrub: true,
+      },
+    });
+    loungeReveal
+      .fromTo(roomGallery, { scale: 0.8 }, { scale: 1, duration: 0.72, ease: 'none' })
+      .fromTo('.room-rates-card', { x: 48, opacity: 0 }, { x: 0, opacity: 1, duration: 0.28, ease: 'power2.out' });
+
+    roomGallery.classList.add('is-scroll-driven');
+    const syncRoomGallery = ({ progress }: ScrollTrigger) => {
+      roomGallery.scrollLeft = progress * (roomGallery.scrollWidth - roomGallery.clientWidth);
+    };
+    const roomScroll = ScrollTrigger.create({
+      trigger: '.rooms-section',
+      start: 'top top',
+      end: () => `+=${Math.min(roomGallery.clientWidth, roomGallery.clientHeight) * (roomCount - 1)}`,
+      pin: '.lounge-scene',
+      onUpdate: syncRoomGallery,
+      onRefresh: syncRoomGallery,
+    });
+    scrollPageToRoom = index => {
+      lenis.scrollTo(roomScroll.start + (roomScroll.end - roomScroll.start) * index / (roomCount - 1));
+    };
+
+    document.documentElement.classList.remove('hero-motion-pending');
+
+    return () => {
+      active = false;
+      scrollPageToRoom = undefined;
+      roomGallery.classList.remove('is-scroll-driven');
+      stayTitles.forEach(title => { title.dataset.revealTitle = ''; });
+      gsap.ticker.remove(playEntrance);
+      gsap.ticker.remove(tick);
+      lenis.destroy();
+    };
+  });
+</script>
