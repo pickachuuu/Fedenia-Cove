@@ -1,0 +1,620 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+    xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+    xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    id="Definitions_DirectBooking" targetNamespace="urn:fedenia-cove:direct-booking">
+  <bpmn:message id="Msg_Visit" name="Open resort website" />
+  <bpmn:message id="Msg_Paid" name="Verified checkout_session.payment.paid" />
+  <bpmn:error id="Error_CheckoutUnavailable" name="Checkout definitively unavailable" errorCode="CHECKOUT_NOT_CREATED" />
+  <bpmn:collaboration id="Collaboration_DirectBooking" name="Fedenia Cove direct booking">
+    <bpmn:participant id="Pool_Guest" name="Guest" />
+    <bpmn:participant id="Pool_Resort" name="Fedenia Cove" processRef="Process_DirectBooking" />
+    <bpmn:participant id="Pool_PayMongo" name="PayMongo Hosted Checkout" />
+    <bpmn:messageFlow id="Message_Visit" name="Open site" sourceRef="Pool_Guest" targetRef="Visit" messageRef="Msg_Visit" />
+    <bpmn:messageFlow id="Message_OpenCheckout" name="Payment link" sourceRef="Checkout" targetRef="Pool_Guest" />
+    <bpmn:messageFlow id="Message_GuestPays" name="Pay deposit" sourceRef="Pool_Guest" targetRef="Pool_PayMongo" />
+    <bpmn:messageFlow id="Message_CreateSession" name="Create checkout session" sourceRef="Checkout" targetRef="Pool_PayMongo" />
+    <bpmn:messageFlow id="Message_ExpiryRequest" name="Expire or retrieve session" sourceRef="Reconcile" targetRef="Pool_PayMongo" />
+    <bpmn:messageFlow id="Message_Paid" name="Paid webhook" sourceRef="Pool_PayMongo" targetRef="Paid" messageRef="Msg_Paid" />
+    <bpmn:messageFlow id="Message_Confirmation" name="Booking reference and balance" sourceRef="Notify" targetRef="Pool_Guest" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_DirectBooking" name="Reserve a room with an online deposit" isExecutable="false">
+    <bpmn:laneSet id="Lanes_Resort">
+      <bpmn:lane id="Lane_Website" name="Resort website (Astro)">
+        <bpmn:flowNodeRef>Visit</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Entry</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Booking" name="Booking app (Next.js)">
+        <bpmn:flowNodeRef>Search</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Check</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Available</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Quote</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Hold</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Held</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Unavailable</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Alternatives</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>NoRoom</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Checkout</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>CreateFailed</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ReleaseFailed</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>NoCheckout</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Resume</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Wait</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Paid</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Deadline</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Reconcile</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Outcome</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Ready</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Finalize</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Confirmed</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Notify</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Booked</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Release</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Expired</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Retry</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_FrontDesk" name="Front Desk">
+        <bpmn:flowNodeRef>Review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Reviewed</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Visit" name="Website opened">
+      <bpmn:outgoing>Flow_Start</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="Event_Visit" messageRef="Msg_Visit" />
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="Entry" name="Show resort website and Book Now">
+      <bpmn:incoming>Flow_Start</bpmn:incoming>
+      <bpmn:outgoing>Flow_WebsiteToApp</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Search" name="Enter dates and guest count">
+      <bpmn:incoming>Flow_WebsiteToApp</bpmn:incoming>
+      <bpmn:outgoing>Flow_Search</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Check" name="Check room availability">
+      <bpmn:incoming>Flow_Search</bpmn:incoming>
+      <bpmn:outgoing>Flow_Availability</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Available" name="Room available?" default="Flow_Unavailable">
+      <bpmn:incoming>Flow_Availability</bpmn:incoming>
+      <bpmn:outgoing>Flow_RoomFound</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Unavailable</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Quote" name="Select a room and accept the quote">
+      <bpmn:documentation>Show the total, deposit, balance, and cancellation terms. Collect contact information without requiring a guest account.</bpmn:documentation>
+      <bpmn:incoming>Flow_RoomFound</bpmn:incoming>
+      <bpmn:outgoing>Flow_PrepareHold</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Hold" name="Recheck and hold room nights">
+      <bpmn:documentation>Store the server-priced reservation and allocate an available physical room for all nights in one transaction.</bpmn:documentation>
+      <bpmn:incoming>Flow_PrepareHold</bpmn:incoming>
+      <bpmn:outgoing>Flow_HoldResult</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Held" name="Hold created?" default="Flow_LostRoom">
+      <bpmn:incoming>Flow_HoldResult</bpmn:incoming>
+      <bpmn:outgoing>Flow_HoldCreated</bpmn:outgoing>
+      <bpmn:outgoing>Flow_LostRoom</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Unavailable">
+      <bpmn:incoming>Flow_Unavailable</bpmn:incoming>
+      <bpmn:incoming>Flow_LostRoom</bpmn:incoming>
+      <bpmn:outgoing>Flow_OfferAlternatives</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Alternatives" name="Show other dates or rooms">
+      <bpmn:incoming>Flow_OfferAlternatives</bpmn:incoming>
+      <bpmn:outgoing>Flow_EndUnavailable</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="NoRoom" name="No room held">
+      <bpmn:incoming>Flow_EndUnavailable</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Checkout" name="Create checkout and offer payment link">
+      <bpmn:documentation>Create one PayMongo Hosted Checkout session per attempt and persist the session ID before returning the URL. Retry an uncertain creation using the same idempotency key. Reconcile unknown outcomes before releasing inventory or creating a replacement.</bpmn:documentation>
+      <bpmn:incoming>Flow_HoldCreated</bpmn:incoming>
+      <bpmn:outgoing>Flow_CheckoutReady</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="CreateFailed" attachedToRef="Checkout">
+      <bpmn:outgoing>Flow_CheckoutError</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="Event_CreateFailed" errorRef="Error_CheckoutUnavailable" />
+    </bpmn:boundaryEvent>
+    <bpmn:serviceTask id="ReleaseFailed" name="Release hold and show payment unavailable">
+      <bpmn:incoming>Flow_CheckoutError</bpmn:incoming>
+      <bpmn:outgoing>Flow_CheckoutUnavailable</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="NoCheckout" name="Checkout unavailable">
+      <bpmn:incoming>Flow_CheckoutUnavailable</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="Resume">
+      <bpmn:incoming>Flow_CheckoutReady</bpmn:incoming>
+      <bpmn:incoming>Flow_WaitAgain</bpmn:incoming>
+      <bpmn:outgoing>Flow_Wait</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:eventBasedGateway id="Wait" name="Wait for payment or hold deadline">
+      <bpmn:incoming>Flow_Wait</bpmn:incoming>
+      <bpmn:outgoing>Flow_PaidEvent</bpmn:outgoing>
+      <bpmn:outgoing>Flow_TimerEvent</bpmn:outgoing>
+    </bpmn:eventBasedGateway>
+    <bpmn:intermediateCatchEvent id="Paid" name="Verified paid event">
+      <bpmn:documentation>Only a signature-verified checkout_session.payment.paid event correlated to this attempt advances the paid path.</bpmn:documentation>
+      <bpmn:incoming>Flow_PaidEvent</bpmn:incoming>
+      <bpmn:outgoing>Flow_PaidFromEvent</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="Event_Paid" messageRef="Msg_Paid" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="Deadline" name="Hold deadline or recheck due">
+      <bpmn:incoming>Flow_TimerEvent</bpmn:incoming>
+      <bpmn:outgoing>Flow_Reconcile</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="Timer_HoldDeadline">
+        <bpmn:timeDate xsi:type="bpmn:tFormalExpression">nextReconciliationAt</bpmn:timeDate>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="Reconcile" name="Expire or verify PayMongo checkout">
+      <bpmn:documentation>Expire the session when unpaid. If it is already paid, use the verified provider state. Retry a processing or unknown result with inventory still held and alert staff if it remains unresolved.</bpmn:documentation>
+      <bpmn:incoming>Flow_Reconcile</bpmn:incoming>
+      <bpmn:outgoing>Flow_Reconciled</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Outcome" name="Checkout outcome?" default="Flow_StillPending">
+      <bpmn:incoming>Flow_Reconciled</bpmn:incoming>
+      <bpmn:outgoing>Flow_PaidFromTimer</bpmn:outgoing>
+      <bpmn:outgoing>Flow_SessionExpired</bpmn:outgoing>
+      <bpmn:outgoing>Flow_StillPending</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Ready">
+      <bpmn:incoming>Flow_PaidFromTimer</bpmn:incoming>
+      <bpmn:incoming>Flow_PaidFromEvent</bpmn:incoming>
+      <bpmn:outgoing>Flow_RecordPayment</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Finalize" name="Validate deposit and finalize booking">
+      <bpmn:documentation>Match the session and paid payment ID, amount, currency, and reservation. In one transaction, record the deposit once and confirm the booking if inventory is still reserved. Route verified discrepancies to review.</bpmn:documentation>
+      <bpmn:incoming>Flow_RecordPayment</bpmn:incoming>
+      <bpmn:outgoing>Flow_CheckFinalized</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Confirmed" name="Confirmed?" default="Flow_Mismatch">
+      <bpmn:incoming>Flow_CheckFinalized</bpmn:incoming>
+      <bpmn:outgoing>Flow_SendConfirmation</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Mismatch</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sendTask id="Notify" name="Send booking confirmation">
+      <bpmn:incoming>Flow_SendConfirmation</bpmn:incoming>
+      <bpmn:outgoing>Flow_EndConfirmed</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="Booked">
+      <bpmn:incoming>Flow_EndConfirmed</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Release" name="Release room and mark hold expired">
+      <bpmn:incoming>Flow_SessionExpired</bpmn:incoming>
+      <bpmn:outgoing>Flow_EndExpired</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Expired" name="Hold expired">
+      <bpmn:incoming>Flow_EndExpired</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Retry" name="Keep hold and schedule recheck">
+      <bpmn:incoming>Flow_StillPending</bpmn:incoming>
+      <bpmn:outgoing>Flow_WaitAgain</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Review" name="Review payment or inventory exception">
+      <bpmn:documentation>Check the provider record, preserve inventory protection where necessary, contact the guest, and escalate refund or policy exceptions to the owner or manager.</bpmn:documentation>
+      <bpmn:incoming>Flow_Mismatch</bpmn:incoming>
+      <bpmn:outgoing>Flow_ReviewComplete</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="Reviewed" name="Review recorded">
+      <bpmn:incoming>Flow_ReviewComplete</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_Start" sourceRef="Visit" targetRef="Entry" />
+    <bpmn:sequenceFlow id="Flow_WebsiteToApp" sourceRef="Entry" targetRef="Search" name="Book Now" />
+    <bpmn:sequenceFlow id="Flow_Search" sourceRef="Search" targetRef="Check" />
+    <bpmn:sequenceFlow id="Flow_Availability" sourceRef="Check" targetRef="Available" />
+    <bpmn:sequenceFlow id="Flow_RoomFound" sourceRef="Available" targetRef="Quote" name="Yes">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">roomAvailable</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Unavailable" sourceRef="Available" targetRef="Unavailable" name="No" />
+    <bpmn:sequenceFlow id="Flow_PrepareHold" sourceRef="Quote" targetRef="Hold" />
+    <bpmn:sequenceFlow id="Flow_HoldResult" sourceRef="Hold" targetRef="Held" />
+    <bpmn:sequenceFlow id="Flow_HoldCreated" sourceRef="Held" targetRef="Checkout" name="Yes">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">holdCreated</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_LostRoom" sourceRef="Held" targetRef="Unavailable" name="No" />
+    <bpmn:sequenceFlow id="Flow_OfferAlternatives" sourceRef="Unavailable" targetRef="Alternatives" />
+    <bpmn:sequenceFlow id="Flow_EndUnavailable" sourceRef="Alternatives" targetRef="NoRoom" />
+    <bpmn:sequenceFlow id="Flow_CheckoutReady" sourceRef="Checkout" targetRef="Resume" />
+    <bpmn:sequenceFlow id="Flow_CheckoutError" sourceRef="CreateFailed" targetRef="ReleaseFailed" name="No session created" />
+    <bpmn:sequenceFlow id="Flow_CheckoutUnavailable" sourceRef="ReleaseFailed" targetRef="NoCheckout" />
+    <bpmn:sequenceFlow id="Flow_Wait" sourceRef="Resume" targetRef="Wait" />
+    <bpmn:sequenceFlow id="Flow_PaidEvent" sourceRef="Wait" targetRef="Paid" />
+    <bpmn:sequenceFlow id="Flow_TimerEvent" sourceRef="Wait" targetRef="Deadline" />
+    <bpmn:sequenceFlow id="Flow_Reconcile" sourceRef="Deadline" targetRef="Reconcile" />
+    <bpmn:sequenceFlow id="Flow_Reconciled" sourceRef="Reconcile" targetRef="Outcome" />
+    <bpmn:sequenceFlow id="Flow_PaidFromTimer" sourceRef="Outcome" targetRef="Ready" name="Paid">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">checkoutOutcome = 'paid'</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_PaidFromEvent" sourceRef="Paid" targetRef="Ready" />
+    <bpmn:sequenceFlow id="Flow_RecordPayment" sourceRef="Ready" targetRef="Finalize" />
+    <bpmn:sequenceFlow id="Flow_CheckFinalized" sourceRef="Finalize" targetRef="Confirmed" />
+    <bpmn:sequenceFlow id="Flow_SendConfirmation" sourceRef="Confirmed" targetRef="Notify" name="Yes">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">bookingConfirmed</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_EndConfirmed" sourceRef="Notify" targetRef="Booked" />
+    <bpmn:sequenceFlow id="Flow_Mismatch" sourceRef="Confirmed" targetRef="Review" name="Payment or inventory mismatch" />
+    <bpmn:sequenceFlow id="Flow_ReviewComplete" sourceRef="Review" targetRef="Reviewed" />
+    <bpmn:sequenceFlow id="Flow_SessionExpired" sourceRef="Outcome" targetRef="Release" name="Expired">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">checkoutOutcome = 'expired'</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_EndExpired" sourceRef="Release" targetRef="Expired" />
+    <bpmn:sequenceFlow id="Flow_StillPending" sourceRef="Outcome" targetRef="Retry" name="Processing or unknown" />
+    <bpmn:sequenceFlow id="Flow_WaitAgain" sourceRef="Retry" targetRef="Resume" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_DirectBooking" name="Fedenia Cove direct booking">
+    <bpmndi:BPMNPlane id="Plane_DirectBooking" bpmnElement="Collaboration_DirectBooking">
+      <bpmndi:BPMNShape id="Shape_Pool_Guest" bpmnElement="Pool_Guest" isHorizontal="true">
+        <dc:Bounds x="35" y="25" width="2215" height="75" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Pool_Resort" bpmnElement="Pool_Resort" isHorizontal="true">
+        <dc:Bounds x="35" y="125" width="2215" height="750" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Pool_PayMongo" bpmnElement="Pool_PayMongo" isHorizontal="true">
+        <dc:Bounds x="35" y="900" width="2215" height="75" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Website" bpmnElement="Lane_Website" isHorizontal="true">
+        <dc:Bounds x="66" y="125" width="2184" height="125" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Booking" bpmnElement="Lane_Booking" isHorizontal="true">
+        <dc:Bounds x="66" y="250" width="2184" height="500" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_FrontDesk" bpmnElement="Lane_FrontDesk" isHorizontal="true">
+        <dc:Bounds x="66" y="750" width="2184" height="125" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Visit" bpmnElement="Visit">
+        <dc:Bounds x="122" y="168" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Entry" bpmnElement="Entry">
+        <dc:Bounds x="215" y="154" width="150" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Search" bpmnElement="Search">
+        <dc:Bounds x="367" y="301" width="146" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Check" bpmnElement="Check">
+        <dc:Bounds x="537" y="301" width="146" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Available" bpmnElement="Available">
+        <dc:Bounds x="713" y="311" width="44" height="44" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="677" y="270" width="116" height="22" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Quote" bpmnElement="Quote">
+        <dc:Bounds x="790" y="301" width="150" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Hold" bpmnElement="Hold">
+        <dc:Bounds x="965" y="301" width="150" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Held" bpmnElement="Held">
+        <dc:Bounds x="1143" y="311" width="44" height="44" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1111" y="270" width="108" height="22" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Unavailable" bpmnElement="Unavailable">
+        <dc:Bounds x="713" y="443" width="44" height="44" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Alternatives" bpmnElement="Alternatives">
+        <dc:Bounds x="825" y="433" width="150" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_NoRoom" bpmnElement="NoRoom">
+        <dc:Bounds x="1012" y="447" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="974" y="492" width="112" height="20" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Checkout" bpmnElement="Checkout">
+        <dc:Bounds x="1226" y="301" width="168" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_CreateFailed" bpmnElement="CreateFailed">
+        <dc:Bounds x="1292" y="347" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_ReleaseFailed" bpmnElement="ReleaseFailed">
+        <dc:Bounds x="1226" y="463" width="168" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_NoCheckout" bpmnElement="NoCheckout">
+        <dc:Bounds x="1292" y="570" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1228" y="613" width="164" height="20" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Resume" bpmnElement="Resume">
+        <dc:Bounds x="1428" y="311" width="44" height="44" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Wait" bpmnElement="Wait">
+        <dc:Bounds x="1515" y="308" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1450" y="265" width="180" height="35" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Paid" bpmnElement="Paid">
+        <dc:Bounds x="1620" y="315" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1650" y="272" width="124" height="22" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Deadline" bpmnElement="Deadline">
+        <dc:Bounds x="1522" y="497" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1455" y="460" width="170" height="35" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Reconcile" bpmnElement="Reconcile">
+        <dc:Bounds x="1611" y="483" width="158" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Outcome" bpmnElement="Outcome">
+        <dc:Bounds x="1798" y="493" width="44" height="44" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1757" y="445" width="126" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Ready" bpmnElement="Ready">
+        <dc:Bounds x="1798" y="311" width="44" height="44" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Finalize" bpmnElement="Finalize">
+        <dc:Bounds x="1858" y="301" width="144" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Confirmed" bpmnElement="Confirmed">
+        <dc:Bounds x="2020" y="311" width="44" height="44" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1998" y="271" width="88" height="22" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Notify" bpmnElement="Notify">
+        <dc:Bounds x="2077" y="301" width="130" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Booked" bpmnElement="Booked">
+        <dc:Bounds x="2214" y="317" width="32" height="32" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Release" bpmnElement="Release">
+        <dc:Bounds x="1895" y="483" width="142" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Expired" bpmnElement="Expired">
+        <dc:Bounds x="2072" y="497" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2034" y="541" width="112" height="22" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Retry" bpmnElement="Retry">
+        <dc:Bounds x="1600" y="635" width="160" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Review" bpmnElement="Review">
+        <dc:Bounds x="1959" y="775" width="166" height="64" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Reviewed" bpmnElement="Reviewed">
+        <dc:Bounds x="2172" y="789" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2122" y="832" width="136" height="22" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_Flow_Start" bpmnElement="Flow_Start">
+        <di:waypoint x="158" y="186" />
+        <di:waypoint x="215" y="186" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_WebsiteToApp" bpmnElement="Flow_WebsiteToApp">
+        <di:waypoint x="365" y="186" />
+        <di:waypoint x="440" y="186" />
+        <di:waypoint x="440" y="301" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="378" y="157" width="64" height="20" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_Search" bpmnElement="Flow_Search">
+        <di:waypoint x="513" y="333" />
+        <di:waypoint x="537" y="333" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_Availability" bpmnElement="Flow_Availability">
+        <di:waypoint x="683" y="333" />
+        <di:waypoint x="713" y="333" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_RoomFound" bpmnElement="Flow_RoomFound">
+        <di:waypoint x="757" y="333" />
+        <di:waypoint x="790" y="333" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="760" y="308" width="24" height="20" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_Unavailable" bpmnElement="Flow_Unavailable">
+        <di:waypoint x="735" y="355" />
+        <di:waypoint x="735" y="443" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="743" y="389" width="22" height="20" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_PrepareHold" bpmnElement="Flow_PrepareHold">
+        <di:waypoint x="940" y="333" />
+        <di:waypoint x="965" y="333" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_HoldResult" bpmnElement="Flow_HoldResult">
+        <di:waypoint x="1115" y="333" />
+        <di:waypoint x="1143" y="333" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_HoldCreated" bpmnElement="Flow_HoldCreated">
+        <di:waypoint x="1187" y="333" />
+        <di:waypoint x="1226" y="333" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1193" y="308" width="24" height="20" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_LostRoom" bpmnElement="Flow_LostRoom">
+        <di:waypoint x="1165" y="355" />
+        <di:waypoint x="1165" y="413" />
+        <di:waypoint x="790" y="413" />
+        <di:waypoint x="790" y="430" />
+        <di:waypoint x="735" y="430" />
+        <di:waypoint x="735" y="443" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1174" y="381" width="22" height="20" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_OfferAlternatives" bpmnElement="Flow_OfferAlternatives">
+        <di:waypoint x="757" y="465" />
+        <di:waypoint x="825" y="465" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_EndUnavailable" bpmnElement="Flow_EndUnavailable">
+        <di:waypoint x="975" y="465" />
+        <di:waypoint x="1012" y="465" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_CheckoutReady" bpmnElement="Flow_CheckoutReady">
+        <di:waypoint x="1394" y="333" />
+        <di:waypoint x="1428" y="333" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_CheckoutError" bpmnElement="Flow_CheckoutError">
+        <di:waypoint x="1310" y="383" />
+        <di:waypoint x="1310" y="463" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1321" y="402" width="113" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_CheckoutUnavailable" bpmnElement="Flow_CheckoutUnavailable">
+        <di:waypoint x="1310" y="527" />
+        <di:waypoint x="1310" y="570" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_Wait" bpmnElement="Flow_Wait">
+        <di:waypoint x="1472" y="333" />
+        <di:waypoint x="1515" y="333" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_PaidEvent" bpmnElement="Flow_PaidEvent">
+        <di:waypoint x="1565" y="333" />
+        <di:waypoint x="1620" y="333" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_TimerEvent" bpmnElement="Flow_TimerEvent">
+        <di:waypoint x="1540" y="358" />
+        <di:waypoint x="1540" y="497" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_Reconcile" bpmnElement="Flow_Reconcile">
+        <di:waypoint x="1558" y="515" />
+        <di:waypoint x="1611" y="515" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_Reconciled" bpmnElement="Flow_Reconciled">
+        <di:waypoint x="1769" y="515" />
+        <di:waypoint x="1798" y="515" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_PaidFromTimer" bpmnElement="Flow_PaidFromTimer">
+        <di:waypoint x="1820" y="493" />
+        <di:waypoint x="1820" y="355" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1833" y="407" width="42" height="20" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_PaidFromEvent" bpmnElement="Flow_PaidFromEvent">
+        <di:waypoint x="1656" y="333" />
+        <di:waypoint x="1798" y="333" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_RecordPayment" bpmnElement="Flow_RecordPayment">
+        <di:waypoint x="1842" y="333" />
+        <di:waypoint x="1858" y="333" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_CheckFinalized" bpmnElement="Flow_CheckFinalized">
+        <di:waypoint x="2002" y="333" />
+        <di:waypoint x="2020" y="333" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_SendConfirmation" bpmnElement="Flow_SendConfirmation">
+        <di:waypoint x="2064" y="333" />
+        <di:waypoint x="2077" y="333" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2068" y="304" width="24" height="20" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_EndConfirmed" bpmnElement="Flow_EndConfirmed">
+        <di:waypoint x="2207" y="333" />
+        <di:waypoint x="2214" y="333" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_Mismatch" bpmnElement="Flow_Mismatch">
+        <di:waypoint x="2042" y="355" />
+        <di:waypoint x="2042" y="388" />
+        <di:waypoint x="2128" y="388" />
+        <di:waypoint x="2128" y="718" />
+        <di:waypoint x="2042" y="718" />
+        <di:waypoint x="2042" y="775" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2135" y="617" width="103" height="50" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_ReviewComplete" bpmnElement="Flow_ReviewComplete">
+        <di:waypoint x="2125" y="807" />
+        <di:waypoint x="2172" y="807" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_SessionExpired" bpmnElement="Flow_SessionExpired">
+        <di:waypoint x="1842" y="515" />
+        <di:waypoint x="1895" y="515" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1845" y="486" width="46" height="20" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_EndExpired" bpmnElement="Flow_EndExpired">
+        <di:waypoint x="2037" y="515" />
+        <di:waypoint x="2072" y="515" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_StillPending" bpmnElement="Flow_StillPending">
+        <di:waypoint x="1820" y="537" />
+        <di:waypoint x="1820" y="667" />
+        <di:waypoint x="1760" y="667" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1830" y="587" width="148" height="22" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_WaitAgain" bpmnElement="Flow_WaitAgain">
+        <di:waypoint x="1600" y="667" />
+        <di:waypoint x="1450" y="667" />
+        <di:waypoint x="1450" y="355" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Message_Visit" bpmnElement="Message_Visit">
+        <di:waypoint x="140" y="100" />
+        <di:waypoint x="140" y="168" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="150" y="126" width="75" height="20" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Message_OpenCheckout" bpmnElement="Message_OpenCheckout">
+        <di:waypoint x="1310" y="301" />
+        <di:waypoint x="1310" y="100" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1320" y="210" width="90" height="20" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Message_GuestPays" bpmnElement="Message_GuestPays">
+        <di:waypoint x="2250" y="65" />
+        <di:waypoint x="2290" y="65" />
+        <di:waypoint x="2290" y="941" />
+        <di:waypoint x="2250" y="941" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2300" y="485" width="90" height="20" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Message_CreateSession" bpmnElement="Message_CreateSession">
+        <di:waypoint x="1235" y="365" />
+        <di:waypoint x="1235" y="900" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1092" y="691" width="135" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Message_ExpiryRequest" bpmnElement="Message_ExpiryRequest">
+        <di:waypoint x="1690" y="547" />
+        <di:waypoint x="1690" y="602" />
+        <di:waypoint x="1778" y="602" />
+        <di:waypoint x="1778" y="900" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1789" y="822" width="145" height="22" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Message_Paid" bpmnElement="Message_Paid">
+        <di:waypoint x="1577" y="900" />
+        <di:waypoint x="1577" y="398" />
+        <di:waypoint x="1638" y="398" />
+        <di:waypoint x="1638" y="351" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1583" y="752" width="90" height="22" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Message_Confirmation" bpmnElement="Message_Confirmation">
+        <di:waypoint x="2142" y="301" />
+        <di:waypoint x="2142" y="100" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1970" y="172" width="163" height="30" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

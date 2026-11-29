@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fedenia Cove · Direct room booking</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f7f8f2;
+      --white: #fffefb;
+      --ink: #173736;
+      --muted: #456261;
+      --line: #c8d8d0;
+      --accent: #225c57;
+      --tint: #e8f0e8;
+      --curve: .8rem;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--paper); font: 1rem/1.55 "Segoe UI", system-ui, sans-serif; }
+    h1, h2, h3, p, ol, ul, dl, dd, figure { margin: 0; }
+    h1, h2 { font-family: Georgia, serif; font-weight: 400; line-height: 1.04; letter-spacing: -.045em; }
+    h1 { font-size: clamp(2.8rem, 6vw, 5.25rem); }
+    h2 { font-size: clamp(1.8rem, 3.3vw, 2.7rem); }
+    h3 { font-size: 1.05rem; line-height: 1.25; }
+    p, dd { color: var(--muted); }
+    a { color: inherit; }
+    button { font: inherit; }
+    :focus-visible { outline: 2px solid #217865; outline-offset: 4px; }
+    .shell { width: min(83rem, 100% - 3rem); margin-inline: auto; }
+    .brand, .owner, .eyeline { font-size: .75rem; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
+
+    .hero {
+      padding-block: clamp(2.5rem, 5vw, 4.5rem) clamp(2rem, 4vw, 3.5rem);
+      color: #fbfcf5;
+      background: radial-gradient(ellipse at 90% 135%, #387967 0%, #205550 42%, #103b39 100%);
+      border-bottom: 4px solid #b6cfb9;
+    }
+    .hero-content { display: flex; flex-wrap: wrap; gap: 1.2rem 2rem; align-items: flex-end; justify-content: space-between; }
+    .brand { color: #d1e6d7; margin-bottom: .7rem; }
+    .hero p { color: #e2f0e7; margin-top: .9rem; max-width: 52ch; }
+    .hero-link {
+      display: inline-flex; align-items: center; gap: .65rem; min-height: 44px;
+      padding: .5rem .85rem; border: 1px solid #b3d5c1; border-radius: .4rem;
+      font-size: .9rem; text-decoration: none;
+    }
+    .hero-link:hover { background: #ffffff18; }
+    .hero-link:focus-visible { outline-color: #effff2; }
+
+    main { padding-block: clamp(1.8rem, 4vw, 3rem); }
+    main > section + section { margin-top: clamp(2.5rem, 5vw, 4.5rem); }
+    .section-title { margin-bottom: 1.15rem; }
+    .steps, .outcomes { padding: 0; list-style: none; display: grid; }
+    .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.4rem; }
+    .steps > li {
+      position: relative; min-width: 0; padding: 1rem 1.05rem 1.05rem;
+      border: 1px solid var(--line); border-top: 3px solid #82a99a;
+      border-radius: 0 0 var(--curve) var(--curve); background: var(--white);
+    }
+    .steps li:last-child { border-top-color: #2d7467; background: #edf4eb; }
+    .steps li:not(:last-child)::after {
+      content: ""; position: absolute; width: .55rem; height: .55rem; top: 50%; right: -1rem;
+      border: solid #597d76; border-width: 1.5px 1.5px 0 0; transform: translateY(-50%) rotate(45deg);
+    }
+    .owner { color: #3e6660; display: block; margin-bottom: .45rem; }
+    .steps p, .outcomes p, .roles dd { margin-top: .4rem; font-size: .9rem; line-height: 1.45; }
+
+    .outcome-heading {
+      display: flex; align-items: center; gap: .6rem;
+      margin: 1.45rem 0 .65rem; padding-bottom: .55rem; border-bottom: 1px solid var(--line);
+    }
+    .diamond { width: .6rem; height: .6rem; transform: rotate(45deg); border: 1.5px solid #4a7770; }
+    .eyeline { color: var(--muted); }
+    .outcomes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7rem; }
+    .outcomes li { min-width: 0; padding: .85rem .95rem; border-radius: .5rem; background: #ebf2e9; }
+    .outcomes li:nth-child(2) { background: #efeee6; }
+    .outcomes li:nth-child(3) { background: #f3efdf; }
+    .exception { margin-top: .75rem; font-size: .9rem; }
+
+    .bpmn-head {
+      display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap;
+      gap: .9rem 1.5rem; margin-bottom: .9rem;
+    }
+    .bpmn-head p { margin-top: .45rem; font-size: .9rem; }
+    .canvas { border: 1px solid var(--line); border-radius: var(--curve); background: var(--white); }
+    .canvas-bar {
+      border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: .65rem 1rem;
+      align-items: center; justify-content: space-between; padding: .65rem .8rem; background: #edf3ed;
+      border-radius: var(--curve) var(--curve) 0 0;
+    }
+    .legend, .zoom { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem .8rem; }
+    .legend { list-style: none; padding: 0; font-size: .78rem; color: var(--muted); }
+    .legend li { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; }
+    .legend-sample { width: 1.15rem; height: 0; border-top: 2px solid #38575a; }
+    .legend-sample.dashed { border-top: 2px dashed #247387; }
+    .legend-sample.decision { width: .58rem; height: .58rem; border: 1px solid #38575a; transform: rotate(45deg); margin-inline: .25rem; }
+    .zoom { gap: .35rem; }
+    .zoom[hidden] { display: none; }
+    .zoom button {
+      min-width: 44px; min-height: 44px; padding-inline: .55rem;
+      border: 1px solid #abc3b8; border-radius: .35rem; color: var(--ink); background: var(--white); cursor: pointer;
+    }
+    .zoom button:hover { background: #dceae1; }
+    .zoom button:disabled { cursor: default; opacity: .5; }
+    .zoom output { min-width: 3.4rem; text-align: center; font-size: .8rem; font-variant-numeric: tabular-nums; }
+    .diagram-scroll {
+      position: relative; overflow: auto; height: clamp(24rem, 70vh, 48rem); border-radius: 0 0 var(--curve) var(--curve);
+      background-color: #fbfcf7; background-image: radial-gradient(#d2e0d6 1px, transparent 1px);
+      background-size: 16px 16px; overscroll-behavior: contain;
+    }
+    .diagram-scroll:focus-visible { outline-offset: -3px; }
+    .diagram-scroll[data-pan] { cursor: grab; }
+    .diagram-scroll[data-dragging] { cursor: grabbing; }
+    #booking-diagram { display: block; max-width: none; height: auto; user-select: none; }
+    #booking-diagram text { font-family: "Segoe UI", system-ui, sans-serif; fill: #19393a; }
+    .resort-pool, .external-pool { stroke: #7d9a94; stroke-width: 1.35; }
+    .resort-pool { fill: #e2ece3; }
+    .external-pool { fill: #e4efea; }
+    .processor-pool { fill: #dcecea; }
+    .lane { stroke: #a3b8b1; stroke-width: 1; fill: #f3f7f2; }
+    .lane-1 { fill: #fcfdf8; }
+    .lane-2 { fill: #f7f2e7; }
+    .lane-gutter { stroke: #a3b8b1; stroke-width: 1; fill: #dce9e1; }
+    .pool-title { font-size: 15px; font-weight: 700; letter-spacing: .04em; }
+    .lane-title { font-size: 12px; font-weight: 650; }
+    .rotated { text-anchor: middle; dominant-baseline: central; }
+    .task, .gateway, .event { fill: #fffefb; stroke: #446863; stroke-width: 1.5; }
+    .task.payment { fill: #e2f0eb; stroke: #247265; }
+    .task.success { fill: #e5f0df; stroke: #4f765d; }
+    .task.review { fill: #f8edd9; stroke: #97754a; }
+    .event.endEvent { stroke-width: 3; }
+    .gateway { fill: #f8f3e6; }
+    .symbol { fill: none; stroke: #426561; stroke-width: 1.15; stroke-linecap: round; stroke-linejoin: round; }
+    .gateway-symbol { stroke-width: 1.55; }
+    .task-label { font-size: 14px; font-weight: 650; }
+    .label { font-size: 12px; paint-order: stroke; stroke: #fcfdf8; stroke-width: 4px; stroke-linejoin: round; }
+    #booking-diagram .message-label { fill: #246576; }
+    .sequence-flow, .message-flow { fill: none; stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round; }
+    .sequence-flow { stroke: #38575a; }
+    .message-flow { stroke: #247387; stroke-dasharray: 6 5; }
+    .roles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.05rem; }
+    .roles > div { padding-top: .7rem; border-top: 1px solid var(--line); }
+    .roles dt { font-size: .95rem; font-weight: 700; }
+
+    @media (max-width: 52rem) {
+      .steps { grid-template-columns: 1fr; }
+      .steps li:not(:last-child)::after {
+        top: auto; transform: rotate(135deg); right: calc(50% - .27rem); bottom: -1rem;
+      }
+    }
+    @media (max-width: 40rem) {
+      .shell { width: calc(100% - 2rem); }
+      .outcomes { grid-template-columns: 1fr; }
+      .roles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media print {
+      body, .hero { color: #173736; background: #fff; border: 0; }
+      .hero p, .brand { color: #456261; }
+      .hero { padding-block: .25in; }
+      .shell { width: 100%; }
+      .hero-link, .zoom, .bpmn-head p { display: none !important; }
+      .diagram-scroll { overflow: visible; height: auto; background: #fff; }
+      #booking-diagram { width: 100% !important; }
+      figure, .outcomes, .steps { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="shell hero-content">
+      <div>
+        <div class="brand">Fedenia Cove</div>
+        <h1>Direct room booking</h1>
+        <p>From the resort website to a confirmed reservation with an online deposit.</p>
+      </div>
+      <a class="hero-link" href="#bpmn">Explore BPMN swimlanes <span aria-hidden="true">↓</span></a>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section aria-labelledby="journey-title">
+      <h2 class="section-title" id="journey-title">Guest journey</h2>
+      <ol class="steps" aria-label="Booking steps" role="list">
+        <li><span class="owner">Astro website</span><h3>Choose Book Now</h3><p>Open the booking app from the resort website.</p></li>
+        <li><span class="owner">Next.js booking app</span><h3>Check dates and get a quote</h3><p>Choose a room type and review the total, deposit, and balance.</p></li>
+        <li><span class="owner">Supabase inventory</span><h3>Hold the room</h3><p>Reserve every night together. If the room is taken, show other options.</p></li>
+        <li><span class="owner">PayMongo checkout</span><h3>Pay the deposit</h3><p>Collect the deposit on PayMongo’s hosted page. The remaining balance is due at the resort.</p></li>
+      </ol>
+      <div class="outcome-heading"><span class="diamond" aria-hidden="true"></span><h3 class="eyeline">Payment outcome</h3></div>
+      <ul class="outcomes" role="list">
+        <li><h3>Deposit verified</h3><p>Confirm the reservation and email the reference and balance.</p></li>
+        <li><h3>Checkout closed unpaid</h3><p>Mark the hold expired and release the room.</p></li>
+        <li><h3>Payment processing or unknown</h3><p>Keep the hold, recheck the session, and flag unresolved cases.</p></li>
+      </ul>
+      <p class="exception">Front Desk reviews payment or inventory discrepancies.</p>
+    </section>
+
+    <section id="bpmn" aria-labelledby="bpmn-title">
+      <div class="bpmn-head">
+        <div><h2 id="bpmn-title">BPMN swimlanes</h2><p id="pan-hint">Use Fit to see the whole process. Zoom in and drag or scroll to read the details.</p></div>
+      </div>
+      <figure class="canvas" aria-labelledby="bpmn-title">
+        <figcaption class="canvas-bar">
+          <ul class="legend" aria-label="Diagram key" role="list">
+            <li><span class="legend-sample" aria-hidden="true"></span>Process flow</li>
+            <li><span class="legend-sample dashed" aria-hidden="true"></span>Message between participants</li>
+            <li><span class="legend-sample decision" aria-hidden="true"></span>Decision or event gateway</li>
+          </ul>
+          <div class="zoom" id="zoom-tools" role="group" aria-label="Diagram zoom" hidden>
+            <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+            <output id="zoom-level" aria-label="Current zoom">100%</output>
+            <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+            <button type="button" id="zoom-fit">Fit</button>
+            <button type="button" id="zoom-reset" aria-label="Reset zoom to 100 percent">100%</button>
+          </div>
+        </figcaption>
+        <div class="diagram-scroll" id="diagram-scroll" tabindex="0" role="region" aria-label="Booking BPMN diagram" aria-describedby="pan-hint">
+          <svg id="booking-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2415 1000" width="2415" role="img" aria-labelledby="diagram-title diagram-description">
+            <title id="diagram-title">Fedenia Cove direct booking BPMN</title>
+            <desc id="diagram-description">The guest opens the Astro resort site and enters the Next.js booking app. The app checks and holds inventory, opens PayMongo checkout, and confirms a verified deposit. At the hold deadline, it expires or reconciles the payment before releasing any inventory. Front Desk reviews mismatches.</desc>
+            <defs>
+              <marker id="bpmn-sequence-tip" viewBox="0 0 9 9" markerWidth="8" markerHeight="8" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L9 4.5L0 9Z" fill="#38575a"/></marker>
+              <marker id="bpmn-message-tip" viewBox="0 0 10 10" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 1L9 5L0 9Z" fill="#f9fbf7" stroke="#247387" stroke-width="1.2"/></marker>
+              <marker id="bpmn-message-origin" viewBox="0 0 8 8" markerWidth="8" markerHeight="8" refX="4" refY="4" markerUnits="userSpaceOnUse"><circle cx="4" cy="4" r="3" fill="#f9fbf7" stroke="#247387" stroke-width="1.2"/></marker>
+            </defs>
+          <rect class="external-pool guest-pool" x="35" y="25" width="2215" height="75" rx="3"/><text class="pool-title external-title" x="60" y="56">Guest</text>
+          <rect class="resort-pool" x="35" y="125" width="2215" height="750" rx="3"/><text class="pool-title rotated" transform="translate(50 500) rotate(-90)">Fedenia Cove</text>
+          <rect class="external-pool processor-pool" x="35" y="900" width="2215" height="75" rx="3"/><text class="pool-title external-title" x="60" y="931">PayMongo Hosted Checkout</text>
+          <rect class="lane lane-0" x="66" y="125" width="2184" height="125"/><rect class="lane-gutter" x="66" y="125" width="48" height="125"/><text class="lane-title rotated" transform="translate(90 187.5) rotate(-90)">Resort website (Astro)</text>
+          <rect class="lane lane-1" x="66" y="250" width="2184" height="500"/><rect class="lane-gutter" x="66" y="250" width="48" height="500"/><text class="lane-title rotated" transform="translate(90 500) rotate(-90)">Booking app (Next.js)</text>
+          <rect class="lane lane-2" x="66" y="750" width="2184" height="125"/><rect class="lane-gutter" x="66" y="750" width="48" height="125"/><text class="lane-title rotated" transform="translate(90 812.5) rotate(-90)">Front Desk</text>
+          <path class="sequence-flow" d="M158,186 L215,186" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M365,186 L440,186 L440,301" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M513,333 L537,333" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M683,333 L713,333" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M757,333 L790,333" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M735,355 L735,443" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M940,333 L965,333" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M1115,333 L1143,333" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M1187,333 L1226,333" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M1165,355 L1165,413 L790,413 L790,430 L735,430 L735,443" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M757,465 L825,465" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M975,465 L1012,465" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M1394,333 L1428,333" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M1310,383 L1310,463" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M1310,527 L1310,570" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M1472,333 L1515,333" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M1565,333 L1620,333" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M1540,358 L1540,497" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M1558,515 L1611,515" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M1769,515 L1798,515" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M1820,493 L1820,355" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M1656,333 L1798,333" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M1842,333 L1858,333" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M2002,333 L2020,333" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M2064,333 L2077,333" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M2207,333 L2214,333" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M2042,355 L2042,388 L2128,388 L2128,718 L2042,718 L2042,775" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M2125,807 L2172,807" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M1842,515 L1895,515" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M2037,515 L2072,515" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M1820,537 L1820,667 L1760,667" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="sequence-flow" d="M1600,667 L1450,667 L1450,355" marker-end="url(#bpmn-sequence-tip)"/>
+          <path class="message-flow" d="M140,100 L140,168" marker-end="url(#bpmn-message-tip)" marker-start="url(#bpmn-message-origin)"/>
+          <path class="message-flow" d="M1310,301 L1310,100" marker-end="url(#bpmn-message-tip)" marker-start="url(#bpmn-message-origin)"/>
+          <path class="message-flow" d="M2250,65 L2290,65 L2290,941 L2250,941" marker-end="url(#bpmn-message-tip)" marker-start="url(#bpmn-message-origin)"/>
+          <path class="message-flow" d="M1235,365 L1235,900" marker-end="url(#bpmn-message-tip)" marker-start="url(#bpmn-message-origin)"/>
+          <path class="message-flow" d="M1690,547 L1690,602 L1778,602 L1778,900" marker-end="url(#bpmn-message-tip)" marker-start="url(#bpmn-message-origin)"/>
+          <path class="message-flow" d="M1577,900 L1577,398 L1638,398 L1638,351" marker-end="url(#bpmn-message-tip)" marker-start="url(#bpmn-message-origin)"/>
+          <path class="message-flow" d="M2142,301 L2142,100" marker-end="url(#bpmn-message-tip)" marker-start="url(#bpmn-message-origin)"/>
+          <g id="bpmn-Visit"><title>Website opened. [object Object]</title><circle class="event startEvent" cx="140" cy="186" r="17"/><path class="symbol" d="M-8,-5 H8 V5 H-8 Z M-8,-5 L0,1 L8,-5" transform="translate(140 186)"/></g>
+          <g id="bpmn-Entry"><title>Show resort website and Book Now. [object Object]</title><rect class="task " x="215" y="154" width="150" height="64" rx="9"/><path class="symbol" d="M-2,-5 H2 V-3 L4,-2 L6,-2 L7,0 L5,2 L5,4 L3,5 L1,4 H-1 L-3,5 L-5,4 V2 L-7,0 L-6,-2 H-4 L-2,-3 Z M0,-2 A2,2 0 1,1 0,2 A2,2 0 1,1 0,-2" transform="translate(228 167)"/><text class="task-label" x="290" y="173" text-anchor="middle" dominant-baseline="central"><tspan x="290" y="173">Show resort</tspan><tspan x="290" y="188">website and Book</tspan><tspan x="290" y="203">Now</tspan></text></g>
+          <g id="bpmn-Search"><title>Enter dates and guest count. [object Object]</title><rect class="task " x="367" y="301" width="146" height="64" rx="9"/><path class="symbol" d="M0,-7 A2.5,2.5 0 1,1 0,-2 A2.5,2.5 0 1,1 0,-7 M-5,5 V3 Q-5,-1 0,-1 Q5,-1 5,3 V5 Z" transform="translate(380 314)"/><text class="task-label" x="440" y="327.5" text-anchor="middle" dominant-baseline="central"><tspan x="440" y="327.5">Enter dates and</tspan><tspan x="440" y="342.5">guest count</tspan></text></g>
+          <g id="bpmn-Check"><title>Check room availability. [object Object]</title><rect class="task " x="537" y="301" width="146" height="64" rx="9"/><path class="symbol" d="M-2,-5 H2 V-3 L4,-2 L6,-2 L7,0 L5,2 L5,4 L3,5 L1,4 H-1 L-3,5 L-5,4 V2 L-7,0 L-6,-2 H-4 L-2,-3 Z M0,-2 A2,2 0 1,1 0,2 A2,2 0 1,1 0,-2" transform="translate(550 314)"/><text class="task-label" x="610" y="327.5" text-anchor="middle" dominant-baseline="central"><tspan x="610" y="327.5">Check room</tspan><tspan x="610" y="342.5">availability</tspan></text></g>
+          <g id="bpmn-Available"><title>Room available?. [object Object]</title><path class="gateway" d="M735,311 L757,333 L735,355 L713,333 Z"/><g class="symbol gateway-symbol" transform="translate(735 333)"><path d="M-7,-7 L7,7 M7,-7 L-7,7"/></g><text class="label" x="735" y="281" text-anchor="middle" dominant-baseline="central"><tspan x="735" y="281">Room available?</tspan></text></g>
+          <g id="bpmn-Quote"><title>Select a room and accept the quote. Show the total, deposit, balance, and cancellation terms. Collect contact information without requiring a guest account.</title><rect class="task " x="790" y="301" width="150" height="64" rx="9"/><path class="symbol" d="M0,-7 A2.5,2.5 0 1,1 0,-2 A2.5,2.5 0 1,1 0,-7 M-5,5 V3 Q-5,-1 0,-1 Q5,-1 5,3 V5 Z" transform="translate(803 314)"/><text class="task-label" x="865" y="327.5" text-anchor="middle" dominant-baseline="central"><tspan x="865" y="327.5">Select a room and</tspan><tspan x="865" y="342.5">accept the quote</tspan></text></g>
+          <g id="bpmn-Hold"><title>Recheck and hold room nights. Store the server-priced reservation and allocate an available physical room for all nights in one transaction.</title><rect class="task " x="965" y="301" width="150" height="64" rx="9"/><path class="symbol" d="M-2,-5 H2 V-3 L4,-2 L6,-2 L7,0 L5,2 L5,4 L3,5 L1,4 H-1 L-3,5 L-5,4 V2 L-7,0 L-6,-2 H-4 L-2,-3 Z M0,-2 A2,2 0 1,1 0,2 A2,2 0 1,1 0,-2" transform="translate(978 314)"/><text class="task-label" x="1040" y="327.5" text-anchor="middle" dominant-baseline="central"><tspan x="1040" y="327.5">Recheck and hold</tspan><tspan x="1040" y="342.5">room nights</tspan></text></g>
+          <g id="bpmn-Held"><title>Hold created?. [object Object]</title><path class="gateway" d="M1165,311 L1187,333 L1165,355 L1143,333 Z"/><g class="symbol gateway-symbol" transform="translate(1165 333)"><path d="M-7,-7 L7,7 M7,-7 L-7,7"/></g><text class="label" x="1165" y="281" text-anchor="middle" dominant-baseline="central"><tspan x="1165" y="281">Hold created?</tspan></text></g>
+          <g id="bpmn-Unavailable"><title>. [object Object]</title><path class="gateway" d="M735,443 L757,465 L735,487 L713,465 Z"/><g class="symbol gateway-symbol" transform="translate(735 465)"><path d="M-7,-7 L7,7 M7,-7 L-7,7"/></g></g>
+          <g id="bpmn-Alternatives"><title>Show other dates or rooms. [object Object]</title><rect class="task " x="825" y="433" width="150" height="64" rx="9"/><path class="symbol" d="M-2,-5 H2 V-3 L4,-2 L6,-2 L7,0 L5,2 L5,4 L3,5 L1,4 H-1 L-3,5 L-5,4 V2 L-7,0 L-6,-2 H-4 L-2,-3 Z M0,-2 A2,2 0 1,1 0,2 A2,2 0 1,1 0,-2" transform="translate(838 446)"/><text class="task-label" x="900" y="459.5" text-anchor="middle" dominant-baseline="central"><tspan x="900" y="459.5">Show other dates</tspan><tspan x="900" y="474.5">or rooms</tspan></text></g>
+          <g id="bpmn-NoRoom"><title>No room held. [object Object]</title><circle class="event endEvent" cx="1030" cy="465" r="17"/><text class="label" x="1030" y="502" text-anchor="middle" dominant-baseline="central"><tspan x="1030" y="502">No room held</tspan></text></g>
+          <g id="bpmn-Checkout"><title>Create checkout and offer payment link. Create one PayMongo Hosted Checkout session per attempt and persist the session ID before returning the URL. Retry an uncertain creation using the same idempotency key. Reconcile unknown outcomes before releasing inventory or creating a replacement.</title><rect class="task payment" x="1226" y="301" width="168" height="64" rx="9"/><path class="symbol" d="M-2,-5 H2 V-3 L4,-2 L6,-2 L7,0 L5,2 L5,4 L3,5 L1,4 H-1 L-3,5 L-5,4 V2 L-7,0 L-6,-2 H-4 L-2,-3 Z M0,-2 A2,2 0 1,1 0,2 A2,2 0 1,1 0,-2" transform="translate(1239 314)"/><text class="task-label" x="1310" y="327.5" text-anchor="middle" dominant-baseline="central"><tspan x="1310" y="327.5">Create checkout and</tspan><tspan x="1310" y="342.5">offer payment link</tspan></text></g>
+          <g id="bpmn-CreateFailed"><title>. [object Object]</title><circle class="event boundaryEvent" cx="1310" cy="365" r="17"/><circle class="symbol" cx="1310" cy="365" r="14"/><path class="symbol" d="M-5,5 L-2,-6 L2,0 L6,-5 L3,6 L0,0 Z" transform="translate(1310 365)"/></g>
+          <g id="bpmn-ReleaseFailed"><title>Release hold and show payment unavailable. [object Object]</title><rect class="task " x="1226" y="463" width="168" height="64" rx="9"/><path class="symbol" d="M-2,-5 H2 V-3 L4,-2 L6,-2 L7,0 L5,2 L5,4 L3,5 L1,4 H-1 L-3,5 L-5,4 V2 L-7,0 L-6,-2 H-4 L-2,-3 Z M0,-2 A2,2 0 1,1 0,2 A2,2 0 1,1 0,-2" transform="translate(1239 476)"/><text class="task-label" x="1310" y="482" text-anchor="middle" dominant-baseline="central"><tspan x="1310" y="482">Release hold and</tspan><tspan x="1310" y="497">show payment</tspan><tspan x="1310" y="512">unavailable</tspan></text></g>
+          <g id="bpmn-NoCheckout"><title>Checkout unavailable. [object Object]</title><circle class="event endEvent" cx="1310" cy="588" r="17"/><text class="label" x="1310" y="623" text-anchor="middle" dominant-baseline="central"><tspan x="1310" y="623">Checkout unavailable</tspan></text></g>
+          <g id="bpmn-Resume"><title>. [object Object]</title><path class="gateway" d="M1450,311 L1472,333 L1450,355 L1428,333 Z"/><g class="symbol gateway-symbol" transform="translate(1450 333)"><path d="M-7,-7 L7,7 M7,-7 L-7,7"/></g></g>
+          <g id="bpmn-Wait"><title>Wait for payment or hold deadline. [object Object]</title><path class="gateway" d="M1540,308 L1565,333 L1540,358 L1515,333 Z"/><g class="symbol gateway-symbol" transform="translate(1540 333)"><circle r="13"/><circle r="10"/><path d="M0,-7 L7,-2 L4,6 L-4,6 L-7,-2 Z"/></g><text class="label" x="1540" y="276" text-anchor="middle" dominant-baseline="central"><tspan x="1540" y="276">Wait for payment or hold</tspan><tspan x="1540" y="289">deadline</tspan></text></g>
+          <g id="bpmn-Paid"><title>Verified paid event. Only a signature-verified checkout_session.payment.paid event correlated to this attempt advances the paid path.</title><circle class="event intermediateCatchEvent" cx="1638" cy="333" r="17"/><circle class="symbol" cx="1638" cy="333" r="14"/><path class="symbol" d="M-8,-5 H8 V5 H-8 Z M-8,-5 L0,1 L8,-5" transform="translate(1638 333)"/><text class="label" x="1712" y="283" text-anchor="middle" dominant-baseline="central"><tspan x="1712" y="283">Verified paid event</tspan></text></g>
+          <g id="bpmn-Deadline"><title>Hold deadline or recheck due. [object Object]</title><circle class="event intermediateCatchEvent" cx="1540" cy="515" r="17"/><circle class="symbol" cx="1540" cy="515" r="14"/><path class="symbol" d="M0,-8 A8,8 0 1,1 0,8 A8,8 0 1,1 0,-8 M0,-5 V0 L4,2" transform="translate(1540 515)"/><text class="label" x="1540" y="471" text-anchor="middle" dominant-baseline="central"><tspan x="1540" y="471">Hold deadline or recheck</tspan><tspan x="1540" y="484">due</tspan></text></g>
+          <g id="bpmn-Reconcile"><title>Expire or verify PayMongo checkout. Expire the session when unpaid. If it is already paid, use the verified provider state. Retry a processing or unknown result with inventory still held and alert staff if it remains unresolved.</title><rect class="task " x="1611" y="483" width="158" height="64" rx="9"/><path class="symbol" d="M-2,-5 H2 V-3 L4,-2 L6,-2 L7,0 L5,2 L5,4 L3,5 L1,4 H-1 L-3,5 L-5,4 V2 L-7,0 L-6,-2 H-4 L-2,-3 Z M0,-2 A2,2 0 1,1 0,2 A2,2 0 1,1 0,-2" transform="translate(1624 496)"/><text class="task-label" x="1690" y="509.5" text-anchor="middle" dominant-baseline="central"><tspan x="1690" y="509.5">Expire or verify</tspan><tspan x="1690" y="524.5">PayMongo checkout</tspan></text></g>
+          <g id="bpmn-Outcome"><title>Checkout outcome?. [object Object]</title><path class="gateway" d="M1820,493 L1842,515 L1820,537 L1798,515 Z"/><g class="symbol gateway-symbol" transform="translate(1820 515)"><path d="M-7,-7 L7,7 M7,-7 L-7,7"/></g><text class="label" x="1820" y="457" text-anchor="middle" dominant-baseline="central"><tspan x="1820" y="457">Checkout outcome?</tspan></text></g>
+          <g id="bpmn-Ready"><title>. [object Object]</title><path class="gateway" d="M1820,311 L1842,333 L1820,355 L1798,333 Z"/><g class="symbol gateway-symbol" transform="translate(1820 333)"><path d="M-7,-7 L7,7 M7,-7 L-7,7"/></g></g>
+          <g id="bpmn-Finalize"><title>Validate deposit and finalize booking. Match the session and paid payment ID, amount, currency, and reservation. In one transaction, record the deposit once and confirm the booking if inventory is still reserved. Route verified discrepancies to review.</title><rect class="task " x="1858" y="301" width="144" height="64" rx="9"/><path class="symbol" d="M-2,-5 H2 V-3 L4,-2 L6,-2 L7,0 L5,2 L5,4 L3,5 L1,4 H-1 L-3,5 L-5,4 V2 L-7,0 L-6,-2 H-4 L-2,-3 Z M0,-2 A2,2 0 1,1 0,2 A2,2 0 1,1 0,-2" transform="translate(1871 314)"/><text class="task-label" x="1930" y="320" text-anchor="middle" dominant-baseline="central"><tspan x="1930" y="320">Validate deposit</tspan><tspan x="1930" y="335">and finalize</tspan><tspan x="1930" y="350">booking</tspan></text></g>
+          <g id="bpmn-Confirmed"><title>Confirmed?. [object Object]</title><path class="gateway" d="M2042,311 L2064,333 L2042,355 L2020,333 Z"/><g class="symbol gateway-symbol" transform="translate(2042 333)"><path d="M-7,-7 L7,7 M7,-7 L-7,7"/></g><text class="label" x="2042" y="282" text-anchor="middle" dominant-baseline="central"><tspan x="2042" y="282">Confirmed?</tspan></text></g>
+          <g id="bpmn-Notify"><title>Send booking confirmation. [object Object]</title><rect class="task success" x="2077" y="301" width="130" height="64" rx="9"/><path class="symbol" d="M-7,-4 H7 V5 H-7 Z M-7,-4 L0,1 L7,-4" transform="translate(2090 314)"/><text class="task-label" x="2142" y="327.5" text-anchor="middle" dominant-baseline="central"><tspan x="2142" y="327.5">Send booking</tspan><tspan x="2142" y="342.5">confirmation</tspan></text></g>
+          <g id="bpmn-Booked"><title>. [object Object]</title><circle class="event endEvent" cx="2230" cy="333" r="15"/></g>
+          <g id="bpmn-Release"><title>Release room and mark hold expired. [object Object]</title><rect class="task " x="1895" y="483" width="142" height="64" rx="9"/><path class="symbol" d="M-2,-5 H2 V-3 L4,-2 L6,-2 L7,0 L5,2 L5,4 L3,5 L1,4 H-1 L-3,5 L-5,4 V2 L-7,0 L-6,-2 H-4 L-2,-3 Z M0,-2 A2,2 0 1,1 0,2 A2,2 0 1,1 0,-2" transform="translate(1908 496)"/><text class="task-label" x="1966" y="502" text-anchor="middle" dominant-baseline="central"><tspan x="1966" y="502">Release room and</tspan><tspan x="1966" y="517">mark hold</tspan><tspan x="1966" y="532">expired</tspan></text></g>
+          <g id="bpmn-Expired"><title>Hold expired. [object Object]</title><circle class="event endEvent" cx="2090" cy="515" r="17"/><text class="label" x="2090" y="552" text-anchor="middle" dominant-baseline="central"><tspan x="2090" y="552">Hold expired</tspan></text></g>
+          <g id="bpmn-Retry"><title>Keep hold and schedule recheck. [object Object]</title><rect class="task " x="1600" y="635" width="160" height="64" rx="9"/><path class="symbol" d="M-2,-5 H2 V-3 L4,-2 L6,-2 L7,0 L5,2 L5,4 L3,5 L1,4 H-1 L-3,5 L-5,4 V2 L-7,0 L-6,-2 H-4 L-2,-3 Z M0,-2 A2,2 0 1,1 0,2 A2,2 0 1,1 0,-2" transform="translate(1613 648)"/><text class="task-label" x="1680" y="661.5" text-anchor="middle" dominant-baseline="central"><tspan x="1680" y="661.5">Keep hold and</tspan><tspan x="1680" y="676.5">schedule recheck</tspan></text></g>
+          <g id="bpmn-Review"><title>Review payment or inventory exception. Check the provider record, preserve inventory protection where necessary, contact the guest, and escalate refund or policy exceptions to the owner or manager.</title><rect class="task review" x="1959" y="775" width="166" height="64" rx="9"/><path class="symbol" d="M0,-7 A2.5,2.5 0 1,1 0,-2 A2.5,2.5 0 1,1 0,-7 M-5,5 V3 Q-5,-1 0,-1 Q5,-1 5,3 V5 Z" transform="translate(1972 788)"/><text class="task-label" x="2042" y="801.5" text-anchor="middle" dominant-baseline="central"><tspan x="2042" y="801.5">Review payment or</tspan><tspan x="2042" y="816.5">inventory exception</tspan></text></g>
+          <g id="bpmn-Reviewed"><title>Review recorded. [object Object]</title><circle class="event endEvent" cx="2190" cy="807" r="17"/><text class="label" x="2190" y="843" text-anchor="middle" dominant-baseline="central"><tspan x="2190" y="843">Review recorded</tspan></text></g>
+          <text class="label" x="410" y="167" text-anchor="middle" dominant-baseline="central"><tspan x="410" y="167">Book Now</tspan></text>
+          <text class="label" x="772" y="318" text-anchor="middle" dominant-baseline="central"><tspan x="772" y="318">Yes</tspan></text>
+          <text class="label" x="754" y="399" text-anchor="middle" dominant-baseline="central"><tspan x="754" y="399">No</tspan></text>
+          <text class="label" x="1205" y="318" text-anchor="middle" dominant-baseline="central"><tspan x="1205" y="318">Yes</tspan></text>
+          <text class="label" x="1185" y="391" text-anchor="middle" dominant-baseline="central"><tspan x="1185" y="391">No</tspan></text>
+          <text class="label" x="1377.5" y="409.5" text-anchor="middle" dominant-baseline="central"><tspan x="1377.5" y="409.5">No session</tspan><tspan x="1377.5" y="422.5">created</tspan></text>
+          <text class="label" x="1854" y="417" text-anchor="middle" dominant-baseline="central"><tspan x="1854" y="417">Paid</tspan></text>
+          <text class="label" x="2080" y="314" text-anchor="middle" dominant-baseline="central"><tspan x="2080" y="314">Yes</tspan></text>
+          <text class="label" x="2186.5" y="629" text-anchor="middle" dominant-baseline="central"><tspan x="2186.5" y="629">Payment or</tspan><tspan x="2186.5" y="642">inventory</tspan><tspan x="2186.5" y="655">mismatch</tspan></text>
+          <text class="label" x="1868" y="496" text-anchor="middle" dominant-baseline="central"><tspan x="1868" y="496">Expired</tspan></text>
+          <text class="label" x="1904" y="598" text-anchor="middle" dominant-baseline="central"><tspan x="1904" y="598">Processing or unknown</tspan></text>
+          <text class="label message-label" x="187.5" y="136" text-anchor="middle" dominant-baseline="central"><tspan x="187.5" y="136">Open site</tspan></text>
+          <text class="label message-label" x="1365" y="220" text-anchor="middle" dominant-baseline="central"><tspan x="1365" y="220">Payment link</tspan></text>
+          <text class="label message-label" x="2345" y="495" text-anchor="middle" dominant-baseline="central"><tspan x="2345" y="495">Pay deposit</tspan></text>
+          <text class="label message-label" x="1159.5" y="696.5" text-anchor="middle" dominant-baseline="central"><tspan x="1159.5" y="696.5">Create checkout</tspan><tspan x="1159.5" y="709.5">session</tspan></text>
+          <text class="label message-label" x="1861.5" y="826.5" text-anchor="middle" dominant-baseline="central"><tspan x="1861.5" y="826.5">Expire or retrieve</tspan><tspan x="1861.5" y="839.5">session</tspan></text>
+          <text class="label message-label" x="1628" y="763" text-anchor="middle" dominant-baseline="central"><tspan x="1628" y="763">Paid webhook</tspan></text>
+          <text class="label message-label" x="2051.5" y="180.5" text-anchor="middle" dominant-baseline="central"><tspan x="2051.5" y="180.5">Booking reference and</tspan><tspan x="2051.5" y="193.5">balance</tspan></text>
+          </svg>
+        </div>
+      </figure>
+    </section>
+
+    <section aria-labelledby="roles-title">
+      <h2 class="section-title" id="roles-title">Roles at launch</h2>
+      <dl class="roles">
+        <div><dt>Guest</dt><dd>Books without an account and can view their own reservation.</dd></div>
+        <div><dt>Front Desk</dt><dd>Views reservations, assists guests, and reviews discrepancies.</dd></div>
+        <div><dt>Owner / Manager</dt><dd>Owns staff access, pricing and deposit policy, and refund approval.</dd></div>
+        <div><dt>Payment service</dt><dd>Verifies deposits and reconciles expiring holds.</dd></div>
+      </dl>
+    </section>
+  </main>
+
+  <script>
+    const viewport = document.getElementById('diagram-scroll');
+    const diagram = document.getElementById('booking-diagram');
+    const zoomLevel = document.getElementById('zoom-level');
+    const zoomOut = document.getElementById('zoom-out');
+    const zoomIn = document.getElementById('zoom-in');
+    const { width: diagramWidth, height: diagramHeight } = diagram.viewBox.baseVal;
+    const maxZoom = 1.8;
+    let scale = 1;
+    let fitMode = false;
+    let drag = null;
+
+    function fitScale() {
+      return Math.min(1, viewport.clientWidth / diagramWidth, viewport.clientHeight / diagramHeight);
+    }
+
+    function applyZoom(nextScale, recenter = true) {
+      const previous = scale;
+      const centerX = (viewport.scrollLeft + viewport.clientWidth / 2) / previous;
+      const centerY = (viewport.scrollTop + viewport.clientHeight / 2) / previous;
+      const minZoom = Math.min(.45, fitScale());
+      scale = Math.max(minZoom, Math.min(maxZoom, nextScale));
+      diagram.style.width = Math.floor(diagramWidth * scale) + 'px';
+      viewport.scrollLeft = recenter ? centerX * scale - viewport.clientWidth / 2 : 0;
+      viewport.scrollTop = recenter ? centerY * scale - viewport.clientHeight / 2 : 0;
+      zoomLevel.textContent = Math.round(scale * 100) + '%';
+      zoomOut.disabled = scale <= minZoom + .001;
+      zoomIn.disabled = scale >= maxZoom;
+    }
+
+    zoomOut.addEventListener('click', () => { fitMode = false; applyZoom(scale / 1.25); });
+    zoomIn.addEventListener('click', () => { fitMode = false; applyZoom(scale * 1.25); });
+    document.getElementById('zoom-fit').addEventListener('click', () => {
+      fitMode = true;
+      applyZoom(fitScale(), false);
+    });
+    document.getElementById('zoom-reset').addEventListener('click', () => {
+      fitMode = false;
+      applyZoom(1);
+    });
+    new ResizeObserver(() => applyZoom(fitMode ? fitScale() : scale, !fitMode)).observe(viewport);
+    document.getElementById('zoom-tools').hidden = false;
+    viewport.dataset.pan = '';
+
+    diagram.addEventListener('pointerdown', (event) => {
+      if (event.pointerType !== 'mouse' || event.button !== 0) return;
+      drag = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        left: viewport.scrollLeft,
+        top: viewport.scrollTop
+      };
+      viewport.dataset.dragging = '';
+      diagram.setPointerCapture(event.pointerId);
+    });
+    diagram.addEventListener('pointermove', (event) => {
+      if (!drag || drag.id !== event.pointerId) return;
+      viewport.scrollLeft = drag.left + drag.x - event.clientX;
+      viewport.scrollTop = drag.top + drag.y - event.clientY;
+    });
+    diagram.addEventListener('lostpointercapture', () => {
+      drag = null;
+      delete viewport.dataset.dragging;
+    });
+  </script>
+</body>
+</html>
