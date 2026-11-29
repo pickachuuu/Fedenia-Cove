@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fedenia Cove · Website and Direct Booking Proposal</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #163838;
+      --muted: #435e5d;
+      --accent: #206456;
+      --line: #cbdad1;
+      --paper: #f5f7f2;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: .98rem/1.52 "Segoe UI", system-ui, sans-serif; }
+    main {
+      width: min(47rem, 100% - 2rem); margin: 1.75rem auto; padding: clamp(1.25rem, 5vw, 2.75rem);
+      border: 1px solid var(--line); border-top: .35rem solid var(--accent); background: #fffefa;
+    }
+    h1, h2, p, dl, dd { margin: 0; }
+    h1 { font: 400 clamp(2.15rem, 5.4vw, 3.25rem)/1.04 Georgia, serif; letter-spacing: -.04em; }
+    h2 { font-size: 1.07rem; line-height: 1.25; }
+    p, dd { color: var(--muted); }
+    .brand { color: var(--accent); margin-bottom: .6rem; font-size: .76rem; text-transform: uppercase; letter-spacing: .14em; font-weight: 700; }
+    .summary { margin-top: .65rem; }
+    .fee {
+      display: flex; flex-wrap: wrap; gap: .1rem 1.25rem; justify-content: space-between; align-items: baseline;
+      margin-top: 1.1rem; padding: .55rem .8rem; background: #e7f0e6;
+    }
+    .fee strong { font-size: 1.35rem; }
+    section { margin-top: 1rem; padding-top: .8rem; border-top: 1px solid var(--line); }
+    section p, section dl { margin-top: .35rem; }
+    dl > div { display: grid; grid-template-columns: minmax(8rem, .36fr) minmax(0, 1fr); gap: .15rem .75rem; }
+    dl > div + div { margin-top: .42rem; }
+    dt { font-weight: 650; }
+    .milestones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem .75rem; margin-top: .55rem; }
+    .milestones > div { display: block; margin: 0; padding-top: .35rem; border-top: 1px solid var(--line); }
+    .milestones dd { margin-top: .12rem; font-size: .88em; }
+    @media (max-width: 38rem) {
+      dl > div, .milestones { grid-template-columns: 1fr; }
+    }
+    @page { size: A4; margin: 14mm; }
+    @media print {
+      body { background: #fff; font-size: 10.25pt; line-height: 1.36; }
+      main { width: 100%; margin: 0; padding: 4mm 0 0; border: 0; border-top: 2pt solid var(--accent); background: #fff; }
+      h1 { font-size: 27pt; }
+      h2 { font-size: 12pt; }
+      .brand { font-size: 9pt; }
+      .fee { border-block: 1pt solid var(--line); padding-inline: 0; }
+      .fee strong { font-size: 15pt; }
+      dl > div { grid-template-columns: 1.55in 1fr; }
+      .milestones { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      section { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="brand">Fedenia Cove</p>
+      <h1>Website and direct booking</h1>
+      <p class="summary">Phase 1 proposal for review and confirmation. Guests can book a room for one property, pay a deposit online, and receive a reservation confirmation.</p>
+      <div class="fee"><span>Proposed project fee</span><strong>₱150,000</strong></div>
+    </header>
+
+    <section aria-labelledby="deliverables">
+      <h2 id="deliverables">Phase 1 deliverables</h2>
+      <dl>
+        <div><dt>Resort website</dt><dd>Complete the public site with room information, amenities, gallery, contact details, and a Book Now link.</dd></div>
+        <div><dt>Guest booking</dt><dd>Search by dates and room type, view availability and the price, place a temporary room hold, and receive an email with the booking reference and balance due.</dd></div>
+        <div><dt>Online deposit</dt><dd>Integrate one hosted payment provider. Verify the deposit before confirming a booking and release the room when an unpaid checkout expires.</dd></div>
+        <div><dt>Staff view and handover</dt><dd>Give authorized staff a basic view of reservations, deposits, and balances. Deploy the website and booking app and walk staff through the reservation flow.</dd></div>
+      </dl>
+    </section>
+
+    <section aria-labelledby="milestones">
+      <h2 id="milestones">Proposed payment milestones</h2>
+      <p>Subject to your confirmation, we propose applying the ₱50,000 cheque discussed at the meeting as the initial payment toward this phase. That would leave a balance of ₱100,000.</p>
+      <dl class="milestones">
+        <div><dt>₱50,000</dt><dd>Initial payment upon scope approval</dd></div>
+        <div><dt>₱50,000</dt><dd>After the booking and test-payment demo is accepted</dd></div>
+        <div><dt>₱50,000</dt><dd>At launch and handover</dd></div>
+      </dl>
+    </section>
+
+    <section aria-labelledby="launch">
+      <h2 id="launch">Launch requirements and operating costs</h2>
+      <p>The resort supplies approved content, room inventory, rates, deposit rules, and cancellation terms. Live payments depend on approval of the resort’s merchant account and payment methods. We’ll confirm the launch schedule together. Domain, hosting, payment processing fees, and ongoing maintenance are separate costs.</p>
+    </section>
+
+    <section aria-labelledby="pms">
+      <h2 id="pms">Future PMS proposal</h2>
+      <p>The resort operations features we discussed include check-in and checkout, employee shifts, food and beverage POS, room charges, and daily reconciliation. We’ll prepare a separate scope, timeline, and price for approval before starting those features.</p>
+    </section>
+  </main>
+</body>
+</html>
