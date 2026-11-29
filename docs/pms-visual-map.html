@@ -1,0 +1,507 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fedenia Cove PMS</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f6f8f8;
+      --white: #fff;
+      --ink: #152e38;
+      --muted: #405a65;
+      --line: #cedbdf;
+      --wire: #547581;
+      --accent: #18536a;
+      --tint: #eaf3f5;
+      --gap: 1.25rem;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--paper);
+      font: 1rem/1.5 "Segoe UI", system-ui, sans-serif;
+    }
+
+    main {
+      width: min(67rem, calc(100% - 2.5rem));
+      margin-inline: auto;
+      padding-block: clamp(1.75rem, 4.5vw, 3.5rem);
+    }
+
+    h1, h2, h3, h4, p, ol, ul, dl, dd, figure { margin: 0; }
+    h1, h2, h3, h4 { line-height: 1.2; }
+    h1 { font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.045em; }
+    h2 { font-size: clamp(1.55rem, 4vw, 2rem); letter-spacing: -.025em; }
+    h3 { font-size: 1.14rem; }
+    h4 { font-size: 1rem; }
+    p { color: var(--muted); }
+    a { color: var(--accent); text-underline-offset: .2em; }
+    a:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+    code { font: .88rem/1.4 Consolas, "Courier New", monospace; }
+
+    nav ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .1rem 1.25rem;
+      margin-top: .25rem;
+      padding: 0;
+      list-style: none;
+    }
+    nav a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      font-size: .94rem;
+      font-weight: 600;
+    }
+
+    section { margin-top: clamp(2.4rem, 6vw, 4.25rem); scroll-margin-top: 1.25rem; }
+    section:first-of-type { margin-top: 1.5rem; }
+    section > h2 { margin-bottom: 1rem; }
+
+    .two-column, .three-column {
+      display: grid;
+      gap: var(--gap);
+    }
+    .two-column { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .three-column { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+    .panel, .node {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: .65rem;
+    }
+    .panel { padding: clamp(.9rem, 2.5vw, 1.4rem); }
+    .node { padding: .72rem .9rem; background: var(--white); }
+    .node p { margin-top: .25rem; font-size: .94rem; }
+    .node code { display: block; margin-top: .15rem; color: var(--accent); }
+
+    .apps { background: var(--white); }
+    .app-lanes { align-items: end; }
+    .app-lanes .node { background: var(--paper); }
+    .backend {
+      max-width: 29rem;
+      margin-inline: auto;
+      background: var(--tint);
+      border-color: #9fbdc8;
+    }
+    .system-output { background: var(--paper); }
+    .app-note { margin-top: .85rem; font-size: .91rem; }
+
+    .arrow {
+      position: relative;
+      height: 1.25rem;
+    }
+    .arrow::before, .arrow::after,
+    .merge::before, .fan::before {
+      position: absolute;
+      content: "";
+    }
+    .arrow::before {
+      left: calc(50% - .5px);
+      top: 0;
+      bottom: 3px;
+      border-left: 1px solid var(--wire);
+    }
+    .arrow::after {
+      bottom: 4px;
+      left: 50%;
+      width: .38rem;
+      height: .38rem;
+      border: solid var(--wire);
+      border-width: 0 1px 1px 0;
+      transform: translateX(-50%) rotate(45deg);
+    }
+
+    .merge, .fan { position: relative; }
+    .merge { padding-top: .65rem; }
+    .merge::before {
+      top: 0;
+      inset-inline: calc(25% - var(--gap) / 4);
+      height: calc(.65rem + 1px);
+      border: solid var(--wire);
+      border-width: 0 1px 1px;
+    }
+    .fan { padding-top: 1.25rem; }
+    .fan::before {
+      inset: 0 auto auto 50%;
+      height: 1.25rem;
+      border-left: 1px solid var(--wire);
+    }
+    .fan .branches {
+      position: relative;
+      padding-top: 1.25rem;
+    }
+    .fan .branches::before {
+      position: absolute;
+      inset: 0 calc(16.6667% - var(--gap) / 3) auto;
+      border-top: 1px solid var(--wire);
+      content: "";
+    }
+    .fan .branches > div { position: relative; }
+    .fan .branches > div::before, .fan .branches > div::after {
+      position: absolute;
+      left: 50%;
+      content: "";
+    }
+    .fan .branches > div::before {
+      bottom: 100%;
+      height: 1.25rem;
+      border-left: 1px solid var(--wire);
+    }
+    .fan .branches > div::after {
+      bottom: calc(100% + 4px);
+      width: .38rem;
+      height: .38rem;
+      border: solid var(--wire);
+      border-width: 0 1px 1px 0;
+      transform: translateX(-50%) rotate(45deg);
+    }
+
+    .lane > h3 { margin-bottom: .65rem; }
+    .steps {
+      display: grid;
+      gap: 1.25rem;
+      padding: 0;
+      list-style: none;
+    }
+    .steps > li { position: relative; }
+    .steps > li + li > .arrow {
+      position: absolute;
+      inset: auto 0 calc(100% + 1px);
+    }
+
+    .decision { border-color: #afc8d0; background: var(--tint); }
+    .outcomes {
+      display: grid;
+      gap: .55rem;
+      margin-top: .55rem;
+      font-size: .91rem;
+      line-height: 1.4;
+    }
+    .outcomes > div {
+      display: grid;
+      grid-template-columns: minmax(6.5rem, 1fr) minmax(0, 2.3fr);
+      gap: .65rem;
+      align-items: start;
+    }
+    .outcomes dt { font-weight: 650; }
+    .outcomes dd { color: var(--muted); }
+
+    .rule { margin-top: .9rem; font-size: .94rem; }
+    .rule strong { color: var(--ink); }
+    .bill { margin-top: .85rem; }
+    .bill dl {
+      display: grid;
+      gap: .2rem;
+      margin-top: .5rem;
+      font-size: .94rem;
+      color: var(--muted);
+    }
+    .bill dl > div { display: flex; justify-content: space-between; gap: .75rem; }
+    .bill dd { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .bill .total { color: var(--ink); font-weight: 700; }
+
+    .role-list {
+      display: grid;
+      gap: .55rem;
+      font-size: .94rem;
+    }
+    .role-list > div {
+      display: grid;
+      grid-template-columns: minmax(8rem, .85fr) minmax(0, 3fr);
+      gap: .75rem 1rem;
+    }
+    .role-list dt { font-weight: 700; }
+    .role-list dd { color: var(--muted); }
+
+    .checklist { padding-left: 1.1rem; margin-top: .65rem; color: var(--muted); font-size: .94rem; }
+    .checklist li + li { margin-top: .42rem; }
+    .checklist strong { color: var(--ink); }
+    .inputs { margin-top: 1rem; }
+
+    @media (max-width: 740px) {
+      .workflows { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 550px) {
+      main { width: calc(100% - 1.5rem); }
+      .apps { --gap: .55rem; }
+      .app-lanes .node { padding: .55rem; }
+      .app-lanes .node p { font-size: .86rem; }
+      .app-lanes .node code { font-size: .72rem; }
+      .fan .branches {
+        grid-template-columns: 1fr;
+        padding: 0 0 0 1rem;
+      }
+      .fan .branches::before {
+        inset: 0 50% auto 0;
+      }
+      .fan .branches > div::before {
+        inset: calc(-1 * var(--gap) - 1px) auto -1px calc(-1rem - 1px);
+        height: auto;
+      }
+      .fan .branches > div:first-child::before { top: -1px; }
+      .fan .branches > div:last-child::before { bottom: 50%; }
+      .fan .branches > div::after {
+        inset: 50% auto auto calc(-1rem - 1px);
+        width: 1rem;
+        height: 0;
+        border-width: 1px 0 0;
+        transform: none;
+      }
+      .role-list > div { grid-template-columns: 1fr; gap: .15rem; }
+      .outcomes > div {
+        grid-template-columns: minmax(5.7rem, 1fr) minmax(0, 2fr);
+        gap: .55rem;
+      }
+    }
+
+    @media print {
+      body { background: #fff; }
+      main { width: 100%; padding-block: 0; }
+      nav { display: none; }
+      section { margin-top: 1.4rem; }
+      h2, h3 { break-after: avoid; }
+      .apps, .node { break-inside: avoid; print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Fedenia Cove PMS</h1>
+      <nav aria-label="Sections">
+        <ul role="list">
+          <li><a href="#system">Apps</a></li>
+          <li><a href="#reservations">Reservations</a></li>
+          <li><a href="#pos">Stay &amp; bar</a></li>
+          <li><a href="#roles">Staff roles</a></li>
+          <li><a href="#requirements">MVP &amp; launch</a></li>
+        </ul>
+      </nav>
+    </header>
+
+    <section id="system" aria-labelledby="system-title">
+      <h2 id="system-title">How the apps connect</h2>
+      <figure class="panel apps">
+        <div class="two-column app-lanes">
+          <div>
+            <div class="node">
+              <h3>Resort website</h3>
+              <code>apps/website</code>
+              <p>Shows the resort and links to guest booking.</p>
+            </div>
+            <div class="arrow" aria-hidden="true"></div>
+            <div class="node">
+              <h3>Guest booking</h3>
+              <code>apps/booking</code>
+              <p>Search dates, reserve and pay a deposit when required.</p>
+            </div>
+          </div>
+          <div class="node">
+            <h3>Staff app</h3>
+            <code>apps/pms</code>
+            <p>Front desk calendar, staff access, room status, guest bills and bar POS.</p>
+          </div>
+        </div>
+
+        <div class="merge" aria-hidden="true"><div class="arrow"></div></div>
+
+        <div class="node backend">
+          <h3>Shared backend</h3>
+          <code>apps/api</code>
+          <p>Guest booking and the staff app use the same inventory, pricing, reservation and payment rules. The backend enforces staff permissions.</p>
+        </div>
+
+        <div class="fan">
+          <div class="three-column branches">
+            <div class="node system-output">
+              <h3>Resort records</h3>
+              <p>Stores rooms, rates, reservations, guest bills, orders and staff accounts.</p>
+            </div>
+            <div class="node system-output">
+              <h3>PayMongo</h3>
+              <p>Hosts deposit checkout, supports QR Ph counter sales and reports payment or refund status.</p>
+            </div>
+            <div class="node system-output">
+              <h3>Invoicing</h3>
+              <p>The backend sends sales to the resort’s approved invoicing process and records invoice references.</p>
+            </div>
+          </div>
+        </div>
+        <figcaption class="app-note">The website and booking scaffold already exist. The staff app and backend are proposed. <code>packages/shared</code> holds shared types and input validation.</figcaption>
+      </figure>
+    </section>
+
+    <section id="reservations" aria-labelledby="reservations-title">
+      <h2 id="reservations-title">Reservation flow</h2>
+      <div class="two-column workflows">
+        <div class="lane" id="staff-booking">
+          <h3>Front desk booking</h3>
+          <ol class="steps" role="list">
+            <li class="node">
+              <h4>Open the calendar and enter the stay</h4>
+              <p>Staff sign in and enter the dates, guest count and room type for a phone, message or walk-in booking.</p>
+            </li>
+            <li class="node">
+              <div class="arrow" aria-hidden="true"></div>
+              <h4>Review the quote and submit</h4>
+              <p>Enter guest details and review the quoted total and any deposit required by policy.</p>
+            </li>
+            <li class="node decision">
+              <div class="arrow" aria-hidden="true"></div>
+              <h4>Is inventory still available for every night?</h4>
+              <dl class="outcomes">
+                <div><dt>Yes</dt><dd>Verify and record any required deposit. Save the reservation at the quoted price and update the calendar.</dd></div>
+                <div><dt>No</dt><dd>Offer another room type or different dates and check again.</dd></div>
+              </dl>
+            </li>
+          </ol>
+        </div>
+
+        <div class="lane" id="online-booking">
+          <h3>Online booking</h3>
+          <ol class="steps" role="list">
+            <li class="node">
+              <h4>Choose an available stay</h4>
+              <p>Guests select dates and a room type, review the total and booking policy, and enter their details without an account.</p>
+            </li>
+            <li class="node">
+              <div class="arrow" aria-hidden="true"></div>
+              <h4>Check the deposit policy</h4>
+              <p>If a deposit is required, hold inventory with an expiry time and send the guest to PayMongo checkout.</p>
+            </li>
+            <li class="node decision">
+              <div class="arrow" aria-hidden="true"></div>
+              <h4>When can the booking be confirmed?</h4>
+              <dl class="outcomes">
+                <div><dt>No deposit required</dt><dd>Confirm once inventory is reserved and send the booking reference.</dd></div>
+                <div><dt>Verified in time</dt><dd>Match PayMongo’s update to the amount and booking reference, record payment once, and send confirmation with the balance due.</dd></div>
+                <div><dt>Unpaid at expiry</dt><dd>Expire the hold and return the room to availability.</dd></div>
+                <div><dt>Late payment</dt><dd>Flag for staff review or refund. Keep the reservation expired.</dd></div>
+              </dl>
+            </li>
+          </ol>
+        </div>
+      </div>
+      <p class="rule"><strong>Shared inventory.</strong> The backend rechecks every night and reserves inventory in one operation so two bookings cannot claim the last room.</p>
+      <p class="rule"><strong>Changes and cancellations.</strong> Recheck availability and price on changes. Release cancelled inventory and track any refund against the original payment under resort policy.</p>
+    </section>
+
+    <section id="pos" aria-labelledby="pos-title">
+      <h2 id="pos-title">Stay, bar sales and checkout</h2>
+      <div class="two-column workflows">
+        <div class="lane">
+          <h3>Front desk</h3>
+          <ol class="steps" role="list">
+            <li class="node">
+              <h4>Assign a room and check in</h4>
+              <p>Start from a confirmed reservation. Assign a ready room with no overlapping stay and record check-in.</p>
+            </li>
+            <li class="node" id="guest-bill">
+              <div class="arrow" aria-hidden="true"></div>
+              <h4>Settle the guest bill and check out</h4>
+              <p>Credit deposits, include authorized bar charges, collect the remaining balance and mark the room as needing cleaning.</p>
+            </li>
+            <li class="node">
+              <div class="arrow" aria-hidden="true"></div>
+              <h4>Mark the room ready</h4>
+              <p>After cleaning, staff update the room status for the next guest.</p>
+            </li>
+          </ol>
+          <div class="node bill">
+            <h4>Example guest bill</h4>
+            <dl>
+              <div><dt>Room</dt><dd>₱8,000</dd></div>
+              <div><dt>Drink charged to room</dt><dd>₱250</dd></div>
+              <div><dt>Deposit already paid</dt><dd>−₱2,000</dd></div>
+              <div class="total"><dt>Balance at checkout</dt><dd>₱6,250</dd></div>
+            </dl>
+          </div>
+        </div>
+
+        <div class="lane">
+          <h3>Bar POS</h3>
+          <ol class="steps" role="list">
+            <li class="node">
+              <h4>Enter the beverage order</h4>
+              <p>The cashier signs in with their staff account and records the order at the Bar station.</p>
+            </li>
+            <li class="node decision">
+              <div class="arrow" aria-hidden="true"></div>
+              <h4>How will the order be settled?</h4>
+              <dl class="outcomes">
+                <div><dt>Pay now · Cash</dt><dd>Record cash received and close the order as paid.</dd></div>
+                <div><dt>Pay now · QR Ph</dt><dd>Show the order’s QR code. Close the order once PayMongo confirms payment for that order.</dd></div>
+                <div><dt>Charge to room</dt><dd>Verify the checked-in stay and room-charge permission, then add the order once to the <a href="#guest-bill">guest bill</a>.</dd></div>
+              </dl>
+            </li>
+          </ol>
+          <p class="rule">Guests and walk-ins can pay at the bar. Only orders charged to a room enter the checkout balance.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="roles" aria-labelledby="roles-title">
+      <h2 id="roles-title">Staff roles</h2>
+      <dl class="role-list">
+        <div class="node">
+          <dt>Owner / Admin</dt>
+          <dd>Invite or deactivate staff, assign roles, configure rooms, rates and policies, view reports, and approve refunds or exceptions.</dd>
+        </div>
+        <div class="node">
+          <dt>Front Desk</dt>
+          <dd>Manage reservations within policy, assign rooms, check guests in and out, record payments and update room status.</dd>
+        </div>
+        <div class="node">
+          <dt>Bar / Cashier</dt>
+          <dd>Enter beverage orders, collect counter payments and post authorized room charges. See only the stay details needed to match the guest and room.</dd>
+        </div>
+        <div class="node">
+          <dt>Housekeeping</dt>
+          <dd>If housekeeping needs its own login, limit access to room status.</dd>
+        </div>
+      </dl>
+      <p class="rule">Each person has an individual login. The station identifies where a sale happened. The backend checks permissions and records who changed reservations, orders, payments and settings.</p>
+    </section>
+
+    <section id="requirements" aria-labelledby="requirements-title">
+      <h2 id="requirements-title">MVP and launch</h2>
+      <div class="two-column workflows">
+        <div class="panel node">
+          <h3>Build first</h3>
+          <ul class="checklist">
+            <li><strong>Staff access.</strong> Set up Owner / Admin and Front Desk roles. The owner can manage staff accounts.</li>
+            <li><strong>Room setup.</strong> Add room types, physical rooms and base rates. Support maintenance blocks.</li>
+            <li><strong>Reservations.</strong> Create, change and cancel staff bookings from the calendar.</li>
+            <li><strong>First demo.</strong> Book the last sample room, verify a competing request is rejected, then cancel and confirm the room is available again.</li>
+          </ul>
+        </div>
+        <div class="panel node">
+          <h3>Before launch</h3>
+          <ul class="checklist">
+            <li><strong>Run a full stay.</strong> Use sample rooms, rates and payments to test deposits, check-in, bar POS, room charges, checkout and room readiness.</li>
+            <li><strong>Connect guest booking.</strong> Test PayMongo deposits, payment reconciliation and refunds, then activate the required live payment channels.</li>
+            <li><strong>Confirm invoicing.</strong> Validate how the resort issues and records invoices for stays and beverage orders.</li>
+            <li><strong>Rehearse with staff.</strong> Confirm when reservations open separately from the resort’s target opening in summer 2027.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="inputs">
+        <h3>Confirm with the resort</h3>
+        <ul class="checklist">
+          <li>What guests can reserve, which booking channels must be live, and when reservations open.</li>
+          <li>Room types, capacities, rates, staff access, beverage menu and who can authorize room charges.</li>
+          <li>Accepted payments, deposit rules, cancellations, refunds and no-shows.</li>
+          <li>The entity selling stays and drinks, who handles merchant activation, and how the resort issues sales invoices.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

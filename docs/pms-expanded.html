@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fedenia Cove · Expanded PMS</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #163b3b;
+      --muted: #4c6662;
+      --navy: #123735;
+      --line: #bfcfc5;
+      --line-light: #d8e2d8;
+      --paper: #f8f8f0;
+      --white: #fffffa;
+      --sage: #e5eee2;
+      --deep-sage: #d9ebe0;
+      --amber: #f3e9d2;
+      --amber-text: #634b23;
+      --radius: .8rem;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; color: var(--ink); background: var(--paper); font: 1rem/1.55 "Segoe UI", system-ui, sans-serif; }
+    h1, h2, h3, p, ol, ul, dl, dd { margin: 0; }
+    h1, h2 { font-family: Georgia, serif; font-weight: 400; line-height: 1.06; letter-spacing: -.045em; }
+    h1 { font-size: clamp(2.7rem, 6vw, 5.4rem); }
+    h2 { font-size: clamp(2rem, 3.8vw, 3.35rem); }
+    h3 { font-size: 1.2rem; line-height: 1.24; }
+    a { color: inherit; text-underline-offset: .2em; }
+    p, dd { color: var(--muted); }
+    button { font: inherit; }
+    :focus-visible { outline: 2px solid #207966; outline-offset: 4px; }
+    .shell { width: min(76rem, 100% - 3rem); margin-inline: auto; }
+    .tag, .overline { font-size: .745rem; font-weight: 700; text-transform: uppercase; letter-spacing: .11em; }
+    .hero { color: #f6fcf2; background: radial-gradient(ellipse at 80% 125%, #347865, #123735 69%); border-bottom: 4px solid #aecab2; }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1.25rem;
+      border-bottom: 1px solid #ffffff32; padding-block: .75rem;
+    }
+    .brand { color: #deeee2; }
+    .topbar nav { display: flex; flex-wrap: wrap; gap: .1rem 1.1rem; }
+    .topbar a { display: inline-flex; align-items: center; min-height: 44px; font-size: .86rem; text-decoration: none; }
+    .topbar a:hover { text-decoration: underline; }
+    .hero :focus-visible { outline-color: #dff5e5; }
+    .hero-copy { padding-block: clamp(2.4rem, 5vw, 4rem); }
+    .hero-copy > p { margin-top: .9rem; max-width: 62ch; color: #e0eee3; font-size: clamp(1rem, 1.9vw, 1.15rem); }
+    .hero-copy .overline { color: #c8e6d4; margin-bottom: .6rem; }
+    main { padding-block: clamp(2rem, 4vw, 3.15rem) clamp(3rem, 6vw, 5rem); }
+    main > section + section { margin-top: clamp(2.8rem, 6vw, 5rem); }
+    section[id] { scroll-margin-top: 1rem; }
+    .section-head { margin-bottom: 1.1rem; }
+    .section-head p { margin-top: .5rem; max-width: 75ch; }
+    .routes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr); gap: .5rem 1.6rem; }
+    .route-head { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; color: var(--muted); padding: .1rem .85rem; }
+    .route { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; }
+    .route > div {
+      position: relative; min-width: 0; border-top: 1px solid var(--line); background: var(--white);
+      padding: .8rem .85rem .85rem;
+    }
+    .route > div:last-child { background: var(--sage); }
+    .route > div:not(:last-child)::after {
+      content: ""; position: absolute; width: .6rem; height: .6rem; right: -1.07rem; top: 50%;
+      border: solid #597d72; border-width: 1.5px 1.5px 0 0; transform: translateY(-50%) rotate(45deg);
+    }
+    .route strong, .route small { display: block; }
+    .route small { margin-top: .24rem; color: var(--muted); font-size: .86rem; line-height: 1.43; }
+    .cash-rail {
+      display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: .25rem 1.25rem;
+      margin-top: .85rem; padding: .85rem 1rem; border-radius: .45rem;
+      background: var(--navy); color: #f7fcf2;
+    }
+    .cash-rail p { color: #d9ebe1; font-size: .9rem; }
+    .foundation { margin-top: .85rem; font-size: .88rem; }
+    .foundation a { color: #1d6456; }
+
+    .workflow-shell { border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); }
+    .tablist { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; background: #eef3e9; }
+    .tablist button {
+      position: relative; flex: 1 1 9rem; min-height: 48px;
+      padding: .55rem .7rem; border: 0; background: transparent; color: var(--ink); cursor: pointer;
+      font-weight: 650; font-size: .9rem;
+    }
+    .tablist button[aria-selected="true"] { color: #164d42; background: var(--deep-sage); box-shadow: inset 0 -3px #2b7562; }
+    .tablist button:hover { background: #e2eee3; }
+    .tablist button:focus-visible { outline-offset: -4px; }
+    .workflow-sheet { padding: clamp(1rem, 2.4vw, 1.6rem); }
+    .workflow-sheet + .workflow-sheet { border-top: 1px solid var(--line); }
+    .workflow-sheet p, .lanes p { font-size: .9rem; margin-top: .25rem; }
+    .lanes { padding: 0; list-style: none; margin-top: .95rem; }
+    .lanes > li {
+      display: grid; grid-template-columns: minmax(8rem, 10.5rem) minmax(0, 1fr);
+      position: relative; isolation: isolate;
+    }
+    .lanes > li:not(:last-child)::after { position: absolute; content: ""; top: 1.2rem; bottom: -1.2rem; width: 1px; left: .28rem; background: #9dbab0; z-index: -1; }
+    .lane-role {
+      position: relative; padding: .64rem .55rem .64rem 1.25rem;
+      color: #2e645a; font-weight: 650; font-size: .83rem;
+    }
+    .lane-role::before {
+      content: ""; position: absolute; top: .94rem; left: 0; width: .58rem; height: .58rem;
+      border: 1px solid #467f6f; border-radius: 50%; background: #f1f7ed;
+    }
+    .lanes > li > div { border-top: 1px solid var(--line-light); padding: .56rem 0 .68rem; }
+    .lanes > li:last-child > div { border-bottom: 1px solid var(--line-light); }
+    .workflow-sheet .exception { margin-top: .95rem; padding: .65rem .8rem; background: var(--amber); color: var(--amber-text); border-radius: .35rem; }
+
+    .example {
+      display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .9fr);
+      border-radius: var(--radius); border: 1px solid var(--line); background: var(--white);
+    }
+    .example-controls { grid-column: 1 / -1; padding: 1rem; border-bottom: 1px solid var(--line); }
+    .milestones { display: flex; flex-wrap: wrap; gap: .45rem; }
+    .milestones button {
+      min-height: 44px; min-width: 44px; border: 1px solid var(--line); border-radius: .35rem; padding: .45rem .7rem;
+      cursor: pointer; color: var(--ink); background: var(--white); font-size: .85rem;
+    }
+    .milestones button:hover { background: #eaf3ea; }
+    .milestones button[aria-pressed="true"] { color: #fff; border-color: #205a4d; background: #205a4d; }
+    .sample-note { margin-top: .7rem; font-size: .91rem; }
+    .example-pane { min-width: 0; padding: 1rem; }
+    .example-pane + .example-pane { border-left: 1px solid var(--line); background: #edf4e9; border-radius: 0 0 var(--radius) 0; }
+    .example-pane > span { display: block; color: var(--muted); margin-bottom: .3rem; }
+    .example-pane dl { margin-top: .58rem; }
+    .example-pane dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: .65rem; padding: .45rem 0; border-bottom: 1px solid var(--line-light); font-size: .9rem; }
+    .example-pane dl dd { flex: none; font-variant-numeric: tabular-nums; }
+    .example-pane .total { border-bottom: 0; margin-top: .3rem; font-weight: 700; }
+    .example-pane .total dd { color: var(--ink); font-size: 1.1rem; }
+    .example-pane .caption { font-size: .83rem; margin-top: .65rem; }
+
+    .roles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.1rem 1.25rem; }
+    .roles > div { padding-top: .64rem; border-top: 1px solid var(--line); }
+    .roles dt { font-weight: 700; font-size: .96rem; }
+    .roles dd { font-size: .89rem; margin-top: .2rem; line-height: 1.48; }
+    .rollout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.3rem 2rem; }
+    .rollout h3 { margin-bottom: .5rem; }
+    .rollout ol, .rollout ul { padding-left: 1.2rem; color: var(--muted); font-size: .9rem; }
+    .rollout li + li { margin-top: .5rem; }
+    .sources { margin-top: 1.25rem; font-size: .82rem; }
+    .sources a + a { margin-left: .5rem; }
+
+    @media (max-width: 54rem) {
+      .route-head { display: none; }
+      .routes { display: block; }
+      .route { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr); column-gap: 1.25rem; margin-bottom: .55rem; }
+      .route > div:not(:last-child)::after { right: -.91rem; }
+    }
+    @media (max-width: 40rem) {
+      .shell { width: calc(100% - 2rem); }
+      .route { grid-template-columns: 1fr; gap: .65rem; margin-bottom: 1.15rem; }
+      .route + .route { border-top: 1px solid var(--line); padding-top: .9rem; }
+      .route > div { border-top: 0; padding: .55rem .7rem; }
+      .route > div:not(:last-child)::after {
+        top: auto; bottom: -.48rem; right: auto; left: 1rem; width: .36rem; height: .36rem; transform: rotate(135deg);
+      }
+      .cash-rail, .example, .rollout { grid-template-columns: 1fr; }
+      .example-pane + .example-pane { border-left: 0; border-top: 1px solid var(--line); border-radius: 0 0 var(--radius) var(--radius); }
+      .roles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 29rem) {
+      .lanes > li { grid-template-columns: 1fr; }
+      .lane-role { padding: .5rem 0 .07rem 1rem; }
+      .lanes > li:not(:last-child)::after { top: 1rem; bottom: -1rem; }
+      .lane-role::before { top: .72rem; }
+      .lanes > li > div, .lanes > li:last-child > div { margin-left: 1rem; padding: .1rem 0 .62rem; border: 0; }
+    }
+    @media print {
+      body, .hero { color: var(--ink); background: #fff; border: 0; }
+      .hero-copy > p, .hero-copy .overline, .brand { color: var(--muted); }
+      .hero-copy { padding-block: .3in; }
+      .shell { width: 100%; }
+      .topbar nav, .tablist, .milestones { display: none !important; }
+      .workflow-sheet[hidden] { display: block !important; }
+      .route, .workflow-sheet, .example { break-inside: avoid; }
+      .cash-rail, .cash-rail p { color: var(--ink); background: #fff; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="shell">
+      <div class="topbar">
+        <span class="brand tag">Fedenia Cove</span>
+        <nav aria-label="PMS sections">
+          <a href="#money">Money flow</a>
+          <a href="#workflows">Workflows</a>
+          <a href="#example">Worked example</a>
+          <a href="#roles">Roles</a>
+        </nav>
+      </div>
+      <div class="hero-copy">
+        <div class="overline">Proposed resort PMS</div>
+        <h1>From booking to daily close</h1>
+        <p>One system for reservations, guest stays, food and beverage sales, staff shifts, and the resort’s collections.</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section id="money" aria-labelledby="money-title">
+      <div class="section-head">
+        <h2 id="money-title">How money moves</h2>
+        <p>Every sale, deposit, payment, and refund gets a PMS record. PayMongo processes supported digital payments, and staff record cash at the register.</p>
+      </div>
+      <div class="routes">
+        <div class="route-head tag" aria-hidden="true"><span>Where it starts</span><span>How it’s handled</span><span>What the resort records</span></div>
+        <div class="route">
+          <div><strong>Website booking</strong><small>Guest selects Book Now on the Astro site.</small></div>
+          <div><strong>Next.js booking app</strong><small>Hold a room and collect the deposit through PayMongo.</small></div>
+          <div><strong>Reservation + deposit</strong><small>Confirmed room inventory, payment reference, and balance due.</small></div>
+        </div>
+        <div class="route">
+          <div><strong>Phone or walk-in</strong><small>Front Desk searches the same inventory.</small></div>
+          <div><strong>Front Desk</strong><small>Make the booking and record payment when collected.</small></div>
+          <div><strong>Reservation + any collection</strong><small>Cash links to a register session. Digital collection links to a verified payment.</small></div>
+        </div>
+        <div class="route">
+          <div><strong>Food or drink · Pay now</strong><small>Guest or walk-in places a counter order.</small></div>
+          <div><strong>Food &amp; beverage POS</strong><small>Take cash or verify a digital payment tied to the order.</small></div>
+          <div><strong>Order + payment</strong><small>The outlet sale is linked to the cashier and the register or payment reference.</small></div>
+        </div>
+        <div class="route">
+          <div><strong>Food or drink · Charge to room</strong><small>Checked-in guest requests a room charge.</small></div>
+          <div><strong>POS → guest folio</strong><small>Verify the stay and add the order to the guest’s running bill.</small></div>
+          <div><strong>Order + charge due</strong><small>The amount becomes part of the stay balance. Collection is recorded when the guest pays.</small></div>
+        </div>
+        <div class="route">
+          <div><strong>Guest checkout</strong><small>The stay bill includes room charges, food and drinks, and payments already made.</small></div>
+          <div><strong>Front Desk → guest folio</strong><small>Collect the remaining balance by cash or verified digital payment.</small></div>
+          <div><strong>Folio payment</strong><small>The collection reduces the balance and links back to the stay.</small></div>
+        </div>
+      </div>
+      <div class="cash-rail">
+        <strong>Daily close</strong>
+        <p>Review cash by drawer, verified digital collections, refunds, and open guest balances. Match PayMongo payouts to the bank as they arrive.</p>
+      </div>
+      <p class="foundation">The Astro site and Next.js booking app feed a Next.js staff workspace and shared Supabase records. The existing direct booking flow becomes the entry point to the PMS.</p>
+    </section>
+
+    <section id="workflows" aria-labelledby="workflows-title">
+      <div class="section-head">
+        <h2 id="workflows-title">Operations workflows</h2>
+        <p>Follow the handoffs between the guest, Front Desk, POS, staff, and finance.</p>
+      </div>
+      <div class="workflow-shell">
+        <div class="tablist" role="tablist" aria-label="Operations workflow" id="workflow-tabs" hidden>
+          <button type="button" id="tab-stay" role="tab" aria-controls="workflow-stay">Guest stay</button>
+          <button type="button" id="tab-pos" role="tab" aria-controls="workflow-pos">Food &amp; beverage POS</button>
+          <button type="button" id="tab-shifts" role="tab" aria-controls="workflow-shifts">Employee shifts</button>
+          <button type="button" id="tab-close" role="tab" aria-controls="workflow-close">Daily close</button>
+        </div>
+        <section class="workflow-sheet" id="workflow-stay" aria-labelledby="title-stay">
+          <h3 id="title-stay">A reservation becomes a stay</h3>
+          <p>Website, phone, and walk-in bookings use the same room inventory. Front Desk sees arrivals, in-house guests, departures, and balances.</p>
+          <ol class="lanes" role="list">
+            <li><span class="lane-role">Guest or Front Desk</span><div><strong>Book a room</strong><p>Check availability and reserve the room. Record the PayMongo deposit or an approved in-person payment.</p></div></li>
+            <li><span class="lane-role">Front Desk</span><div><strong>Check in</strong><p>Verify the booking, assign a ready room, and open the guest folio with the deposit applied.</p></div></li>
+            <li><span class="lane-role">Front Desk and POS</span><div><strong>Maintain the folio</strong><p>Post room and authorized incidental charges, payments, and approved adjustments against the stay.</p></div></li>
+            <li><span class="lane-role">Front Desk</span><div><strong>Settle and check out</strong><p>Collect the balance, or record an approved exception. Close the stay and record the invoice reference.</p></div></li>
+            <li><span class="lane-role">Housekeeping</span><div><strong>Return room to ready</strong><p>Mark the room clean and ready after checkout.</p></div></li>
+          </ol>
+          <p class="exception">Cancellations release the room and follow the deposit policy. Refunds and other exceptions retain links to the original transaction.</p>
+        </section>
+        <section class="workflow-sheet" id="workflow-pos" aria-labelledby="title-pos">
+          <h3 id="title-pos">An order can be paid now or added to a room</h3>
+          <p>Cashiers enter food and beverage items into a POS at a named outlet. The kitchen or service team sees what it needs to prepare.</p>
+          <ol class="lanes" role="list">
+            <li><span class="lane-role">Cashier or Server</span><div><strong>Open the order</strong><p>Select an outlet, add menu items, and save order lines. Send items to the kitchen or service queue as needed.</p></div></li>
+            <li><span class="lane-role">Guest and Cashier</span><div><strong>Choose a payment route</strong><p>Pay now with cash or supported digital payment, or request a charge to an eligible checked-in room.</p></div></li>
+            <li><span class="lane-role">Cashier and PMS</span><div><strong>Confirm payment or post to folio</strong><p>Record cash against the open register. Verify digital payment against the order. For a room charge, validate the stay and post the order once.</p></div></li>
+            <li><span class="lane-role">Kitchen or Service</span><div><strong>Prepare and serve</strong><p>Update preparation and service status. Cashiers see the payment or room-charge status separately.</p></div></li>
+            <li><span class="lane-role">Finance</span><div><strong>Match order and collection</strong><p>See the original sale, its collection status, and the linked payment or folio charge.</p></div></li>
+          </ol>
+          <p class="exception">Before payment, approved voids retain the order history. After payment, refunds create linked records. Discounts, voids, and refunds follow role limits and require a reason.</p>
+        </section>
+        <section class="workflow-sheet" id="workflow-shifts" aria-labelledby="title-shifts">
+          <h3 id="title-shifts">Employee shifts and cash drawers</h3>
+          <p>A roster records who should be working. Attendance records who worked. A register session records who is responsible for a drawer.</p>
+          <ol class="lanes" role="list">
+            <li><span class="lane-role">Manager</span><div><strong>Schedule employees</strong><p>Assign dates, shift times, and outlets. Change the roster when coverage changes.</p></div></li>
+            <li><span class="lane-role">Employee</span><div><strong>Clock in</strong><p>Sign in with an individual account and record the start of work.</p></div></li>
+            <li><span class="lane-role">Cashier</span><div><strong>Open a register session</strong><p>Select the till and record the starting float. Attach cash sales and authorized cash movements to the active session.</p></div></li>
+            <li><span class="lane-role">Cashier and Supervisor</span><div><strong>Count and close the drawer</strong><p>Record the ending count and any cash drop or handover. Compare expected and counted cash and record the reason for differences.</p></div></li>
+            <li><span class="lane-role">Employee and Manager</span><div><strong>Clock out and review attendance</strong><p>Record the end of work. The manager reviews attendance corrections and drawer exceptions.</p></div></li>
+          </ol>
+          <p class="exception">Staff without a cash role can clock in and out. Register handovers record who transferred the drawer and who accepted it.</p>
+        </section>
+        <section class="workflow-sheet" id="workflow-close" aria-labelledby="title-close">
+          <h3 id="title-close">Close the business day and reconcile deposits</h3>
+          <p>The owner and finance team can trace each total to the original order, reservation, employee, register, or provider reference.</p>
+          <ol class="lanes" role="list">
+            <li><span class="lane-role">Cashiers</span><div><strong>Submit register counts</strong><p>Close open register sessions, log cash drops, and attach overage or shortage notes.</p></div></li>
+            <li><span class="lane-role">PMS</span><div><strong>Summarize transactions</strong><p>Report sales, refunds, and collections by outlet and payment method. List open guest balances and unresolved payments separately.</p></div></li>
+            <li><span class="lane-role">Manager</span><div><strong>Review and close the day</strong><p>Check differences, approve exceptions, and lock the business-day snapshot. Record later corrections as linked adjustments.</p></div></li>
+            <li><span class="lane-role">Finance</span><div><strong>Match PayMongo and bank deposits</strong><p>Match gross collections, fees, refunds, and other deductions to the provider payout and the bank credit when received.</p></div></li>
+            <li><span class="lane-role">Finance</span><div><strong>Produce the accounting handoff</strong><p>Export the daily close and supporting transaction references through the resort’s invoicing and bookkeeping process.</p></div></li>
+          </ol>
+          <p class="exception">Drawer cash is reconciled by register. Digital payouts are reconciled when they land and can include collections from several business days.</p>
+        </section>
+      </div>
+    </section>
+
+    <section id="example" aria-labelledby="example-title">
+      <div class="section-head">
+        <h2 id="example-title">Follow a room charge to checkout</h2>
+        <p>Example amounts in Philippine pesos. A guest books a ₱6,000 stay and later charges ₱900 of food to their room. A separate walk-in pays ₱350 in cash.</p>
+      </div>
+      <div class="example">
+        <div class="example-controls">
+          <div class="milestones" id="milestones" role="group" aria-label="Example booking events" hidden>
+            <button type="button" data-stage="0">Deposit</button>
+            <button type="button" data-stage="1">Room charge</button>
+            <button type="button" data-stage="2">Counter sale</button>
+            <button type="button" data-stage="3">Checkout</button>
+          </div>
+          <p class="sample-note" id="sample-note" aria-live="polite">Checkout settles the guest bill. The counter cash belongs to a separate sale.</p>
+        </div>
+        <div class="example-pane">
+          <span class="tag">Front Desk</span>
+          <h3>Guest bill</h3>
+          <dl>
+            <div><dt>Room total</dt><dd id="room-total">₱6,000</dd></div>
+            <div><dt>F&amp;B posted to the room</dt><dd id="room-food">₱900</dd></div>
+            <div><dt>Deposit received</dt><dd id="folio-deposit">₱1,500</dd></div>
+            <div><dt>Payment at checkout</dt><dd id="checkout-payment">₱5,400</dd></div>
+            <div class="total"><dt>Remaining balance</dt><dd id="folio-balance">₱0</dd></div>
+          </dl>
+        </div>
+        <div class="example-pane">
+          <span class="tag">Finance · example transactions</span>
+          <h3>Actual collections</h3>
+          <dl>
+            <div><dt>PayMongo gross</dt><dd id="digital-total">₱6,900</dd></div>
+            <div><dt>Counter cash</dt><dd id="cash-total">₱350</dd></div>
+            <div class="total"><dt>Total collected</dt><dd id="collected-total">₱7,250</dd></div>
+          </dl>
+          <p class="caption">The ₱900 room charge is included in the checkout payment. These totals span the example transactions. The daily close groups collections by business date.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="roles" aria-labelledby="roles-title">
+      <div class="section-head"><h2 id="roles-title">Staff access</h2></div>
+      <dl class="roles">
+        <div><dt>Owner / Manager</dt><dd>Manage rates, the menu, staff access, and rosters. Approve refunds, drawer differences, and business-day close.</dd></div>
+        <div><dt>Front Desk</dt><dd>Manage reservations, check-ins, room assignments, folios, and checkout collections.</dd></div>
+        <div><dt>Cashier / Server</dt><dd>Enter orders. Cashiers collect payment, post approved room charges, and close their registers.</dd></div>
+        <div><dt>Kitchen / Service</dt><dd>View orders for their outlet and update preparation or service status.</dd></div>
+        <div><dt>Housekeeping</dt><dd>See assigned rooms and record readiness. Staff can clock in and out through their own account.</dd></div>
+        <div><dt>Finance</dt><dd>Review collections, reconcile payouts and bank deposits, and export records for bookkeeping.</dd></div>
+      </dl>
+    </section>
+
+    <section aria-labelledby="rollout-title">
+      <div class="section-head"><h2 id="rollout-title">Build order and client decisions</h2></div>
+      <div class="rollout">
+        <div>
+          <h3>Build order</h3>
+          <ol>
+            <li>Reuse direct booking, deposits, and inventory. Add staff access, manual bookings, stays, and guest folios.</li>
+            <li>Add employee schedules and attendance, register sessions, food and beverage POS, and checkout collection.</li>
+            <li>Rehearse refunds, drawer differences, payout matching, and daily close before moving resort collections into the PMS.</li>
+          </ol>
+        </div>
+        <div>
+          <h3>Confirm with the client</h3>
+          <ul>
+            <li>Which income streams are in scope, including day passes, events, rentals, or external booking channels.</li>
+            <li>Whether “all money” includes payroll, supplier bills, inventory purchasing, and petty cash. These require additional workflows.</li>
+            <li>Which tills and payment methods to support, who approves exceptions, and how the resort issues invoices.</li>
+          </ul>
+        </div>
+      </div>
+      <p class="sources">Payment references <a href="https://docs.paymongo.com/docs/payment-channels-hosted-checkout">Hosted Checkout</a> <a href="https://docs.paymongo.com/docs/payment-acceptance-qr-ph">QR Ph</a> <a href="https://docs.paymongo.com/docs/money-movement-payouts-reconciliation">Payout reconciliation</a></p>
+    </section>
+  </main>
+
+  <script>
+    const tabList = document.getElementById('workflow-tabs');
+    const tabs = [...tabList.querySelectorAll('[role="tab"]')];
+
+    function selectWorkflow(selectedTab) {
+      for (const tab of tabs) {
+        const active = tab === selectedTab;
+        const panel = document.getElementById(tab.getAttribute('aria-controls'));
+        tab.setAttribute('aria-selected', String(active));
+        tab.tabIndex = active ? 0 : -1;
+        panel.setAttribute('role', 'tabpanel');
+        panel.setAttribute('aria-labelledby', tab.id);
+        panel.tabIndex = 0;
+        panel.hidden = !active;
+      }
+    }
+
+    tabList.addEventListener('click', (event) => {
+      const tab = event.target.closest('[role="tab"]');
+      if (tab) selectWorkflow(tab);
+    });
+    tabList.addEventListener('keydown', (event) => {
+      const index = tabs.indexOf(event.target);
+      if (index < 0) return;
+      const positions = {
+        ArrowLeft: (index + tabs.length - 1) % tabs.length,
+        ArrowRight: (index + 1) % tabs.length,
+        Home: 0,
+        End: tabs.length - 1,
+      };
+      if (!Object.hasOwn(positions, event.key)) return;
+      event.preventDefault();
+      const next = tabs[positions[event.key]];
+      selectWorkflow(next);
+      next.focus();
+    });
+    selectWorkflow(tabs[0]);
+    tabList.hidden = false;
+
+    const milestones = document.getElementById('milestones');
+    const eventButtons = [...milestones.querySelectorAll('button')];
+    const notes = [
+      'PayMongo verifies the ₱1,500 deposit. The quoted stay total is ₱6,000, leaving ₱4,500 due.',
+      'During the stay, the POS adds ₱900 to the room bill. The guest owes ₱5,400 and collections stay at ₱1,500.',
+      'A walk-in pays ₱350 in cash at the counter. The cash drawer increases and the guest’s room balance stays at ₱5,400.',
+      'Front Desk collects ₱5,400 through PayMongo and closes the guest bill. The counter cash belongs to a separate sale.',
+    ];
+    const sample = { room: 6000, deposit: 1500, food: 900, cash: 350 };
+    const peso = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', maximumFractionDigits: 0 });
+
+    function showStage(stage) {
+      const foodCharge = stage >= 1 ? sample.food : 0;
+      const cashSale = stage >= 2 ? sample.cash : 0;
+      const dueBeforeCheckout = sample.room + foodCharge - sample.deposit;
+      const checkoutPayment = stage === 3 ? dueBeforeCheckout : 0;
+      const digitalTotal = sample.deposit + checkoutPayment;
+      const fields = {
+        'room-total': sample.room,
+        'room-food': foodCharge,
+        'folio-deposit': sample.deposit,
+        'checkout-payment': checkoutPayment,
+        'folio-balance': dueBeforeCheckout - checkoutPayment,
+        'digital-total': digitalTotal,
+        'cash-total': cashSale,
+        'collected-total': digitalTotal + cashSale,
+      };
+      for (const [id, value] of Object.entries(fields)) document.getElementById(id).textContent = peso.format(value);
+      document.getElementById('sample-note').textContent = notes[stage];
+      for (const button of eventButtons) button.setAttribute('aria-pressed', String(Number(button.dataset.stage) === stage));
+    }
+
+    milestones.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-stage]');
+      if (button) showStage(Number(button.dataset.stage));
+    });
+    showStage(0);
+    milestones.hidden = false;
+  </script>
+</body>
+</html>
