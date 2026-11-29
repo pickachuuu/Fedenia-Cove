@@ -1,0 +1,18 @@
+{
+  "name": "fedenia-brand-studio-tools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node extract-sanctuary-muse.mjs && node prepare-seal-variants.mjs && node prepare-scroll-variants.mjs && node prepare-minglanilla-variant.mjs && node build.mjs",
+    "verify": "node verify.mjs",
+    "pack": "node pack.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/cormorant-garamond": "^5.3.0",
+    "@fontsource/manrope": "^5.3.0",
+    "fontkit": "^2.0.4",
+    "playwright": "^1.64.0",
+    "potrace": "^2.1.8",
+    "sharp": "^0.35.5"
+  }
+}
