@@ -12,6 +12,7 @@ import guestRoomDaylight from '../assets/guest-room-daylight.webp';
 import guestRoomSittingArea from '../assets/guest-room-sitting-area.webp';
 
 const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim();
+const siteDescription = 'Fedenia Cove is a Santorini-inspired resort in development in Minglanilla, Cebu. Explore the concept and check for opening and reservation details.';
 const heroWidths = [960, 1448, 2172];
 const heroSizes = `max(100vw, ${(100 * heroPhoto.width / heroPhoto.height).toFixed(2)}dvh)`;
 const heroVariants = await Promise.all(
@@ -62,7 +63,8 @@ const roomRate = new Intl.NumberFormat('en-PH', {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Fedenia Cove</title>
+    <title>Fedenia Cove | A Resort in the Making in Minglanilla, Cebu</title>
+    <meta name="description" content={siteDescription} />
     <link rel="icon" type="image/svg+xml" href="/brand/working-logo/emblem.svg" />
     <link rel="preconnect" href="https://api.fontshare.com" />
     <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin="anonymous" />
@@ -114,20 +116,19 @@ const roomRate = new Intl.NumberFormat('en-PH', {
         </picture>
         <section class="hero-copy" aria-labelledby="welcome-title">
           <h1 id="welcome-title">
-            <span class="hero-greeting" data-hero-intro>Welcome to</span>
+            <span class="hero-greeting" aria-hidden="true" data-hero-intro>A resort in the making</span>
             <span class="hero-name" data-hero-intro>Fedenia Cove</span>
           </h1>
           <div class="hero-actions" data-hero-intro>
-            <p class="hero-tagline">Themed Resort, Minglanilla</p>
-            <p class="hero-description">Discover a Santorini-inspired retreat in Minglanilla, Cebu, where whitewashed architecture and blue domes set the scene for a slower pace.</p>
+            <p class="hero-description">A Santorini-inspired resort taking shape in Minglanilla, Cebu.</p>
           </div>
         </section>
       </div>
       <section id="stay" class="stay-section" aria-labelledby="stay-title">
         <div class="stay-layout">
           <div class="stay-copy">
-            <h2 id="stay-title" data-reveal-title>Staying at <span>Fedenia Cove</span></h2>
-            <p>Take your time over a morning coffee, spend the afternoon in good company, and leave a little room for doing nothing. Fedenia Cove brings a touch of Santorini to Minglanilla, Cebu.</p>
+            <h2 id="stay-title" data-reveal-title>The Cove’s design</h2>
+            <p>Whitewashed walls, blue domes, and soft arches are the starting point for Fedenia Cove. The design takes its cues from Santorini and imagines a place for slower days in Minglanilla.</p>
           </div>
           <figure class="stay-photos" data-reveal-photos>
             <div class="stay-photo">
@@ -154,8 +155,8 @@ const roomRate = new Intl.NumberFormat('en-PH', {
         </div>
         <div id="evenings" class="stay-layout stay-layout--evening">
           <div class="stay-copy">
-            <h3 data-reveal-title>Evenings at the Cove</h3>
-            <p>As the light fades, settle into the lounge and let the conversation run a little longer. It’s the kind of evening you don’t need to plan.</p>
+            <h3 data-reveal-title>Santorini at dusk</h3>
+            <p>Warm light against whitewashed walls is one of the details we’re drawing from the island’s architecture.</p>
           </div>
           <figure class="stay-photos" data-reveal-photos>
             <div class="stay-photo">
@@ -650,10 +651,6 @@ const roomRate = new Intl.NumberFormat('en-PH', {
     font-size: clamp(1.875rem, 4.15vw, 5.5rem);
   }
 
-  .stay-copy h2 span {
-    white-space: nowrap;
-  }
-
   .stay-copy h3 {
     font-size: clamp(1.75rem, 3.3vw, 4.25rem);
   }
@@ -908,7 +905,7 @@ const roomRate = new Intl.NumberFormat('en-PH', {
 
   .hero-greeting {
     display: block;
-    margin-block-end: -0.12em;
+    margin-block-end: 0.3em;
     font-size: clamp(1.375rem, 2.15vw, 2.625rem);
     line-height: 1.08;
   }
@@ -935,16 +932,8 @@ const roomRate = new Intl.NumberFormat('en-PH', {
     padding-block-start: 0.875rem;
   }
 
-  .hero-tagline {
-    margin: 0;
-    font-size: clamp(1rem, 1.65vw, 1.375rem);
-    line-height: 1.25;
-    letter-spacing: 0.035em;
-    text-shadow: 0 1px 4px rgb(8 38 83 / 65%);
-  }
-
   .hero-description {
-    margin: 0.875rem 0 1.375rem;
+    margin: 0;
     font-size: clamp(1.0625rem, 1.43vw, 1.25rem);
     line-height: 1.5;
     text-shadow: 0 1px 4px rgb(8 38 83 / 65%);
@@ -1030,7 +1019,6 @@ const roomRate = new Intl.NumberFormat('en-PH', {
 
     .hero-description {
       max-inline-size: 36ch;
-      margin-block: 0.875rem 0;
       font-size: 1rem;
       line-height: 1.45;
       text-wrap: pretty;
@@ -1058,10 +1046,6 @@ const roomRate = new Intl.NumberFormat('en-PH', {
     .hero-name {
       --title-stretch: 2.35;
       font-size: min(8.25vw, 14vh);
-    }
-
-    .hero-description {
-      margin-block: 0.75rem 1.25rem;
     }
   }
 </style>
