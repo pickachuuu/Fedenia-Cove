@@ -238,38 +238,22 @@ const roomRate = new Intl.NumberFormat('en-PH', {
             <img src="/brand/working-logo/emblem.svg" alt="" width="972" height="962" />
             <span>Fedenia Cove</span>
           </a>
-          <p>A Santorini-inspired retreat in Cebu for unhurried days and evenings together.</p>
+          <p>A Santorini-inspired resort in development.</p>
         </div>
         <nav aria-labelledby="footer-explore">
           <h2 id="footer-explore">Explore</h2>
           <ul>
-            <li><a href="#about">About us</a></li>
-            <li><a href="#stay">Staying at the Cove</a></li>
-            <li><a href="#evenings">Evenings at the Cove</a></li>
+            <li><a href="#stay">The resort concept</a></li>
+            <li><a href="#rooms">Interior inspiration</a></li>
           </ul>
         </nav>
-        <nav aria-labelledby="footer-guest-info">
-          <h2 id="footer-guest-info">Plan your stay</h2>
-          <ul>
-            <li><a href="#rooms">Rooms &amp; rates</a></li>
-            <li><a href={bookingUrl || '#book'}>Book your stay</a></li>
-            <li><a href="#contact">Contact</a></li>
-            <li>FAQs <span class="footer-status">Coming soon</span></li>
-          </ul>
-        </nav>
-        <div id="contact" class="footer-contact">
-          <h2>Contact</h2>
+        <div class="footer-location">
+          <h2>Location</h2>
           <p>Minglanilla, Cebu<br />Philippines</p>
-          <p class="footer-status">Contact details coming soon.</p>
         </div>
       </div>
       <div class="footer-bottom">
         <small>© {new Date().getFullYear()} Fedenia Cove</small>
-        <ul aria-label="Policies coming soon">
-          <li>Privacy policy</li>
-          <li>Terms &amp; conditions</li>
-          <li class="footer-status">Coming soon</li>
-        </ul>
       </div>
     </footer>
   </body>
@@ -507,7 +491,7 @@ const roomRate = new Intl.NumberFormat('en-PH', {
 
   .footer-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.55fr) repeat(3, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1.55fr) repeat(2, minmax(0, 1fr));
     gap: clamp(1.75rem, 3.5vw, 4rem);
     align-items: start;
   }
@@ -568,47 +552,19 @@ const roomRate = new Intl.NumberFormat('en-PH', {
     font-size: 0.9375rem;
   }
 
-  .site-footer .footer-status {
-    color: #b8cadb;
-    font-size: 0.8125rem;
-  }
-
-  .site-footer nav .footer-status {
-    margin-inline-start: 0.375rem;
-  }
-
-  .footer-contact .footer-status {
-    margin-block-start: 0.75rem;
-  }
-
   .footer-bottom {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 0.75rem 1.5rem;
     margin-block-start: clamp(2.5rem, 5vw, 4rem);
     padding-block-start: 1.25rem;
     border-block-start: 1px solid rgb(220 231 241 / 25%);
     color: #dce7f1;
   }
 
-  .footer-bottom ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.375rem 1rem;
-    font-size: 0.8125rem;
-  }
-
-  @media (max-width: 56rem) {
+  @media (max-width: 43rem) {
     .footer-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-  }
 
-  @media (max-width: 32rem) {
-    .footer-brand,
-    .footer-contact {
+    .footer-brand {
       grid-column: 1 / -1;
     }
   }
