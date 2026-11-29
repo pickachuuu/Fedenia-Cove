@@ -70,6 +70,7 @@ const roomPhotos = [
     </script>
   </head>
   <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
     <header class="site-header">
       <nav class="site-nav" aria-label="Main navigation">
         <a class="site-home" href="/" aria-label="Fedenia Cove home">
@@ -93,7 +94,7 @@ const roomPhotos = [
         )}
       </nav>
     </header>
-    <main>
+    <main id="main-content" tabindex="-1">
       <div id="about" class="hero-stage" style={`--hero-image-ratio: ${heroPhoto.width} / ${heroPhoto.height}`}>
         <picture class="hero-image">
           <source media="(max-width: 42rem)" srcset={mobileHeroSrcSet} sizes={heroSizes} />
@@ -273,6 +274,20 @@ const roomPhotos = [
     background: #fff;
     font-family: system-ui, sans-serif;
     font-weight: 400;
+  }
+
+  .skip-link {
+    position: fixed;
+    inset: 0.75rem auto auto var(--page-gutter);
+    z-index: 11;
+    padding: 0.625rem 0.875rem;
+    transform: translateY(calc(-100% - 1rem));
+    background: #fff;
+    color: #102c48;
+  }
+
+  .skip-link:focus {
+    transform: none;
   }
 
   .stay-section {
