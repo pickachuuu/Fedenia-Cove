@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 6688 3764">
+  <!-- The sampled top edge of hero.png, extended vertically for the scroll reveal. -->
+  <defs>
+    <linearGradient id="sky">
+      <stop offset="0" stop-color="#0d4aa1"/>
+      <stop offset="0.03125" stop-color="#124fa9"/>
+      <stop offset="0.0625" stop-color="#104da7"/>
+      <stop offset="0.09375" stop-color="#104ca5"/>
+      <stop offset="0.125" stop-color="#114da8"/>
+      <stop offset="0.15625" stop-color="#104da7"/>
+      <stop offset="0.1875" stop-color="#114da8"/>
+      <stop offset="0.21875" stop-color="#0e4da8"/>
+      <stop offset="0.25" stop-color="#104da8"/>
+      <stop offset="0.28125" stop-color="#104da9"/>
+      <stop offset="0.3125" stop-color="#104da8"/>
+      <stop offset="0.34375" stop-color="#0f4ca8"/>
+      <stop offset="0.375" stop-color="#114ca7"/>
+      <stop offset="0.40625" stop-color="#114ea9"/>
+      <stop offset="0.4375" stop-color="#104ea8"/>
+      <stop offset="0.46875" stop-color="#124fab"/>
+      <stop offset="0.5" stop-color="#114fab"/>
+      <stop offset="0.53125" stop-color="#104eaa"/>
+      <stop offset="0.5625" stop-color="#104da9"/>
+      <stop offset="0.59375" stop-color="#114fab"/>
+      <stop offset="0.625" stop-color="#1251ad"/>
+      <stop offset="0.65625" stop-color="#1352ae"/>
+      <stop offset="0.6875" stop-color="#1352ae"/>
+      <stop offset="0.71875" stop-color="#1553ae"/>
+      <stop offset="0.75" stop-color="#1454af"/>
+      <stop offset="0.78125" stop-color="#1556b2"/>
+      <stop offset="0.8125" stop-color="#1656b3"/>
+      <stop offset="0.84375" stop-color="#1557b3"/>
+      <stop offset="0.875" stop-color="#1859b6"/>
+      <stop offset="0.90625" stop-color="#1c5cb9"/>
+      <stop offset="0.9375" stop-color="#1b5cb8"/>
+      <stop offset="0.96875" stop-color="#1d5fba"/>
+      <stop offset="1" stop-color="#1c5eb9"/>
+    </linearGradient>
+  </defs>
+  <rect width="100%" height="100%" fill="url(#sky)"/>
+</svg>
