@@ -28,34 +28,26 @@ const heroSrcSet = [
 const roomPhotos = [
   {
     image: loungeCeiling,
-    type: 'Cove Suite',
-    nightlyRate: 6500,
-    description: 'An arched lounge opens onto a balcony overlooking the sea.',
+    title: 'Warm arches',
+    description: 'Curved openings and amber lighting set the mood for the interior concept.',
     alt: 'A warm, arched lounge with a sea view beyond its open balcony doors',
     position: '60% center',
   },
   {
     image: guestRoomDaylight,
-    type: 'Classic Room',
-    nightlyRate: 3200,
-    description: 'A bright white room with striped linens and an open doorway.',
+    title: 'Striped linens',
+    description: 'White walls and striped linens take their cues from the Greek islands.',
     alt: 'A white guest room with striped bedding beside an open doorway',
     position: '73% center',
   },
   {
     image: guestRoomSittingArea,
-    type: 'Deluxe Room',
-    nightlyRate: 4800,
-    description: 'A softly lit bedroom with an adjoining sitting area.',
+    title: 'Soft neutrals',
+    description: 'Neutral fabrics and low lighting give this interior reference a quieter feel.',
     alt: 'A guest room with a tufted headboard and an adjoining sitting area',
     position: '36% center',
   },
 ];
-const roomRate = new Intl.NumberFormat('en-PH', {
-  style: 'currency',
-  currency: 'PHP',
-  maximumFractionDigits: 0,
-});
 ---
 
 <!doctype html>
@@ -182,17 +174,16 @@ const roomRate = new Intl.NumberFormat('en-PH', {
           </figure>
         </div>
       </section>
-      <section id="rooms" class="rooms-section" aria-label="Rooms and rates">
+      <section id="rooms" class="rooms-section" aria-label="Interior design inspiration">
         <div class="lounge-scene">
-          <div id="room-gallery" class="room-gallery" role="region" aria-label="Room photos" tabindex="0" data-lenis-prevent-horizontal>
-            {roomPhotos.map(({ image, type, nightlyRate, description, alt, position }) => (
+          <div id="room-gallery" class="room-gallery" role="region" aria-label="Interior reference images" tabindex="0" data-lenis-prevent-horizontal>
+            {roomPhotos.map(({ image, title, description, alt, position }) => (
               <img
                 src={image.src}
                 width={image.width}
                 height={image.height}
                 alt={alt}
-                data-room-type={type}
-                data-room-rate={roomRate.format(nightlyRate)}
+                data-room-title={title}
                 data-room-description={description}
                 style={`object-position: ${position}`}
                 loading="lazy"
@@ -200,19 +191,16 @@ const roomRate = new Intl.NumberFormat('en-PH', {
               />
             ))}
           </div>
-          <div class="room-rates-card">
+          <div class="room-preview-card">
+            <p class="room-preview-label">Interior design inspiration</p>
             <div aria-live="polite" aria-atomic="true">
-              <h2 class="room-type">{roomPhotos[0].type}</h2>
+              <h2 class="room-title">{roomPhotos[0].title}</h2>
               <p class="room-description">{roomPhotos[0].description}</p>
-              <p><span class="room-rate-amount">{roomRate.format(roomPhotos[0].nightlyRate)}</span> / night</p>
             </div>
-            {bookingUrl && (
-              <a class="booking-cta" href={bookingUrl}>Check availability</a>
-            )}
-            <div class="room-gallery-controls" role="group" aria-label="Room photo controls" hidden>
-              <button type="button" aria-label="Previous room photo" aria-controls="room-gallery" aria-disabled="true">←</button>
+            <div class="room-gallery-controls" role="group" aria-label="Interior image controls" hidden>
+              <button type="button" aria-label="Previous interior image" aria-controls="room-gallery" aria-disabled="true">←</button>
               <span class="room-gallery-position">1 / {roomPhotos.length}</span>
-              <button type="button" aria-label="Next room photo" aria-controls="room-gallery">→</button>
+              <button type="button" aria-label="Next interior image" aria-controls="room-gallery">→</button>
             </div>
           </div>
         </div>
@@ -332,7 +320,7 @@ const roomRate = new Intl.NumberFormat('en-PH', {
     scroll-snap-stop: always;
   }
 
-  .room-rates-card {
+  .room-preview-card {
     z-index: 1;
     box-sizing: border-box;
     inline-size: min(100%, 24rem);
@@ -341,41 +329,29 @@ const roomRate = new Intl.NumberFormat('en-PH', {
     color: #252c30;
   }
 
-  .room-rates-card h2 {
+  .room-preview-card h2 {
     margin: 0;
     color: var(--santorini-blue);
-    font: 400 clamp(1.75rem, 3.2vw, 3rem)/1.1 Zodiak, Georgia, serif;
+    font: 400 clamp(1.5rem, 3vw, 2.25rem)/1.12 Zodiak, Georgia, serif;
     letter-spacing: -0.035em;
   }
 
-  .room-rates-card p {
-    margin: 0.75rem 0 0;
-    line-height: 1.55;
+  .room-preview-label {
+    margin: 0 0 0.625rem;
+    color: #465360;
+    font-size: 0.8125rem;
+    line-height: 1.4;
   }
 
-  .room-rates-card .room-description {
+  .room-description {
     min-block-size: 2lh;
-    margin-block-start: 0.5rem;
+    margin: 0.5rem 0 0;
     color: #465360;
     font-size: 0.9375rem;
     line-height: 1.45;
   }
 
-  .room-rate-amount {
-    font-size: 1.25rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .room-rates-card .booking-cta {
-    margin-block-start: 1rem;
-  }
-
-  .room-rates-card .booking-cta:focus-visible {
-    outline-color: var(--santorini-blue);
-  }
-
-  .room-rates-card:focus-within {
+  .room-preview-card:focus-within {
     opacity: 1 !important;
     transform: none !important;
   }
@@ -1038,9 +1014,8 @@ const roomRate = new Intl.NumberFormat('en-PH', {
 
   const roomGallery = document.querySelector<HTMLElement>('#room-gallery')!;
   const roomSlides = roomGallery.querySelectorAll<HTMLImageElement>('img');
-  const roomType = document.querySelector<HTMLElement>('.room-type')!;
+  const roomTitle = document.querySelector<HTMLElement>('.room-title')!;
   const roomDescription = document.querySelector<HTMLElement>('.room-description')!;
-  const roomRateAmount = document.querySelector<HTMLElement>('.room-rate-amount')!;
   const roomControls = document.querySelector<HTMLElement>('.room-gallery-controls')!;
   const roomPosition = roomControls.querySelector<HTMLElement>('.room-gallery-position')!;
   const [previousRoom, nextRoom] = roomControls.querySelectorAll('button');
@@ -1054,9 +1029,8 @@ const roomRate = new Intl.NumberFormat('en-PH', {
     const position = `${index + 1} / ${roomCount}`;
     if (roomPosition.textContent === position) return;
     roomPosition.textContent = position;
-    roomType.textContent = roomSlides[index].dataset.roomType!;
+    roomTitle.textContent = roomSlides[index].dataset.roomTitle!;
     roomDescription.textContent = roomSlides[index].dataset.roomDescription!;
-    roomRateAmount.textContent = roomSlides[index].dataset.roomRate!;
     previousRoom.setAttribute('aria-disabled', String(index === 0));
     nextRoom.setAttribute('aria-disabled', String(index === roomCount - 1));
   };
@@ -1167,7 +1141,7 @@ const roomRate = new Intl.NumberFormat('en-PH', {
     });
     loungeReveal
       .fromTo(roomGallery, { scale: 0.8 }, { scale: 1, duration: 0.72, ease: 'none' })
-      .fromTo('.room-rates-card', { x: 48, opacity: 0 }, { x: 0, opacity: 1, duration: 0.28, ease: 'power2.out' });
+      .fromTo('.room-preview-card', { x: 48, opacity: 0 }, { x: 0, opacity: 1, duration: 0.28, ease: 'power2.out' });
 
     roomGallery.classList.add('is-scroll-driven');
     const syncRoomGallery = ({ progress }: ScrollTrigger) => {
