@@ -1,0 +1,9 @@
+{
+  "tool": "Built-in imagegen",
+  "prompt": "Edit the architectural EMBLEM from image 1 for a Santorini-themed Fedenia Cove resort logo. Use image 2's real Santorini buildings as the architectural reference. Return ONLY the emblem, NO lettering. Retain the tall rounded doorway arch, the separate round sun in upper right, cascading three whitewashed buildings from upper left to lower right, cliff and flowing sea waves at the bottom. CRITICAL CHANGE: each of the THREE buildings must have a distinctly separate traditional BLUE HEMISPHERICAL DOME sitting ON TOP of its whitewashed cylindrical or square wall structure, like the large rounded blue roofs in the photo. A full clear semicircular roof profile with a horizontal eave, NOT a flat roof or rounded doorway corner. Show all three roof domes clearly; make the first largest, the middle smaller, the last smallest. Each wall has one blue arched doorway. Blue domes and structural outlines are SOLID single Santorini blue #1256A0; whitewashed wall areas are transparent negative spaces. Keep clean geometric logo style, bold consistent stroke weight, coherent strong silhouettes readable small, not a detailed illustration. Make room between domes and outer arch/sun so they remain legible. No cross, no lettering, no text, no gradient, no shadows, no textures. Genuinely transparent background and transparent interior negative spaces. Entire emblem centered with generous margins.",
+  "references": [
+    "originals/08-the-horizon-arch.png",
+    "../../references/brand/santorini-blue-domes.png"
+  ],
+  "typography": "Original Cliffside Cove name outlines retained; location strengthened to Manrope Bold with two placements."
+}

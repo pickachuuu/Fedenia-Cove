@@ -1,0 +1,32 @@
+{
+  "sanctuaryVariant": {
+    "id": "09-the-santorini-sanctuary",
+    "source": "svg/03-the-sanctuary-seal-mark.svg",
+    "retainedContours": 71,
+    "removedLandscapeContours": [
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78,
+      79,
+      80
+    ],
+    "portraitHandAndFrameCoordinatesUnchanged": true,
+    "newArtwork": "originals/santorini-village-vignette.png"
+  },
+  "cameoEdit": {
+    "source": "originals/archive/05-the-cove-cameo-before-sun-removal.svg",
+    "removedSunAndWaterContours": [
+      59,
+      63,
+      66,
+      69,
+      70
+    ],
+    "remainingCoordinatesUnchanged": true
+  }
+}

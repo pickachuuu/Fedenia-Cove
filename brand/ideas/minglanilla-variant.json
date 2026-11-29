@@ -1,0 +1,21 @@
+{
+  "emblemSource": "originals/minglanilla-domed-emblem.png",
+  "letteringSource": "svg/07-the-cliffside-cove-master.svg",
+  "sourceNameLetteringUnchanged": true,
+  "location": "MINGLANILLA",
+  "locationFont": "Manrope Bold 700",
+  "placements": {
+    "12-the-minglanilla-cove": "Bold location between name and resort subtitle",
+    "13-the-minglanilla-signature": "Resort descriptor and bold location on a single line"
+  },
+  "newLockups": {
+    "14-fedenia-cove-primary": {
+      "placement": "Emblem and wordmark"
+    },
+    "15-fedenia-cove-minglanilla-cebu": {
+      "location": "Minglanilla, Cebu",
+      "font": "Manrope Regular 400",
+      "placement": "Centered below the wordmark"
+    }
+  }
+}

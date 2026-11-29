@@ -1,0 +1,22 @@
+{
+  "tool": "Built-in imagegen",
+  "briefs": [
+    [
+      "bold-village",
+      "Regenerate the Santorini village vignette from the reference with MUCH HEAVIER, BOLDER line weight appropriate for a SMALL logo inset. Simplify to three or four tightly grouped stepped whitewashed villas and one or two blue domes. Use bold solid blue roof shapes and thick structural outlines, with large open transparent wall areas and a few generous arched window cutouts. Structural strokes should be about 7 percent of a small building's width, NOT hairline strokes. No fine grid, no tiny stairs, no thin terrace rails. More confident weight and simplified silhouettes to match the Ionic columns and portrait in a classical Greek resort seal. Wide low composition about 3:1. One flat Santorini blue #1256A0 and genuinely transparent negative spaces/background. ONLY the buildings; no sun, sea, waves, mountains, people, frame or lettering.",
+      [
+        "C:\\Code\\fedenia-cove\\brand\\ideas\\originals\\santorini-village-vignette.png"
+      ]
+    ],
+    [
+      "english-scroll",
+      "Generate an elegant HORIZONTAL ANCIENT PARCHMENT SCROLL logo insert with gracefully rolled left and right ends, a simple rectangular paper face, soft curling corner folds, and refined thick blue contour lines. The center of the paper contains beautifully balanced classic Roman serif lettering EXACTLY \"FEDENIA\" on first line, \"COVE\" on second line, and smaller subtitle \"THEMED RESORT\" below. Spacious legible lettering designed as part of the image. The scroll will sit between the Ionic columns of a Greek resort logo. Scroll proportions about 2:1 width to height, generous paper margins around the words, horizontal curled paper rolls at both ends, no supporting architecture, no leaves, no sea. ONE single flat Santorini blue #1256A0; paper face is transparent negative space so it can be white on a white background or blue on a blue background. No solid background, no fill across paper face. A crisp vector-friendly paper scroll with lettering, no texture, no shading, no gradients or mockup. Entire scroll and rolls inside canvas with generous transparent margins.",
+      []
+    ],
+    [
+      "greek-scroll",
+      "Generate an elegant HORIZONTAL ANCIENT GREEK PARCHMENT SCROLL logo insert with gracefully rolled left and right ends and a clean paper face. On the paper place inscription-style classical GREEK CAPITAL LETTERING, as in ancient Greek epigraphy. Exact first line \"ΦΕΔΕΝΙΑ\", exact second line \"ΚΟΟΥΒ\", exact smaller subtitle \"ΘΕΜΑΤΙΚΟ ΘΕΡΕΤΡΟ\". Spell the supplied Greek glyphs precisely; no invented symbols. Balanced letter spacing, readable stately Greek inscription. This is an alternative to the English Fedenia Cove wordmark for a Greek-themed resort. Horizontal scroll proportions about 2:1 width to height, generous paper margins, simple softly curled corners and rolled ends. No columns, no leaves, no sea, no extra architecture. One flat Santorini blue #1256A0; bold clean contour lines, transparent negative-space PAPER INTERIOR and genuinely transparent background. No textures, shading, gradients or mockup. The entire scroll and all lettering must fit inside the image with clear transparent margins.",
+      []
+    ]
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "tool": "Built-in imagegen",
+  "prompts": [
+    [
+      "01-the-quiet-muse",
+      "Edit this approved logo by removing the outer oval border, ALL columns, ALL arches, ALL external foliage, ALL horizon/water/sun. Keep ONLY the woman with her own hair leaves, draped clothing and hand. IMPORTANT: Extract the existing woman AS IS. Her approved pose, finger length, finger ANGLE, fingertip position on the lips, folded fingers and wrist must be EXACTLY preserved. Do not redraw or reinterpret her hand at all. No newly invented gesture. Move/scale the ENTIRE intact portrait as one piece to center it on transparent square canvas with clean generous margins. Maintain same flat monochrome blue design; no text or new objects. This is an isolated cutout of the existing correct woman."
+    ],
+    [
+      "05-the-cove-cameo",
+      "Image 1 contains the approved woman portrait inside an oval seal. Image 2 contains the intended wider coastal circular framing. Replace the ENTIRE woman in image 2 with the SAME approved woman cutout from image 1: hair, face, draping, hand and wrist transferred as a SINGLE proportional unit. Absolutely preserve the exact finger position, finger length and inward angle and curled fingers from image 1. Do NOT regenerate a new gesture. Use the wider circular arch, columns, external leaves, little coastal village and horizon of image 2 as the framing. Remove image 1's oval border and columns when transplanting the woman, so only the woman goes into image 2. One coherent centered logo, monochrome flat blue, transparent background, no lettering. The priority is matching the exact approved shushing woman in image 1."
+    ]
+  ]
+}

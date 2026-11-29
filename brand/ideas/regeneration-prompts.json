@@ -1,0 +1,19 @@
+{
+  "tool": "Built-in imagegen",
+  "date": "2026-10-12",
+  "method": "Generate complete logo including lettering; trace directly without recomposition",
+  "prompts": [
+    [
+      "06-the-blue-dome",
+      "Generate a completely NEW finished resort logo image inspired by the two supplied reference images. References are mood/style inspiration only. A refined Santorini blue-domed building framed by an elegant rounded arch with a single flowing sea wave below; architectural white spaces are transparent negative space. Elegant high contrast serif lettering. Brand wordmark must read exactly \"FEDENIA COVE\", one centered line underneath the emblem; smaller widely spaced subtitle reads exactly \"THEMED RESORT\". Design the emblem AND typography together as one finished beautifully balanced logo lockup. Crisp elegant typography, all letters spelled accurately, harmonious visual weight and spacing. Generous clear blank gap between emblem and lettering. Logo occupies central canvas, generous margins, every letter and the entire artwork in frame. Flat single solid Aegean blue #1256A0 throughout. White areas must be transparent negative spaces. Truly transparent background. No textures, no gradients, no lighting, no 3D, no presentation mockup. Do not write CALDERA or AZURA. No cross. The generated image is the final design and will be traced faithfully into SVG without adding or changing typography or reshaping the emblem."
+    ],
+    [
+      "07-the-cliffside-cove",
+      "Generate a completely NEW finished resort logo image inspired by the two supplied reference images. References are mood/style inspiration only. Three whitewashed stepped cliffside houses, a round sun, and three flowing sea waves. Modern clean geometric sans serif lettering. Blue sun for a cohesive monochrome design. Brand wordmark must read exactly \"FEDENIA COVE\", one centered line underneath the emblem; smaller widely spaced subtitle reads exactly \"THEMED RESORT\". Design the emblem AND typography together as one finished beautifully balanced logo lockup. Crisp elegant typography, all letters spelled accurately, harmonious visual weight and spacing. Generous clear blank gap between emblem and lettering. Logo occupies central canvas, generous margins, every letter and the entire artwork in frame. Flat single solid Aegean blue #1256A0 throughout. White areas must be transparent negative spaces. Truly transparent background. No textures, no gradients, no lighting, no 3D, no presentation mockup. Do not write CALDERA or AZURA. No cross. The generated image is the final design and will be traced faithfully into SVG without adding or changing typography or reshaping the emblem."
+    ],
+    [
+      "08-the-horizon-arch",
+      "Generate a completely NEW finished resort logo image inspired by the two supplied reference images. References are mood/style inspiration only. A minimalist rounded doorway frames an asymmetric hillside villa, a round sun and two graceful sea waves. Sophisticated spacious serif lettering. Brand wordmark must read exactly \"FEDENIA COVE\", one centered line underneath the emblem; smaller widely spaced subtitle reads exactly \"THEMED RESORT\". Design the emblem AND typography together as one finished beautifully balanced logo lockup. Crisp elegant typography, all letters spelled accurately, harmonious visual weight and spacing. Generous clear blank gap between emblem and lettering. Logo occupies central canvas, generous margins, every letter and the entire artwork in frame. Flat single solid Aegean blue #1256A0 throughout. White areas must be transparent negative spaces. Truly transparent background. No textures, no gradients, no lighting, no 3D, no presentation mockup. Do not write CALDERA or AZURA. No cross. The generated image is the final design and will be traced faithfully into SVG without adding or changing typography or reshaping the emblem."
+    ]
+  ]
+}
