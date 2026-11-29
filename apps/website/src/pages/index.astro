@@ -642,7 +642,6 @@ const roomPhotos = [
   }
 
   .stay-copy :is(h2, h3) {
-    position: relative;
     inline-size: fit-content;
     margin: 0;
     color: var(--santorini-blue);
@@ -662,29 +661,27 @@ const roomPhotos = [
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .stay-copy [data-reveal-title='ready'] {
-      color: transparent;
+    [data-reveal-title].is-revealing {
+      position: relative;
+      animation: section-title-text 1s step-end both;
     }
 
-    .stay-copy [data-reveal-title='playing'] {
-      animation: stay-title-text 1s step-end both;
-    }
-
-    .stay-copy [data-reveal-title='playing']::after {
+    [data-reveal-title].is-revealing::after {
       position: absolute;
-      inset: 0;
+      inset-block: -0.12em -0.22em;
+      inset-inline: 0;
       background: var(--santorini-blue);
       pointer-events: none;
-      animation: stay-title-block 1s cubic-bezier(0.86, 0, 0.07, 1) both;
+      animation: section-title-block 1s cubic-bezier(0.86, 0, 0.07, 1) both;
       content: '';
     }
 
-    @keyframes stay-title-text {
+    @keyframes section-title-text {
       0% { color: transparent; }
       50%, 100% { color: var(--santorini-blue); }
     }
 
-    @keyframes stay-title-block {
+    @keyframes section-title-block {
       0% { clip-path: inset(0 100% 0 0); }
       50% { clip-path: inset(0); }
       100% { clip-path: inset(0 0 0 100%); }
@@ -1265,17 +1262,6 @@ const roomPhotos = [
       },
     });
 
-    const stayTitles = document.querySelectorAll<HTMLElement>('[data-reveal-title]');
-    stayTitles.forEach(title => {
-      title.dataset.revealTitle = 'ready';
-      ScrollTrigger.create({
-        trigger: title,
-        start: 'clamp(top 90%)',
-        once: true,
-        onEnter: () => { title.dataset.revealTitle = 'playing'; },
-      });
-    });
-
     document.querySelectorAll('[data-reveal-photos]').forEach(photos => {
       gsap.fromTo(photos.querySelectorAll('img'), {
         clipPath: 'inset(0% 0% 100% 0%)',
@@ -1319,13 +1305,23 @@ const roomPhotos = [
       lenis.scrollTo(roomScroll.start + (roomScroll.end - roomScroll.start) * index / (roomCount - 1));
     };
 
+    const sectionTitles = document.querySelectorAll('[data-reveal-title]');
+    sectionTitles.forEach(title => {
+      ScrollTrigger.create({
+        trigger: title,
+        start: 'clamp(top bottom)',
+        end: 'clamp(bottom top)',
+        toggleClass: 'is-revealing',
+      });
+    });
+
     document.documentElement.classList.remove('hero-motion-pending');
 
     return () => {
       active = false;
       scrollPageToRoom = undefined;
       roomGallery.classList.remove('is-scroll-driven');
-      stayTitles.forEach(title => { title.dataset.revealTitle = ''; });
+      sectionTitles.forEach(title => title.classList.remove('is-revealing'));
       gsap.ticker.remove(playEntrance);
       gsap.ticker.remove(tick);
       lenis.destroy();
