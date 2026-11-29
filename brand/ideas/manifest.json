@@ -1,0 +1,307 @@
+{
+  "concepts": [
+    {
+      "id": "01-the-quiet-muse",
+      "name": "The Quiet Muse",
+      "markViewBox": "0 0 537 712",
+      "lockupViewBox": "0 0 1000 1130",
+      "originalPath": "originals/01-the-quiet-muse.png",
+      "pathCharacters": 24412,
+      "method": "Existing vector contours reused unchanged; see sanctuary-extraction.json and seal-variant-provenance.json for source and edits",
+      "palettes": [
+        "santorini-blue",
+        "whitewashed",
+        "aegean-night",
+        "olive-limestone",
+        "sunset-terracotta",
+        "ink-marble"
+      ]
+    },
+    {
+      "id": "02-the-aegean-gateway",
+      "name": "The Aegean Gateway",
+      "markViewBox": "0 0 1227 1224",
+      "lockupViewBox": "0 0 1000 1000",
+      "originalPath": "originals/02-the-aegean-gateway.png",
+      "pathCharacters": 44007,
+      "method": "Emblem trace with outlined typography",
+      "palettes": [
+        "santorini-blue",
+        "whitewashed",
+        "aegean-night",
+        "olive-limestone",
+        "sunset-terracotta",
+        "ink-marble"
+      ]
+    },
+    {
+      "id": "03-the-sanctuary-seal",
+      "name": "The Sanctuary Seal",
+      "markViewBox": "0 0 1109 1250",
+      "lockupViewBox": "0 0 1000 1130",
+      "originalPath": "originals/03-the-sanctuary-seal.png",
+      "pathCharacters": 58368,
+      "method": "Emblem trace with outlined typography",
+      "palettes": [
+        "santorini-blue",
+        "whitewashed",
+        "aegean-night",
+        "olive-limestone",
+        "sunset-terracotta",
+        "ink-marble"
+      ]
+    },
+    {
+      "id": "04-the-ionic-tide",
+      "name": "The Ionic Tide",
+      "markViewBox": "0 0 914 948",
+      "lockupViewBox": "0 0 1000 1130",
+      "originalPath": "originals/04-the-ionic-tide.png",
+      "pathCharacters": 7549,
+      "method": "Emblem trace with outlined typography",
+      "palettes": [
+        "santorini-blue",
+        "whitewashed",
+        "aegean-night",
+        "olive-limestone",
+        "sunset-terracotta",
+        "ink-marble"
+      ]
+    },
+    {
+      "id": "05-the-cove-cameo",
+      "name": "The Cove Cameo",
+      "markViewBox": "0 0 1206 1248",
+      "lockupViewBox": "0 0 1000 1130",
+      "originalPath": "originals/05-the-cove-cameo.png",
+      "pathCharacters": 59391,
+      "method": "Existing vector contours reused unchanged; see sanctuary-extraction.json and seal-variant-provenance.json for source and edits",
+      "palettes": [
+        "santorini-blue",
+        "whitewashed",
+        "aegean-night",
+        "olive-limestone",
+        "sunset-terracotta",
+        "ink-marble"
+      ]
+    },
+    {
+      "id": "06-the-blue-dome",
+      "name": "The Blue Dome",
+      "markViewBox": "0 0 596 706",
+      "lockupViewBox": "0 0 1196 1015",
+      "originalPath": "originals/06-the-blue-dome.png",
+      "pathCharacters": 32414,
+      "traceAgreement": 0.9860593381513884,
+      "method": "Complete generated logo traced directly, including generated lettering",
+      "palettes": [
+        "santorini-blue",
+        "whitewashed",
+        "aegean-night",
+        "olive-limestone",
+        "sunset-terracotta",
+        "ink-marble"
+      ]
+    },
+    {
+      "id": "07-the-cliffside-cove",
+      "name": "The Cliffside Cove",
+      "markViewBox": "0 0 667 629",
+      "lockupViewBox": "0 0 1105 913",
+      "originalPath": "originals/07-the-cliffside-cove.png",
+      "pathCharacters": 20359,
+      "traceAgreement": 0.9904070361065864,
+      "method": "Complete generated logo traced directly, including generated lettering",
+      "palettes": [
+        "santorini-blue",
+        "whitewashed",
+        "aegean-night",
+        "olive-limestone",
+        "sunset-terracotta",
+        "ink-marble"
+      ]
+    },
+    {
+      "id": "08-the-horizon-arch",
+      "name": "The Horizon Arch",
+      "markViewBox": "0 0 679 692",
+      "lockupViewBox": "0 0 1194 1013",
+      "originalPath": "originals/08-the-horizon-arch.png",
+      "pathCharacters": 31632,
+      "traceAgreement": 0.9848475518389431,
+      "method": "Complete generated logo traced directly, including generated lettering",
+      "palettes": [
+        "santorini-blue",
+        "whitewashed",
+        "aegean-night",
+        "olive-limestone",
+        "sunset-terracotta",
+        "ink-marble"
+      ]
+    },
+    {
+      "id": "09-the-santorini-sanctuary",
+      "name": "The Santorini Sanctuary",
+      "markViewBox": "0 0 1108 1250",
+      "lockupViewBox": "0 0 1000 1130",
+      "originalPath": "originals/09-the-santorini-sanctuary.png",
+      "pathCharacters": 66519,
+      "method": "Existing vector contours reused unchanged; see sanctuary-extraction.json and seal-variant-provenance.json for source and edits",
+      "palettes": [
+        "santorini-blue",
+        "whitewashed",
+        "aegean-night",
+        "olive-limestone",
+        "sunset-terracotta",
+        "ink-marble"
+      ]
+    },
+    {
+      "id": "10-the-parchment-gateway",
+      "name": "The Parchment Gateway",
+      "markViewBox": "0 0 1227 1224",
+      "lockupViewBox": "0 0 1227 1224",
+      "originalPath": "originals/10-the-parchment-gateway.png",
+      "pathCharacters": 93580,
+      "method": "Existing vector contours reused unchanged; see sanctuary-extraction.json and seal-variant-provenance.json for source and edits",
+      "palettes": [
+        "santorini-blue",
+        "whitewashed",
+        "aegean-night",
+        "olive-limestone",
+        "sunset-terracotta",
+        "ink-marble"
+      ]
+    },
+    {
+      "id": "11-the-hellenic-scroll",
+      "name": "The Hellenic Scroll",
+      "markViewBox": "0 0 1227 1224",
+      "lockupViewBox": "0 0 1227 1224",
+      "originalPath": "originals/11-the-hellenic-scroll.png",
+      "pathCharacters": 90425,
+      "method": "Existing vector contours reused unchanged; see sanctuary-extraction.json and seal-variant-provenance.json for source and edits",
+      "palettes": [
+        "santorini-blue",
+        "whitewashed",
+        "aegean-night",
+        "olive-limestone",
+        "sunset-terracotta",
+        "ink-marble"
+      ]
+    },
+    {
+      "id": "12-the-minglanilla-cove",
+      "name": "The Minglanilla Cove",
+      "markViewBox": "0 0 1000 1150",
+      "lockupViewBox": "0 0 1000 1150",
+      "originalPath": "originals/12-the-minglanilla-cove.png",
+      "pathCharacters": 24142,
+      "method": "Existing vector contours reused unchanged; see sanctuary-extraction.json and seal-variant-provenance.json for source and edits",
+      "palettes": [
+        "santorini-blue",
+        "whitewashed",
+        "aegean-night",
+        "olive-limestone",
+        "sunset-terracotta",
+        "ink-marble"
+      ]
+    },
+    {
+      "id": "13-the-minglanilla-signature",
+      "name": "The Minglanilla Signature",
+      "markViewBox": "0 0 1000 1150",
+      "lockupViewBox": "0 0 1000 1150",
+      "originalPath": "originals/13-the-minglanilla-signature.png",
+      "pathCharacters": 21648,
+      "method": "Existing vector contours reused unchanged; see sanctuary-extraction.json and seal-variant-provenance.json for source and edits",
+      "palettes": [
+        "santorini-blue",
+        "whitewashed",
+        "aegean-night",
+        "olive-limestone",
+        "sunset-terracotta",
+        "ink-marble"
+      ]
+    },
+    {
+      "id": "14-fedenia-cove-primary",
+      "name": "Fedenia Cove — Primary",
+      "markViewBox": "0 0 972 962",
+      "lockupViewBox": "0 0 1000 1030",
+      "originalPath": "originals/14-fedenia-cove-primary.png",
+      "pathCharacters": 15574,
+      "method": "Shared emblem and wordmark with outlined typography; see minglanilla-variant.json",
+      "palettes": [
+        "santorini-blue",
+        "whitewashed",
+        "aegean-night",
+        "olive-limestone",
+        "sunset-terracotta",
+        "ink-marble"
+      ]
+    },
+    {
+      "id": "15-fedenia-cove-minglanilla-cebu",
+      "name": "Fedenia Cove — Minglanilla, Cebu",
+      "markViewBox": "0 0 972 962",
+      "lockupViewBox": "0 0 1000 1108",
+      "originalPath": "originals/15-fedenia-cove-minglanilla-cebu.png",
+      "pathCharacters": 21528,
+      "method": "Shared emblem and wordmark with outlined typography; see minglanilla-variant.json",
+      "palettes": [
+        "santorini-blue",
+        "whitewashed",
+        "aegean-night",
+        "olive-limestone",
+        "sunset-terracotta",
+        "ink-marble"
+      ]
+    }
+  ],
+  "palettes": [
+    {
+      "id": "santorini-blue",
+      "name": "Santorini blue",
+      "ink": "#1256A0",
+      "paper": "#FFFFFF",
+      "note": "The primary identity. Aegean blue on white."
+    },
+    {
+      "id": "whitewashed",
+      "name": "Whitewashed",
+      "ink": "#FFFFFF",
+      "paper": "#1256A0",
+      "note": "The primary identity reversed. White on blue."
+    },
+    {
+      "id": "aegean-night",
+      "name": "Aegean night",
+      "ink": "#F5F0E7",
+      "paper": "#0E2C47",
+      "note": "Warm ivory on midnight blue."
+    },
+    {
+      "id": "olive-limestone",
+      "name": "Olive & limestone",
+      "ink": "#546349",
+      "paper": "#F4F3EA",
+      "note": "An earthy variation for natural materials."
+    },
+    {
+      "id": "sunset-terracotta",
+      "name": "Sunset terracotta",
+      "ink": "#A34E39",
+      "paper": "#FAEFE4",
+      "note": "A warm variation inspired by the sunset."
+    },
+    {
+      "id": "ink-marble",
+      "name": "Ink & marble",
+      "ink": "#242D33",
+      "paper": "#FFFFFF",
+      "note": "A monochrome variation for print."
+    }
+  ],
+  "conversion": "Potrace alpha tracing; genuine filled vector paths, outlined typography, transparent backgrounds. No embedded raster images in SVG downloads."
+}
