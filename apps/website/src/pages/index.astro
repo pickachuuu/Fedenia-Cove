@@ -7,9 +7,6 @@ import santoriniSunset from '../assets/santorini-sunset.png';
 import santoriniBlueHour from '../assets/santorini-blue-hour.png';
 import stayInterior from '../assets/stay-interior.webp';
 import stayTerrace from '../assets/stay-terrace.webp';
-import loungeCeiling from '../assets/lounge-ceiling.webp';
-import guestRoomDaylight from '../assets/guest-room-daylight.webp';
-import guestRoomSittingArea from '../assets/guest-room-sitting-area.webp';
 
 const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim();
 const siteDescription = 'Fedenia Cove is a Santorini-inspired resort in development in Minglanilla, Cebu. Explore the concept and check for opening and reservation details.';
@@ -25,29 +22,7 @@ const heroSrcSet = [
   ...heroVariantSources,
   `${heroPhoto.src} ${heroPhoto.width}w`,
 ].join(', ');
-const roomPhotos = [
-  {
-    image: loungeCeiling,
-    title: 'Warm arches',
-    description: 'Curved openings and amber lighting set the mood for the interior concept.',
-    alt: 'A warm, arched lounge with a sea view beyond its open balcony doors',
-    position: '60% center',
-  },
-  {
-    image: guestRoomDaylight,
-    title: 'Striped linens',
-    description: 'White walls and striped linens take their cues from the Greek islands.',
-    alt: 'A white guest room with striped bedding beside an open doorway',
-    position: '73% center',
-  },
-  {
-    image: guestRoomSittingArea,
-    title: 'Soft neutrals',
-    description: 'Neutral fabrics and low lighting give this interior reference a quieter feel.',
-    alt: 'A guest room with a tufted headboard and an adjoining sitting area',
-    position: '36% center',
-  },
-];
+
 ---
 
 <!doctype html>
@@ -179,37 +154,6 @@ const roomPhotos = [
           </figure>
         </div>
       </section>
-      <section id="rooms" class="rooms-section" aria-label="Interior design inspiration">
-        <div class="lounge-scene">
-          <div id="room-gallery" class="room-gallery" role="region" aria-label="Interior reference images" tabindex="0" data-lenis-prevent-horizontal>
-            {roomPhotos.map(({ image, title, description, alt, position }) => (
-              <img
-                src={image.src}
-                width={image.width}
-                height={image.height}
-                alt={alt}
-                data-room-title={title}
-                data-room-description={description}
-                style={`object-position: ${position}`}
-                loading="lazy"
-                decoding="async"
-              />
-            ))}
-          </div>
-          <div class="room-preview-card">
-            <p class="room-preview-label">Interior design inspiration</p>
-            <div aria-live="polite" aria-atomic="true">
-              <h2 class="room-title">{roomPhotos[0].title}</h2>
-              <p class="room-description">{roomPhotos[0].description}</p>
-            </div>
-            <div class="room-gallery-controls" role="group" aria-label="Interior image controls" hidden>
-              <button type="button" aria-label="Previous interior image" aria-controls="room-gallery" aria-disabled="true">←</button>
-              <span class="room-gallery-position">1 / {roomPhotos.length}</span>
-              <button type="button" aria-label="Next interior image" aria-controls="room-gallery">→</button>
-            </div>
-          </div>
-        </div>
-      </section>
       <section id="book" class="closing-cta" aria-labelledby="closing-title">
         <h2 id="closing-title">Make time for the Cove.</h2>
         <p>Spend a few unhurried days in Minglanilla, Cebu.</p>
@@ -248,7 +192,6 @@ const roomPhotos = [
           <h2 id="footer-explore">Explore</h2>
           <ul>
             <li><a href="#stay">The resort concept</a></li>
-            <li><a href="#rooms">Interior inspiration</a></li>
           </ul>
         </nav>
         <div class="footer-location">
@@ -294,140 +237,6 @@ const roomPhotos = [
     padding: clamp(2.75rem, 4vw, 5rem) var(--page-gutter);
     background-color: #fcfaf5;
     color: #252c30;
-  }
-
-  .rooms-section > :global(.pin-spacer) {
-    max-inline-size: 100%;
-  }
-
-  .lounge-scene {
-    position: relative;
-    display: grid;
-    align-items: end;
-    justify-items: end;
-    box-sizing: border-box;
-    /* Cap ScrollTrigger's inline width while its resize refresh is pending. */
-    max-inline-size: 100% !important;
-    min-block-size: 100vh;
-    min-block-size: 100dvh;
-    padding: clamp(1.5rem, 4vh, 3rem) var(--page-gutter);
-    overflow: clip;
-    isolation: isolate;
-    background-color: #fcfaf5;
-  }
-
-  .room-gallery {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    overflow: auto hidden;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-    transform-origin: center top;
-    background-color: #a78a76;
-  }
-
-  .room-gallery[data-lenis-prevent-horizontal] {
-    overscroll-behavior: contain auto;
-  }
-
-  .room-gallery.is-scroll-driven {
-    overflow: hidden;
-    scroll-snap-type: none;
-  }
-
-  .room-gallery:focus-visible {
-    outline: 2px solid #fff;
-    outline-offset: -4px;
-  }
-
-  .room-gallery img {
-    display: block;
-    flex: 0 0 100%;
-    min-inline-size: 0;
-    block-size: 100%;
-    object-fit: cover;
-    scroll-snap-align: start;
-    scroll-snap-stop: always;
-  }
-
-  .room-preview-card {
-    z-index: 1;
-    box-sizing: border-box;
-    inline-size: min(100%, 24rem);
-    padding: clamp(1.25rem, 2.5vw, 2.25rem);
-    background-color: #fff;
-    color: #252c30;
-  }
-
-  .room-preview-card h2 {
-    margin: 0;
-    color: var(--santorini-blue);
-    font: 400 clamp(1.5rem, 3vw, 2.25rem)/1.12 Zodiak, Georgia, serif;
-    letter-spacing: -0.035em;
-  }
-
-  .room-preview-label {
-    margin: 0 0 0.625rem;
-    color: #465360;
-    font-size: 0.8125rem;
-    line-height: 1.4;
-  }
-
-  .room-description {
-    min-block-size: 2lh;
-    margin: 0.5rem 0 0;
-    color: #465360;
-    font-size: 0.9375rem;
-    line-height: 1.45;
-  }
-
-  .room-preview-card:focus-within {
-    opacity: 1 !important;
-    transform: none !important;
-  }
-
-  .room-gallery-controls:not([hidden]) {
-    display: flex;
-    align-items: center;
-    gap: 0.625rem;
-    margin-block-start: 1rem;
-    color: var(--santorini-blue);
-  }
-
-  .room-gallery-controls button {
-    display: grid;
-    place-items: center;
-    inline-size: 2.75rem;
-    block-size: 2.75rem;
-    padding: 0;
-    border: 1px solid currentColor;
-    background: #fff;
-    color: inherit;
-    font: 1.25rem/1 system-ui, sans-serif;
-    cursor: pointer;
-  }
-
-  .room-gallery-controls button[aria-disabled='true'] {
-    color: #697480;
-    cursor: default;
-  }
-
-  .room-gallery-controls button:not([aria-disabled='true']):hover {
-    background: var(--santorini-blue);
-    color: #fff;
-  }
-
-  .room-gallery-controls button:focus-visible {
-    outline: 2px solid var(--santorini-blue);
-    outline-offset: 3px;
-  }
-
-  .room-gallery-position {
-    min-inline-size: 2.5rem;
-    text-align: center;
-    font-size: 0.875rem;
-    font-variant-numeric: tabular-nums;
   }
 
   .closing-cta {
@@ -1181,51 +990,6 @@ const roomPhotos = [
   window.addEventListener('pageshow', measureHeader);
   measureHeader();
 
-  const roomGallery = document.querySelector<HTMLElement>('#room-gallery')!;
-  const roomSlides = roomGallery.querySelectorAll<HTMLImageElement>('img');
-  const roomTitle = document.querySelector<HTMLElement>('.room-title')!;
-  const roomDescription = document.querySelector<HTMLElement>('.room-description')!;
-  const roomControls = document.querySelector<HTMLElement>('.room-gallery-controls')!;
-  const roomPosition = roomControls.querySelector<HTMLElement>('.room-gallery-position')!;
-  const [previousRoom, nextRoom] = roomControls.querySelectorAll('button');
-  const roomCount = roomSlides.length;
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  let scrollPageToRoom: ((index: number) => void) | undefined;
-
-  const currentRoom = () => Math.round(roomGallery.scrollLeft / roomGallery.clientWidth);
-  const updateRoomCard = () => {
-    const index = currentRoom();
-    const position = `${index + 1} / ${roomCount}`;
-    if (roomPosition.textContent === position) return;
-    roomPosition.textContent = position;
-    roomTitle.textContent = roomSlides[index].dataset.roomTitle!;
-    roomDescription.textContent = roomSlides[index].dataset.roomDescription!;
-    previousRoom.setAttribute('aria-disabled', String(index === 0));
-    nextRoom.setAttribute('aria-disabled', String(index === roomCount - 1));
-  };
-
-  const scrollRoom = (direction: number) => {
-    const index = currentRoom();
-    const target = Math.max(0, Math.min(index + direction, roomCount - 1));
-    if (target === index) return;
-    if (scrollPageToRoom) {
-      scrollPageToRoom(target);
-      return;
-    }
-    roomGallery.scrollTo({ left: target * roomGallery.clientWidth, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
-  };
-
-  previousRoom.addEventListener('click', () => scrollRoom(-1));
-  nextRoom.addEventListener('click', () => scrollRoom(1));
-  roomGallery.addEventListener('scroll', updateRoomCard, { passive: true });
-  roomGallery.addEventListener('keydown', event => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    event.preventDefault();
-    scrollRoom(event.key === 'ArrowLeft' ? -1 : 1);
-  });
-  updateRoomCard();
-  roomControls.hidden = false;
-
   gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
     const photo = hero.querySelector<HTMLImageElement>('.hero-image img')!;
     const photoLayers = hero.querySelectorAll('.hero-image, .hero-foreground');
@@ -1291,34 +1055,6 @@ const roomPhotos = [
       });
     });
 
-    const loungeReveal = gsap.timeline({
-      scrollTrigger: {
-        trigger: '.rooms-section',
-        start: 'clamp(top bottom)',
-        end: 'clamp(top top)',
-        scrub: true,
-      },
-    });
-    loungeReveal
-      .fromTo(roomGallery, { scale: 0.8 }, { scale: 1, duration: 0.72, ease: 'none' })
-      .fromTo('.room-preview-card', { x: 48, opacity: 0 }, { x: 0, opacity: 1, duration: 0.28, ease: 'power2.out' });
-
-    roomGallery.classList.add('is-scroll-driven');
-    const syncRoomGallery = ({ progress }: ScrollTrigger) => {
-      roomGallery.scrollLeft = progress * (roomGallery.scrollWidth - roomGallery.clientWidth);
-    };
-    const roomScroll = ScrollTrigger.create({
-      trigger: '.rooms-section',
-      start: 'top top',
-      end: () => `+=${Math.min(roomGallery.clientWidth, roomGallery.clientHeight) * (roomCount - 1)}`,
-      pin: '.lounge-scene',
-      onUpdate: syncRoomGallery,
-      onRefresh: syncRoomGallery,
-    });
-    scrollPageToRoom = index => {
-      lenis.scrollTo(roomScroll.start + (roomScroll.end - roomScroll.start) * index / (roomCount - 1));
-    };
-
     const sectionTitles = document.querySelectorAll('[data-reveal-title]');
     sectionTitles.forEach(title => {
       ScrollTrigger.create({
@@ -1333,8 +1069,6 @@ const roomPhotos = [
 
     return () => {
       active = false;
-      scrollPageToRoom = undefined;
-      roomGallery.classList.remove('is-scroll-driven');
       sectionTitles.forEach(title => title.classList.remove('is-revealing'));
       gsap.ticker.remove(playEntrance);
       gsap.ticker.remove(tick);
