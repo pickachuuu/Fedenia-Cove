@@ -74,18 +74,23 @@ const roomPhotos = [
       <nav class="site-nav" aria-label="Main navigation">
         <a class="site-home" href="/" aria-label="Fedenia Cove home">
           <img class="site-logo" src="/brand/working-logo/emblem.svg" alt="" width="972" height="962" />
+          <span class="site-wordmark">
+            <span class="site-wordmark-name">Fedenia Cove</span>
+            <span class="site-wordmark-location">Minglanilla</span>
+          </span>
         </a>
-        <div class="site-nav-actions">
-          <a class="site-nav-link" href="#stay">Stay</a>
-          {bookingUrl ? (
-            <a class="booking-cta" href={bookingUrl}>Book Now</a>
-          ) : (
-            <details class="booking-preview">
-              <summary class="booking-cta">Book Now</summary>
-              <p>Online booking is coming soon.</p>
-            </details>
-          )}
-        </div>
+        <ul class="site-nav-links">
+          <li><a href="/">Home</a></li>
+          <li><a href="#stay">About Us</a></li>
+        </ul>
+        {bookingUrl ? (
+          <a class="booking-cta" href={bookingUrl}>Book Now</a>
+        ) : (
+          <details class="booking-preview">
+            <summary class="booking-cta">Book Now</summary>
+            <p>Online booking is coming soon.</p>
+          </details>
+        )}
       </nav>
     </header>
     <main>
@@ -250,6 +255,7 @@ const roomPhotos = [
 <style>
   body {
     --page-gutter: clamp(1.5rem, 5vw, 7rem);
+    --header-scroll-offset: 4.75rem;
     --santorini-blue: #1256a0;
     --footer-surface: #102c48;
     margin: 0;
@@ -259,7 +265,7 @@ const roomPhotos = [
   }
 
   .stay-section {
-    scroll-margin-block-start: 4.75rem;
+    scroll-margin-block-start: var(--header-scroll-offset);
     padding: clamp(2.75rem, 4vw, 5rem) var(--page-gutter);
     background-color: #fcfaf5;
     color: #252c30;
@@ -404,7 +410,7 @@ const roomPhotos = [
     justify-items: center;
     padding-block: clamp(4rem, 6.5vw, 7rem);
     padding-inline: var(--page-gutter);
-    scroll-margin-block-start: 4.75rem;
+    scroll-margin-block-start: var(--header-scroll-offset);
     background: #fff;
     color: #252c30;
     text-align: center;
@@ -556,7 +562,7 @@ const roomPhotos = [
     grid-template-columns: minmax(0, 1.65fr) minmax(0, 0.85fr);
     grid-template-areas: 'photo copy';
     margin-block-start: clamp(3.75rem, 7vw, 8rem);
-    scroll-margin-block-start: 4.75rem;
+    scroll-margin-block-start: var(--header-scroll-offset);
   }
 
   .stay-layout--evening .stay-copy {
@@ -725,42 +731,73 @@ const roomPhotos = [
   .site-nav {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-
-  .site-home {
-    flex: none;
-  }
-
-  .site-nav-actions {
-    display: flex;
-    align-items: center;
     gap: clamp(0.75rem, 2.5vw, 2rem);
   }
 
-  .site-nav-link {
-    display: inline-flex;
+  .site-nav-links {
+    display: flex;
+    align-items: center;
+    gap: clamp(1rem, 2.5vw, 2rem);
+    margin: 0;
+    margin-inline-start: auto;
+    padding: 0;
+    list-style: none;
+  }
+
+  .site-nav-links a {
+    display: flex;
     align-items: center;
     min-block-size: 2.75rem;
     color: inherit;
     text-decoration: none;
-    text-shadow: 0 1px 4px rgb(8 38 83 / 65%);
+    text-shadow: 0 1px 4px rgb(8 38 83 / 80%);
+    white-space: nowrap;
   }
 
-  .site-nav-link:hover {
+  .site-nav-links a:hover {
     text-decoration: underline;
-    text-underline-offset: 0.25em;
+    text-underline-offset: 0.3em;
+  }
+
+  .site-header[data-past-hero] .site-nav-links a {
+    text-shadow: none;
+  }
+
+  .site-home {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: clamp(0.5rem, 1.4vw, 0.875rem);
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .site-wordmark {
+    display: none;
+  }
+
+  .site-header[data-past-hero] .site-wordmark {
+    display: grid;
+    gap: 0.25rem;
+  }
+
+  .site-wordmark-name {
+    font-size: clamp(1.125rem, 2.5vw, 1.625rem);
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  .site-wordmark-location {
+    color: #dce7f1;
+    font: 500 0.6875rem/1.2 system-ui, sans-serif;
+    letter-spacing: 0.17em;
+    text-transform: uppercase;
   }
 
   .site-home:focus-visible,
-  .site-nav-link:focus-visible {
+  .site-nav-links a:focus-visible {
     outline: 2px solid currentColor;
     outline-offset: 4px;
-  }
-
-  .site-header[data-past-hero] .site-nav-link {
-    text-shadow: none;
   }
 
   .site-logo {
@@ -960,6 +997,31 @@ const roomPhotos = [
   @media (max-width: 42rem) and (max-height: 40rem) {
     .hero-copy {
       margin-block-start: max(6.25rem, 16svh);
+    }
+  }
+
+  @media (max-width: 34rem) {
+    body {
+      --header-scroll-offset: 8rem;
+    }
+
+    .site-nav {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.375rem 0.75rem;
+    }
+
+    .site-home {
+      grid-column: 1 / -1;
+      justify-self: start;
+    }
+
+    .site-nav-links {
+      margin-inline-start: 0;
+    }
+
+    .hero-copy {
+      margin-block-start: max(9.5rem, 19svh);
     }
   }
 
