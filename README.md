@@ -46,4 +46,4 @@ Use `npm run build:website` or `npm run build:booking` to build an individual ap
 The website builds to root `dist/` for the existing hosting configuration; the booking app builds to `apps/booking/dist/` and requires its own deployment when ready.
 
 The booking app is a scaffold. Booking forms, availability, authentication, payments, and backend storage have not been implemented yet.
-The header opens a Coming soon dialog by default, and Book your stay shows an inline message. Set `PUBLIC_BOOKING_URL` when the live reservation page is ready to enable both booking links.
+Before reservations open, the homepage booking buttons open a Coming soon dialog. With JavaScript disabled, Booking information shows an inline message in the closing section. Set `PUBLIC_BOOKING_URL` when the live reservation page is ready to enable the booking links.

@@ -191,12 +191,29 @@ const heroSrcSet = [
           </figure>
         </div>
       </section>
+      <section id="book" class="closing-cta" aria-labelledby="closing-title">
+        <h2 id="closing-title">See you in Minglanilla</h2>
+        {bookingUrl ? (
+          <a class="booking-cta" href={bookingUrl}>Book your stay</a>
+        ) : (
+          <>
+            <p>We’ll share our opening date here.</p>
+            <button class="booking-cta" type="button" aria-haspopup="dialog" aria-controls="booking-dialog" data-booking-trigger hidden>Booking information</button>
+            <noscript>
+              <details class="booking-preview">
+                <summary class="booking-cta">Booking information</summary>
+                <p>Online reservations aren’t open yet.</p>
+              </details>
+            </noscript>
+          </>
+        )}
+      </section>
     </main>
     {!bookingUrl && (
       <dialog id="booking-dialog" class="booking-dialog" aria-labelledby="booking-title" aria-describedby="booking-description" data-lenis-prevent>
         <div class="booking-dialog-content">
           <h2 id="booking-title">Coming soon</h2>
-          <p id="booking-description">Fedenia Cove is still in development. We’ll share the opening date and booking details here when they’re ready.</p>
+          <p id="booking-description">We’ll post the opening date and reservation details here.</p>
           <form method="dialog">
             <button class="dialog-close" type="submit" autofocus>Close</button>
           </form>
@@ -204,18 +221,6 @@ const heroSrcSet = [
       </dialog>
     )}
     <footer class="site-footer">
-      <section id="book" class="closing-cta" aria-labelledby="closing-title">
-        <h2 id="closing-title">Make time for the Cove.</h2>
-        <p>Spend a few unhurried days in Minglanilla, Cebu.</p>
-        {bookingUrl ? (
-          <a class="booking-cta" href={bookingUrl}>Book your stay</a>
-        ) : (
-          <details class="booking-preview">
-            <summary class="booking-cta">Book your stay</summary>
-            <p>Online booking is coming soon.</p>
-          </details>
-        )}
-      </section>
       <div class="footer-scene">
         <div class="footer-photo" aria-hidden="true">
           <Image
@@ -275,6 +280,7 @@ const heroSrcSet = [
   body {
     --page-gutter: clamp(1.5rem, 5vw, 7rem);
     --header-scroll-offset: 4.75rem;
+    --footer-transition-space: clamp(4rem, 6vw, 8rem);
     --santorini-blue: #1256a0;
     margin: 0;
     background: #fff;
@@ -304,6 +310,8 @@ const heroSrcSet = [
   }
 
   .closing-cta {
+    position: relative;
+    z-index: 1;
     display: grid;
     justify-items: center;
     padding-block: clamp(2.75rem, 4vw, 4.25rem) calc(clamp(1.25rem, 2.5vw, 2.25rem) + var(--footer-transition-space));
@@ -412,7 +420,6 @@ const heroSrcSet = [
   }
 
   .site-footer {
-    --footer-transition-space: clamp(4rem, 6vw, 8rem);
     --footer-fade-overlap: calc(clamp(10rem, 15vw, 15rem) + var(--footer-transition-space));
     --footer-fade: calc(var(--footer-fade-overlap) + clamp(2.5rem, 4vw, 4rem));
     position: relative;
