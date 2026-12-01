@@ -3,7 +3,7 @@ import 'lenis/dist/lenis.css';
 import '../styles/tailwind.css';
 import { getImage, Image } from 'astro:assets';
 import heroPhoto from '../assets/hero-resort-render.webp';
-import footerResort from '../assets/hero.png';
+import footerResort from '../assets/footer-santorini.png';
 import diningTerrace from '../assets/santorini-dining-terrace.webp';
 import poolAtNight from '../assets/santorini-pool-at-night.webp';
 import stayInterior from '../assets/stay-interior.webp';
@@ -197,10 +197,10 @@ const heroSrcSet = [
           <Image
             src={footerResort}
             alt=""
-            widths={[1920, 2560]}
-            sizes="max(1920px, 100vw)"
-            width={1920}
-            format="webp"
+            widths={[640, 1280, 2172]}
+            sizes="100vw"
+            width={2172}
+            format="png"
             loading="lazy"
             decoding="async"
           />
@@ -212,12 +212,11 @@ const heroSrcSet = [
                 <img src="/brand/working-logo/emblem.svg" alt="" width="972" height="962" />
                 <span>Fedenia Cove</span>
               </a>
-              <p>A Santorini-inspired resort in development.</p>
             </div>
             <nav aria-labelledby="footer-explore">
               <h2 id="footer-explore">Explore</h2>
               <ul>
-                <li><a href="#stay">The resort concept</a></li>
+                <li><a href="#stay">Discover the Cove</a></li>
               </ul>
             </nav>
             <div class="footer-location">
@@ -292,6 +291,7 @@ const heroSrcSet = [
 
   .closing-cta h2 {
     margin: 0;
+    color: var(--santorini-blue);
     font: 400 clamp(2.25rem, 5vw, 5.5rem)/1.08 Zodiak, Georgia, serif;
     letter-spacing: -0.04em;
     text-wrap: balance;
@@ -398,7 +398,9 @@ const heroSrcSet = [
 
   .footer-scene {
     position: relative;
-    min-block-size: clamp(34rem, 39vw, 100rem);
+    display: grid;
+    align-content: center;
+    min-block-size: max(clamp(17rem, 26vw, 54rem), calc(100vw / 3 - var(--footer-fade-overlap)));
   }
 
   .footer-photo {
@@ -406,7 +408,8 @@ const heroSrcSet = [
     inset: calc(-1 * var(--footer-fade-overlap)) 0 0;
     z-index: -1;
     overflow: hidden;
-    background: #245fa5;
+    /* Carry the colors along the panorama's top edge into the booking fade. */
+    background: linear-gradient(90deg, #337ddb, #2e79d7 38%, #2573d3 79%, #2472d5);
     mask-image:
       linear-gradient(
         to bottom,
@@ -425,21 +428,21 @@ const heroSrcSet = [
     position: absolute;
     inset: auto 0 0;
     inline-size: 100%;
-    block-size: 100%;
-    object-fit: cover;
-    object-position: center bottom;
+    block-size: auto;
+    mask-image: linear-gradient(to bottom, transparent, #000 min(6%, 1.25rem));
   }
 
   .footer-details {
-    padding: clamp(4.75rem, 6.7vw, 7rem) var(--page-gutter) 2rem;
+    padding: clamp(3rem, 4vw, 4rem) 8vw clamp(2.5rem, 4vw, 7rem);
     color: #fff;
     text-shadow: 0 1px 3px rgb(8 30 61 / 90%), 0 0 1px #102c48;
   }
 
   .footer-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.55fr) repeat(2, minmax(0, 1fr));
-    gap: clamp(1.75rem, 3.5vw, 4rem);
+    grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr));
+    max-inline-size: 75vw;
+    gap: clamp(1rem, 4vw, 4.5rem);
     align-items: start;
   }
 
@@ -481,11 +484,6 @@ const heroSrcSet = [
     line-height: 1.55;
   }
 
-  .footer-brand p {
-    max-inline-size: 29ch;
-    margin-block-start: 1rem;
-  }
-
   .footer-details ul {
     padding: 0;
     margin: 0;
@@ -502,8 +500,8 @@ const heroSrcSet = [
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.625rem clamp(1rem, 2vw, 2rem);
-    margin-block-start: clamp(1.25rem, 2.5vw, 2rem);
+    gap: 0.625rem;
+    margin-block-start: clamp(1rem, 1.6vw, 1.5rem);
   }
 
   .footer-socials {
@@ -525,41 +523,35 @@ const heroSrcSet = [
     color: rgb(255 255 255 / 80%);
   }
 
-  @media (max-width: 43rem) {
+  @media (max-width: 56rem) {
     .footer-scene {
-      min-block-size: 46rem;
+      min-block-size: 0;
     }
 
-    .footer-photo img {
-      object-position: 68% bottom;
+    .footer-details {
+      padding-block-start: 3rem;
+      padding-block-end: max(2rem, 19vw);
+      padding-inline: var(--page-gutter);
     }
 
     .footer-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      row-gap: 1rem;
+      max-inline-size: 100%;
+      gap: 1.25rem clamp(1rem, 4vw, 2rem);
     }
 
     .footer-brand {
       grid-column: 1 / -1;
-    }
-
-    .footer-brand p,
-    .footer-bottom {
-      margin-block-start: 0.75rem;
+      justify-self: center;
     }
 
     .footer-details h2 {
       margin-block-end: 0.5rem;
     }
-  }
 
-  @media (max-width: 22rem) {
-    .footer-details {
-      padding-block-start: 3rem;
-    }
-
-    .footer-grid {
-      column-gap: 1rem;
+    .footer-bottom {
+      justify-content: space-between;
+      margin-block-start: 0.75rem;
     }
   }
 
