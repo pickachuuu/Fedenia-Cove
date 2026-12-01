@@ -48,14 +48,30 @@ const heroSrcSet = [
     <link rel="icon" type="image/svg+xml" href="/brand/working-logo/emblem.svg" />
     <link rel="preconnect" href="https://api.fontshare.com" />
     <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin="anonymous" />
-    <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f%5B%5D=zodiak%40400&amp;display=swap" />
     <script is:inline>
+      if (performance.getEntriesByType('navigation')[0]?.type === 'reload') {
+        const restoration = history.scrollRestoration;
+        const resetScroll = () => window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+        history.scrollRestoration = 'manual';
+        if (location.hash) history.replaceState(history.state, '', location.href.split('#')[0]);
+
+        document.addEventListener('DOMContentLoaded', resetScroll, { once: true });
+        window.addEventListener('pageshow', () => {
+          resetScroll();
+          requestAnimationFrame(() => {
+            resetScroll();
+            history.scrollRestoration = restoration;
+          });
+        }, { once: true });
+      }
+
       if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
         const root = document.documentElement;
         root.classList.add('hero-motion-pending');
         setTimeout(() => root.classList.remove('hero-motion-pending'), 2500);
       }
     </script>
+    <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f%5B%5D=zodiak%40400&amp;display=swap" />
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
