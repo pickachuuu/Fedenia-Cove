@@ -210,12 +210,25 @@ const heroSrcSet = [
     </main>
     {!bookingUrl && (
       <dialog id="booking-dialog" class="booking-dialog" aria-labelledby="booking-title" aria-describedby="booking-description" data-lenis-prevent>
-        <div class="booking-dialog-content">
-          <h2 id="booking-title">Coming soon</h2>
-          <p id="booking-description">We’ll post the opening date and reservation details here.</p>
-          <form method="dialog">
-            <button class="dialog-close" type="submit" autofocus>Close</button>
-          </form>
+        <div class="booking-dialog-layout">
+          <div class="booking-dialog-media">
+            <Image
+              src={stayInterior}
+              alt=""
+              width={640}
+              widths={[320, 480, 640]}
+              sizes="(max-width: 38rem) 0px, (max-width: 47rem) 40vw, 18rem"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+          <div class="booking-dialog-content">
+            <h2 id="booking-title">Coming soon</h2>
+            <p id="booking-description">We’ll post the opening date and reservation details here.</p>
+            <form method="dialog">
+              <button class="dialog-close" type="submit" autofocus>Close</button>
+            </form>
+          </div>
         </div>
       </dialog>
     )}
@@ -369,7 +382,7 @@ const heroSrcSet = [
   }
 
   .booking-dialog {
-    inline-size: min(28rem, calc(100% - 2rem));
+    inline-size: min(45rem, calc(100% - 2rem));
     box-sizing: border-box;
     padding: 0;
     border: 0;
@@ -382,8 +395,31 @@ const heroSrcSet = [
     background: rgb(8 31 58 / 62%);
   }
 
+  .booking-dialog-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+
+  .booking-dialog-media {
+    position: relative;
+    min-block-size: clamp(15rem, 26vw, 19rem);
+    overflow: hidden;
+    background: #fcfaf5;
+  }
+
+  .booking-dialog-media img {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+    object-position: 42% center;
+  }
+
   .booking-dialog-content {
-    padding: clamp(1.5rem, 5vw, 2.25rem);
+    display: grid;
+    align-content: center;
+    padding: clamp(1.5rem, 4vw, 2.75rem);
   }
 
   .booking-dialog h2 {
@@ -398,6 +434,7 @@ const heroSrcSet = [
   }
 
   .dialog-close {
+    inline-size: 100%;
     min-block-size: 2.75rem;
     padding-inline: 1.25rem;
     border: 0;
@@ -414,6 +451,20 @@ const heroSrcSet = [
   .dialog-close:focus-visible {
     outline: 2px solid var(--santorini-blue);
     outline-offset: 3px;
+  }
+
+  @media (max-width: 38rem), (max-height: 28rem) {
+    .booking-dialog {
+      inline-size: min(28rem, calc(100% - 2rem));
+    }
+
+    .booking-dialog-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .booking-dialog-media {
+      display: none;
+    }
   }
 
   .site-footer {
