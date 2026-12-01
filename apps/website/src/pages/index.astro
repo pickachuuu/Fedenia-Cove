@@ -4,8 +4,8 @@ import '../styles/tailwind.css';
 import { getImage, Image } from 'astro:assets';
 import heroPhoto from '../assets/hero-resort-render.webp';
 import footerResort from '../assets/hero.png';
-import santoriniSunset from '../assets/santorini-sunset.png';
-import santoriniBlueHour from '../assets/santorini-blue-hour.png';
+import diningTerrace from '../assets/santorini-dining-terrace.webp';
+import poolAtNight from '../assets/santorini-pool-at-night.webp';
 import stayInterior from '../assets/stay-interior.webp';
 import stayTerrace from '../assets/stay-terrace.webp';
 
@@ -22,7 +22,7 @@ const socialLinks = [
     iconPath: 'M14 22v-9h3l.5-3.5H14V7.3c0-1 .3-1.8 1.8-1.8h1.9V2.4c-.9-.2-1.8-.3-2.8-.3-2.9 0-4.9 1.7-4.9 4.9v2.5H7v3.5h3v9h4Z',
   },
 ];
-const siteDescription = 'Fedenia Cove is a Santorini-inspired resort in development in Minglanilla, Cebu. Explore the concept and check for opening and reservation details.';
+const siteDescription = 'Fedenia Cove is a Santorini-inspired resort in development in Minglanilla, Cebu, with a pool, restaurant and bar planned.';
 const heroWidths = [960, 1448, 2172];
 const heroSizes = `max(100vw, ${(100 * heroPhoto.width / heroPhoto.height).toFixed(2)}dvh)`;
 const heroVariants = await Promise.all(
@@ -43,7 +43,7 @@ const heroSrcSet = [
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Fedenia Cove | A Resort in the Making in Minglanilla, Cebu</title>
+    <title>Fedenia Cove | Santorini-Inspired Resort in Minglanilla, Cebu</title>
     <meta name="description" content={siteDescription} />
     <link rel="icon" type="image/svg+xml" href="/brand/working-logo/emblem.svg" />
     <link rel="preconnect" href="https://api.fontshare.com" />
@@ -112,8 +112,8 @@ const heroSrcSet = [
       <section id="stay" class="stay-section" aria-labelledby="stay-title">
         <div class="stay-layout">
           <div class="stay-copy">
-            <h2 id="stay-title" data-reveal-title>The Cove’s design</h2>
-            <p>Fedenia Cove draws its inspiration from Santorini, Greece, where whitewashed villages and blue domes overlook the Aegean Sea. The island’s colors and soft arches shape the design of our resort in Minglanilla, Cebu.</p>
+            <h2 id="stay-title" data-reveal-title>A nod to Santorini</h2>
+            <p>Fedenia Cove’s owner has a soft spot for vintage design. That’s what drew them to Santorini’s traditional architecture, which inspired the resort’s whitewashed walls, blue domes and rounded arches.</p>
           </div>
           <figure class="stay-photos" data-reveal-photos>
             <div class="stay-photo">
@@ -140,26 +140,26 @@ const heroSrcSet = [
         </div>
         <div id="evenings" class="stay-layout stay-layout--evening">
           <div class="stay-copy">
-            <h3 data-reveal-title>Santorini at dusk</h3>
-            <p>Warm light against whitewashed walls is one of the details we’re drawing from the island’s architecture.</p>
+            <h3 data-reveal-title>Stay for dinner</h3>
+            <p>Come down for a swim in the afternoon. Later, have a drink at the bar before taking a table on the terrace. The resort also has space for events and celebrations, with a stage for speeches and performances.</p>
           </div>
           <figure class="stay-photos" data-reveal-photos>
             <div class="stay-photo">
-              <img
-                src={santoriniSunset.src}
-                width={santoriniSunset.width}
-                height={santoriniSunset.height}
-                alt="Golden lights on Santorini’s cliffside terraces under a pink sunset"
+              <Image
+                src={diningTerrace}
+                alt="Open-air dining terrace with white walls, wooden chairs, and a view over the sea"
+                widths={[480, 800, 1200, 1600]}
+                sizes="(max-width: 36rem) 85vw, (max-width: 50rem) 48vw, 34vw"
                 loading="lazy"
                 decoding="async"
               />
             </div>
-            <div class="stay-photo stay-photo--offset">
-              <img
-                src={santoriniBlueHour.src}
-                width={santoriniBlueHour.width}
-                height={santoriniBlueHour.height}
-                alt="Whitewashed buildings and warm path lights along Santorini’s cliffs at blue hour"
+            <div class="stay-photo stay-photo--offset stay-photo--pool">
+              <Image
+                src={poolAtNight}
+                alt="A blue pool at night beside warm-lit steps and an arched sitting area"
+                widths={[480, 800, 1200, 1600]}
+                sizes="(max-width: 36rem) 85vw, (max-width: 50rem) 42vw, 30vw"
                 loading="lazy"
                 decoding="async"
               />
@@ -637,6 +637,7 @@ const heroSrcSet = [
     margin: 1.5rem 0 0;
     font-size: clamp(1rem, 1.3vw, 1.375rem);
     line-height: 1.65;
+    text-wrap: pretty;
   }
 
   .stay-photos {
@@ -662,6 +663,14 @@ const heroSrcSet = [
     inline-size: 100%;
     block-size: 100%;
     object-fit: cover;
+  }
+
+  .stay-layout--evening .stay-photo img {
+    object-position: center bottom;
+  }
+
+  .stay-layout--evening .stay-photo--pool img {
+    object-position: center 85%;
   }
 
   @media (max-width: 50rem) {
