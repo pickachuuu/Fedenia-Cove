@@ -84,17 +84,20 @@ const heroSrcSet = [
             <span class="site-wordmark-location">Minglanilla</span>
           </span>
         </a>
-        <ul class="site-nav-links">
-          <li><a href="/">Home</a></li>
-        </ul>
-        {bookingUrl ? (
-          <a class="booking-cta" href={bookingUrl}>Book Now</a>
-        ) : (
-          <>
-            <button class="booking-cta" type="button" aria-haspopup="dialog" aria-controls="booking-dialog" data-booking-trigger hidden>Coming soon</button>
-            <noscript><span>Booking coming soon</span></noscript>
-          </>
-        )}
+        <button class="site-menu-toggle" type="button" aria-expanded="false" aria-controls="site-menu" hidden>Menu</button>
+        <div class="site-menu" id="site-menu">
+          <ul class="site-nav-links">
+            <li><a href="/">Home</a></li>
+          </ul>
+          {bookingUrl ? (
+            <a class="booking-cta" href={bookingUrl}>Book Now</a>
+          ) : (
+            <>
+              <button class="booking-cta" type="button" aria-haspopup="dialog" aria-controls="booking-dialog" data-booking-trigger hidden>Coming soon</button>
+              <noscript><span>Booking coming soon</span></noscript>
+            </>
+          )}
+        </div>
       </nav>
     </header>
     <main id="main-content" tabindex="-1">
@@ -116,12 +119,17 @@ const heroSrcSet = [
           <img src={heroFallback} srcset={heroSrcSet} sizes={heroSizes} alt="" width={heroPhoto.width} height={heroPhoto.height} />
         </picture>
         <section class="hero-copy" aria-labelledby="welcome-title">
-          <h1 id="welcome-title">
-            <span class="hero-greeting" aria-hidden="true" data-hero-intro>A resort in the making</span>
-            <span class="hero-name" data-hero-intro>Fedenia Cove</span>
-          </h1>
+          <div class="hero-heading">
+            <p class="hero-location" data-hero-intro>Minglanilla, Cebu</p>
+            <h1 id="welcome-title" class="hero-name" data-hero-intro>Fedenia Cove</h1>
+          </div>
           <div class="hero-actions" data-hero-intro>
-            <p class="hero-description">A Santorini-inspired resort taking shape in Minglanilla, Cebu.</p>
+            <p class="hero-description">A new resort is taking shape.</p>
+            {bookingUrl ? (
+              <a class="booking-cta hero-booking" href={bookingUrl}>Book Now</a>
+            ) : (
+              <button class="booking-cta hero-booking" type="button" aria-haspopup="dialog" aria-controls="booking-dialog" data-booking-trigger hidden>Coming soon</button>
+            )}
           </div>
         </section>
       </div>
@@ -760,12 +768,22 @@ const heroSrcSet = [
     gap: clamp(0.75rem, 2.5vw, 2rem);
   }
 
+  .site-menu-toggle {
+    display: none;
+  }
+
+  .site-menu {
+    display: flex;
+    align-items: center;
+    gap: inherit;
+    margin-inline-start: auto;
+  }
+
   .site-nav-links {
     display: flex;
     align-items: center;
     gap: clamp(1rem, 2.5vw, 2rem);
     margin: 0;
-    margin-inline-start: auto;
     padding: 0;
     list-style: none;
   }
@@ -821,7 +839,8 @@ const heroSrcSet = [
   }
 
   .site-home:focus-visible,
-  .site-nav-links a:focus-visible {
+  .site-nav-links a:focus-visible,
+  .site-menu-toggle:focus-visible {
     outline: 2px solid currentColor;
     outline-offset: 4px;
   }
@@ -882,12 +901,9 @@ const heroSrcSet = [
     color: #fff;
   }
 
-  .hero-copy h1 {
+  .hero-heading {
     position: relative;
     z-index: 1;
-    margin: 0;
-    font-weight: inherit;
-    line-height: 1;
   }
 
   :global(.hero-motion-pending) [data-hero-intro] {
@@ -898,19 +914,21 @@ const heroSrcSet = [
     transform: translateY(64%);
   }
 
-  .hero-greeting {
-    display: block;
-    margin-block-end: 0.3em;
+  .hero-location {
+    margin: 0 0 0.3em;
     font-size: clamp(1.375rem, 2.15vw, 2.625rem);
     line-height: 1.08;
   }
 
   .hero-name {
+    --title-line-height: 0.82;
     --title-stretch: 2.55;
     display: block;
-    margin-block-end: calc(0.82em * (var(--title-stretch) - 1));
+    margin: 0;
+    margin-block-end: calc(var(--title-line-height) * 1em * (var(--title-stretch) - 1));
     font-size: clamp(2rem, min(11.25vw, 22vh), 18rem);
-    line-height: 0.82;
+    font-weight: inherit;
+    line-height: var(--title-line-height);
     font-kerning: normal;
     letter-spacing: 0.01em;
     word-spacing: 0.04em;
@@ -966,6 +984,10 @@ const heroSrcSet = [
     outline-offset: 4px;
   }
 
+  .hero-booking {
+    display: none;
+  }
+
   .booking-cta::-webkit-details-marker {
     display: none;
   }
@@ -986,79 +1008,67 @@ const heroSrcSet = [
     color: #fff;
   }
 
-  @media (max-width: 42rem) {
+  @media (max-width: 42rem), (max-width: 64rem) and (max-height: 30rem) and (pointer: coarse) {
     .site-header {
-      padding-block: 0.875rem;
-    }
-
-    .site-logo {
-      width: clamp(3.25rem, 16vw, 4.25rem);
-    }
-
-    .hero-stage {
-      --photo-position: 70% top;
-    }
-
-    .hero-stage::after {
-      position: absolute;
-      inset: 0;
-      z-index: 0;
-      background: linear-gradient(to bottom, transparent 10%, rgb(8 31 58 / 24%) 39%, transparent 65%);
-      content: '';
-      pointer-events: none;
-    }
-
-    .hero-copy {
-      margin-block-start: clamp(6.25rem, 19svh, 15rem);
-    }
-
-    .hero-name {
-      --title-stretch: 2.35;
-      font-size: clamp(1.75rem, min(10.35vw, 9svh), 4.25rem);
-    }
-
-    .hero-description {
-      max-inline-size: 36ch;
-      font-size: 1rem;
-      line-height: 1.45;
-      text-wrap: pretty;
-    }
-  }
-
-  @media (max-width: 42rem) and (max-height: 40rem) {
-    .hero-copy {
-      margin-block-start: max(6.25rem, 16svh);
-    }
-  }
-
-  @media (max-width: 34rem) {
-    body {
-      --header-scroll-offset: 8rem;
+      padding-block: 0.75rem;
     }
 
     .site-nav {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 0.375rem 0.75rem;
+      position: relative;
+      gap: 0.75rem;
     }
 
-    .site-home {
-      grid-column: 1 / -1;
-      justify-self: start;
+    .site-logo,
+    .site-header[data-scrolled] .site-logo {
+      width: 2.75rem;
     }
 
-    .site-nav-links {
-      margin-inline-start: 0;
+    .site-menu-toggle:not([hidden]) {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.625rem;
+      min-block-size: 2.75rem;
+      margin-inline-start: auto;
+      padding: 0.625rem 1rem;
+      border: 1px solid rgb(255 255 255 / 55%);
+      border-radius: 999px;
+      background: rgb(8 31 58 / 25%);
+      color: inherit;
+      font: 500 0.875rem/1 system-ui, sans-serif;
+      cursor: pointer;
     }
 
-    .hero-copy {
-      margin-block-start: max(9.5rem, 19svh);
+    .site-menu-toggle::before {
+      inline-size: 1rem;
+      block-size: 0.5rem;
+      border-block: 1px solid currentColor;
+      content: '';
     }
-  }
 
-  @media (max-width: 42rem) and (orientation: landscape) {
-    .hero-description {
-      max-inline-size: 30ch;
+    .site-menu-toggle:not([hidden]) + .site-menu {
+      position: absolute;
+      inset-block-start: calc(100% + 0.625rem);
+      inset-inline-end: 0;
+      inline-size: min(13rem, 100%);
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.375rem;
+      padding: 0.625rem;
+      border: 1px solid rgb(255 255 255 / 35%);
+      background: #102c48;
+    }
+
+    .site-menu-toggle:not([hidden])[aria-expanded='false'] + .site-menu {
+      display: none;
+    }
+
+    .site-nav-links,
+    .site-nav-links li {
+      display: block;
+    }
+
+    .site-nav-links a {
+      padding-inline: 0.75rem;
     }
   }
 
@@ -1073,6 +1083,97 @@ const heroSrcSet = [
       font-size: min(8.25vw, 14vh);
     }
   }
+
+  @media (max-width: 42rem), (max-width: 64rem) and (max-height: 30rem) and (pointer: coarse) {
+    .hero-stage {
+      --photo-position: 68% center;
+      aspect-ratio: auto;
+      min-block-size: 100svh;
+    }
+
+    .hero-stage::after {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      background: linear-gradient(to bottom, rgb(8 31 58 / 42%), rgb(8 31 58 / 22%) 32%, transparent 59%);
+      content: '';
+      pointer-events: none;
+    }
+
+    .hero-foreground {
+      display: none;
+    }
+
+    :global(.hero-motion-pending) [data-hero-intro] {
+      opacity: 1;
+    }
+
+    :global(.hero-motion-pending) .hero-image {
+      transform: none;
+    }
+
+    .hero-copy {
+      margin-inline: var(--page-gutter);
+      margin-block-start: clamp(6.75rem, 16svh, 10rem);
+      padding-block-end: 1.5rem;
+    }
+
+    .hero-location {
+      margin-block-end: 0.75rem;
+      color: #e5efff;
+      font: 600 0.6875rem/1.4 system-ui, sans-serif;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    .hero-name {
+      margin-block-end: 0;
+      font-size: clamp(2rem, min(13vw, 15svh), 4.75rem);
+      line-height: 1.05;
+      letter-spacing: -0.05em;
+      word-spacing: normal;
+      text-transform: none;
+      white-space: normal;
+      text-wrap: balance;
+      transform: none;
+    }
+
+    .hero-actions {
+      padding-block-start: 0.75rem;
+    }
+
+    .hero-description {
+      color: #f3f7ff;
+      font: 400 1rem/1.45 system-ui, sans-serif;
+      text-wrap: pretty;
+    }
+
+    .hero-booking:not([hidden]) {
+      display: inline-flex;
+      margin-block-start: 1rem;
+      padding-inline: 1.25rem;
+      border-color: transparent;
+      border-radius: 999px;
+      background-color: #fff;
+      color: #102c48;
+      font: 600 0.875rem/1.25 system-ui, sans-serif;
+    }
+
+    .hero-booking:not([hidden]):hover {
+      background-color: #e5efff;
+    }
+  }
+
+  @media (max-width: 42rem) and (orientation: landscape), (max-width: 64rem) and (max-height: 30rem) and (pointer: coarse) and (orientation: landscape) {
+    .hero-stage {
+      --photo-position: center 55%;
+    }
+
+    .hero-heading,
+    .hero-actions {
+      max-inline-size: 62%;
+    }
+  }
 </style>
 
 <script>
@@ -1082,12 +1183,34 @@ const heroSrcSet = [
 
   gsap.registerPlugin(ScrollTrigger);
 
+  const menuToggle = document.querySelector<HTMLButtonElement>('.site-menu-toggle')!;
+  const siteMenu = document.querySelector<HTMLElement>('#site-menu')!;
+  const isMenuOpen = () => menuToggle.getAttribute('aria-expanded') === 'true';
+  const setMenuOpen = (open: boolean) => menuToggle.setAttribute('aria-expanded', String(open));
+  menuToggle.hidden = false;
+  menuToggle.addEventListener('click', () => setMenuOpen(!isMenuOpen()));
+  document.addEventListener('click', event => {
+    if (isMenuOpen() && event.target instanceof Node && !menuToggle.contains(event.target) && !siteMenu.contains(event.target)) {
+      setMenuOpen(false);
+    }
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && isMenuOpen()) {
+      setMenuOpen(false);
+      menuToggle.focus();
+    }
+  });
+
   const bookingDialog = document.querySelector<HTMLDialogElement>('#booking-dialog');
   let smoothScroll: Lenis | undefined;
   if (bookingDialog) {
     const root = document.documentElement;
     document.querySelectorAll<HTMLButtonElement>('[data-booking-trigger]').forEach(trigger => {
       trigger.addEventListener('click', () => {
+        if (isMenuOpen() && siteMenu.contains(trigger)) {
+          setMenuOpen(false);
+          menuToggle.focus();
+        }
         root.style.setProperty('--booking-scrollbar-width', `${innerWidth - root.clientWidth}px`);
         root.classList.add('booking-dialog-open');
         bookingDialog.showModal();
@@ -1128,25 +1251,26 @@ const heroSrcSet = [
   window.addEventListener('pageshow', measureHeader);
   measureHeader();
 
-  gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
+  const motion = gsap.matchMedia();
+  const motionAllowed = '(prefers-reduced-motion: no-preference)';
+
+  motion.add({
+    motionAllowed,
+    compactHero: '(max-width: 42rem), (max-width: 64rem) and (max-height: 30rem) and (pointer: coarse)',
+  }, ({ conditions }) => {
+    document.documentElement.classList.remove('hero-motion-pending');
+    if (!conditions?.motionAllowed || conditions.compactHero) return;
+
     const photo = hero.querySelector<HTMLImageElement>('.hero-image img')!;
     const photoLayers = hero.querySelectorAll('.hero-image, .hero-foreground');
-    const copyLayers = hero.querySelectorAll('.hero-copy h1, .hero-actions');
+    const copyLayers = hero.querySelectorAll('.hero-heading, .hero-actions');
     const introText = hero.querySelectorAll('[data-hero-intro]');
-    const [greeting, title, supportingCopy] = introText;
-
-    const lenis = new Lenis({ autoRaf: false, lerp: 0.11 });
-    smoothScroll = lenis;
-    if (bookingDialog?.open) lenis.stop();
-    const tick = (seconds: number) => lenis.raf(seconds * 1000);
-    lenis.on('scroll', ScrollTrigger.update);
-    gsap.ticker.add(tick);
-    gsap.ticker.lagSmoothing(0);
+    const [location, title, supportingCopy] = introText;
 
     gsap.set(photoLayers, { y: 0, yPercent: 64 });
     gsap.set(introText, { opacity: 0 });
 
-    gsap.to(greeting, { opacity: 1, duration: 0.55, delay: 0.08, ease: 'sine.out' });
+    gsap.to(location, { opacity: 1, duration: 0.55, delay: 0.08, ease: 'sine.out' });
 
     const entrance = gsap.timeline({ paused: true, defaults: { ease: 'sine.out' } });
     entrance
@@ -1178,6 +1302,21 @@ const heroSrcSet = [
       },
     });
 
+    return () => {
+      active = false;
+      gsap.ticker.remove(playEntrance);
+    };
+  });
+
+  motion.add(motionAllowed, () => {
+    const lenis = new Lenis({ autoRaf: false, lerp: 0.11 });
+    smoothScroll = lenis;
+    if (bookingDialog?.open) lenis.stop();
+    const tick = (seconds: number) => lenis.raf(seconds * 1000);
+    lenis.on('scroll', ScrollTrigger.update);
+    gsap.ticker.add(tick);
+    gsap.ticker.lagSmoothing(0);
+
     document.querySelectorAll('[data-reveal-photos]').forEach(photos => {
       gsap.fromTo(photos.querySelectorAll('img'), {
         clipPath: 'inset(0% 0% 100% 0%)',
@@ -1203,12 +1342,8 @@ const heroSrcSet = [
       });
     });
 
-    document.documentElement.classList.remove('hero-motion-pending');
-
     return () => {
-      active = false;
       sectionTitles.forEach(title => title.classList.remove('is-revealing'));
-      gsap.ticker.remove(playEntrance);
       gsap.ticker.remove(tick);
       lenis.destroy();
       smoothScroll = undefined;
