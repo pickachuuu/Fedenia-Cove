@@ -1,0 +1,7 @@
+project_id = "fedenia-cove"
+
+[auth]
+site_url = "http://localhost:4323"
+enable_signup = false
+enable_anonymous_sign_ins = false
+minimum_password_length = 12
