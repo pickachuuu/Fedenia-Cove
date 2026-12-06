@@ -1,0 +1,455 @@
+import { parseDate } from '@internationalized/date';
+
+const sampleGuestRoom = { id: 'guest-room', name: 'Sample Guest Room', occupancy: 2, capacity: 4, nightlyPrice: 420_000 } as const;
+const sampleCoveVilla = { id: 'villa', name: 'Sample Cove Villa', occupancy: 4, capacity: 2, nightlyPrice: 790_000 } as const;
+
+const sampleCategories = [
+  { prefix: 'cottage', name: 'Cottage', occupancy: 4, nightlyPrice: 790_000 },
+  { prefix: 'full-room', name: 'Full Guest Room', occupancy: 2, nightlyPrice: 420_000 },
+  { prefix: 'couples-room', name: 'Compact Couples’ Room', occupancy: 2, nightlyPrice: 300_000 },
+] as const;
+
+export const accommodationTypes = [
+  sampleGuestRoom,
+  sampleCoveVilla,
+  ...sampleCategories.flatMap(({ prefix, name, occupancy, nightlyPrice }) =>
+    Array.from({ length: 6 }, (_, index) => ({
+      id: `${prefix}-${index + 1}` as const,
+      name: `Sample ${name} ${index + 1}`,
+      occupancy,
+      capacity: 1,
+      nightlyPrice,
+    }))),
+] as const;
+
+export type AccommodationType = (typeof accommodationTypes)[number];
+export type AccommodationId = AccommodationType['id'];
+export type Quantities = Partial<Record<AccommodationId, number>>;
+export type Stay = { arrival: string; departure: string };
+export type Guest = { name: string; email: string; phone: string };
+export type BookingStatus = 'pending' | 'confirmed' | 'cancelled' | 'no_show' | 'expired';
+export type StayAction = 'check-in' | 'check-out';
+export type ReservationException = 'cancel' | 'no-show' | 'undo-check-in';
+export type ActivityChange = { label: string; previous?: string; value: string };
+export type Activity = { message: string; actor: string; at: string; changes?: ActivityChange[] };
+export const offlineDepositMessage = 'Offline deposit recorded';
+export const offlinePaymentMessage = 'Offline payment recorded';
+export const sampleLoadedMessage = 'Example reservation loaded';
+
+type Unit = { type: AccommodationId; name: string; nightlyPrice: number };
+export type WholeResortTerms = { total: number; deposit: number; holdUntil?: string };
+type Quote = WholeResortTerms & { units: Unit[]; wholeResort?: true };
+
+export const wholeResortLabel = 'Entire resort';
+export const wholeResortCapacity = accommodationTypes.reduce((total, type) => total + type.occupancy * type.capacity, 0);
+
+export type Reservation = Stay & Quote & {
+  reference: string;
+  guest: Guest;
+  expectedArrivalMinutes?: number;
+  partySize: number;
+  status: BookingStatus;
+  checkedInAt?: string;
+  checkedOutAt?: string;
+  deposits: { amount: number; paymentReference: string; at: string }[];
+  activity: Activity[];
+};
+
+export const bookingLabels: Record<BookingStatus, string> = {
+  pending: 'Pending',
+  confirmed: 'Confirmed',
+  cancelled: 'Cancelled',
+  no_show: 'No show',
+  expired: 'Expired',
+};
+
+export const exceptionLabels: Record<ReservationException, string> = {
+  cancel: 'Cancel reservation',
+  'no-show': 'Mark as no-show',
+  'undo-check-in': 'Undo check-in',
+};
+
+const dateFormatter = new Intl.DateTimeFormat('en-PH', {
+  month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC',
+});
+const currencyFormatter = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' });
+const arrivalTimeFormatter = new Intl.DateTimeFormat('en-PH', {
+  hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'UTC',
+});
+const stayEventFormatter = new Intl.DateTimeFormat('en-PH', {
+  dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila',
+});
+const nightInMilliseconds = 86_400_000;
+
+export const formatDate = (date: string) => dateFormatter.format(new Date(date));
+export const formatArrivalTime = (minutes: number) => arrivalTimeFormatter.format(new Date(minutes * 60_000));
+export const formatStayEvent = (at: string) => stayEventFormatter.format(new Date(at));
+export const formatMoney = (centavos: number) => currencyFormatter.format(centavos / 100);
+export const addDays = (date: string, days: number) => parseDate(date).add({ days }).toString();
+export const nights = ({ arrival, departure }: Stay) => (Date.parse(departure) - Date.parse(arrival)) / nightInMilliseconds;
+export const includesNight = (stay: Stay, date: string) => stay.arrival <= date && date < stay.departure;
+export const amountReceived = (reservation: Reservation) => reservation.deposits.reduce((sum, item) => sum + item.amount, 0);
+export const isClosedBooking = (status: BookingStatus) => status === 'cancelled' || status === 'no_show' || status === 'expired';
+
+export function depositSummary(reservation: Reservation) {
+  const received = Math.min(reservation.deposit, amountReceived(reservation));
+  const due = isClosedBooking(reservation.status) ? null : Math.max(0, reservation.deposit - received);
+  return { received, due };
+}
+
+export function remainingBalance(reservation: Reservation) {
+  return isClosedBooking(reservation.status) ? null : Math.max(0, reservation.total - amountReceived(reservation));
+}
+
+export function stayStatusLabel(reservation: Reservation) {
+  if (isClosedBooking(reservation.status)) return 'Not applicable';
+  if (reservation.checkedOutAt) return 'Checked out';
+  if (reservation.checkedInAt) return 'Checked in';
+  return 'Expected';
+}
+
+export function nextStayAction(reservation: Reservation): StayAction | undefined {
+  if (isClosedBooking(reservation.status) || reservation.checkedOutAt) return;
+  if (reservation.checkedInAt) return 'check-out';
+  if (reservation.status === 'confirmed') return 'check-in';
+}
+
+export function reservationExceptions(reservation: Reservation, propertyDate: string): ReservationException[] {
+  if (isClosedBooking(reservation.status) || reservation.checkedOutAt) return [];
+  if (reservation.checkedInAt) return ['undo-check-in'];
+  return reservation.arrival <= propertyDate ? ['no-show', 'cancel'] : ['cancel'];
+}
+
+export function parseDepositAmount(value: string) {
+  const amount = value.trim();
+  if (!/^\d+(?:\.\d{1,2})?$/.test(amount)) return;
+
+  const [pesos, centavos = ''] = amount.split('.');
+  return Number(pesos) * 100 + Number(centavos.padEnd(2, '0'));
+}
+
+export function getUpcomingArrivals(today: string, reservations: Reservation[]) {
+  const cutoff = addDays(today, 7);
+  const arrivalsByDate = new Map<string, Reservation[]>();
+  for (const reservation of reservations) {
+    const { arrival, status } = reservation;
+    if (isClosedBooking(status) || arrival < today || arrival > cutoff) continue;
+    const arrivals = arrivalsByDate.get(arrival);
+    if (arrivals) arrivals.push(reservation);
+    else arrivalsByDate.set(arrival, [reservation]);
+  }
+
+  const arrivalDays = [...arrivalsByDate].sort(([first], [second]) => first.localeCompare(second));
+  const minutesInDay = 24 * 60;
+  for (const [, arrivals] of arrivalDays) {
+    arrivals.sort((first, second) => (first.expectedArrivalMinutes ?? minutesInDay) - (second.expectedArrivalMinutes ?? minutesInDay));
+  }
+  return arrivalDays;
+}
+
+export function readDate(value: unknown) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+  try {
+    return parseDate(value).toString() === value ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function compactAccommodationName(name: string) {
+  return name.replace(/^Sample /, '').replace(/^Full Guest Room /, 'Full Room ').replace(/^Compact Couples’ Room /, 'Couples’ Room ');
+}
+
+export function accommodationGroups(units: Unit[]) {
+  return accommodationTypes.flatMap((type) => {
+    const count = units.filter((unit) => unit.type === type.id).length;
+    return count ? [{ id: type.id, name: type.name, count }] : [];
+  });
+}
+
+export function accommodationSummary({ units, wholeResort }: Pick<Reservation, 'units' | 'wholeResort'>) {
+  return wholeResort ? wholeResortLabel : accommodationGroups(units).map(({ name, count }) => `${count} × ${name}`).join(', ');
+}
+
+export function stayActivityChanges(before: Reservation, after: Reservation): ActivityChange[] {
+  return [
+    { label: 'Check-in', previous: formatDate(before.arrival), value: formatDate(after.arrival) },
+    { label: 'Check-out', previous: formatDate(before.departure), value: formatDate(after.departure) },
+    { label: 'Guests', previous: String(before.partySize), value: String(after.partySize) },
+    { label: 'Rooms', previous: accommodationSummary(before), value: accommodationSummary(after) },
+    { label: 'Stay total', previous: formatMoney(before.total), value: formatMoney(after.total) },
+    ...(before.wholeResort || after.wholeResort ? [
+      { label: 'Required deposit', previous: formatMoney(before.deposit), value: formatMoney(after.deposit) },
+      { label: 'Hold expires', previous: before.holdUntil ? formatStayEvent(before.holdUntil) : 'Not set', value: after.holdUntil ? formatStayEvent(after.holdUntil) : 'Not set' },
+    ] : []),
+  ].filter(({ previous, value }) => previous !== value);
+}
+
+export function bookingStatusChange(before: BookingStatus, after: BookingStatus): ActivityChange {
+  return { label: 'Booking status', previous: bookingLabels[before], value: bookingLabels[after] };
+}
+
+export function quantitiesForUnits(units: Unit[]): Quantities {
+  const quantities: Quantities = {};
+  for (const { type } of units) quantities[type] = (quantities[type] ?? 0) + 1;
+  return quantities;
+}
+
+export function reservationStayChanged(reservation: Reservation, stay: Stay, quantities: Quantities, wholeResort?: WholeResortTerms) {
+  if (stay.arrival !== reservation.arrival || stay.departure !== reservation.departure) return true;
+  if (Boolean(wholeResort) !== Boolean(reservation.wholeResort)) return true;
+  if (wholeResort) return wholeResort.total !== reservation.total || wholeResort.deposit !== reservation.deposit || wholeResort.holdUntil !== reservation.holdUntil;
+
+  const previousQuantities = quantitiesForUnits(reservation.units);
+  return accommodationTypes.some(({ id }) => (previousQuantities[id] ?? 0) !== (quantities[id] ?? 0));
+}
+
+function overlapsBooking(reservation: Reservation, stay: Stay, editingReference?: string) {
+  return reservation.reference !== editingReference && !isClosedBooking(reservation.status) &&
+    reservation.departure > stay.arrival && reservation.arrival < stay.departure;
+}
+
+export function wholeResortConflict(stay: Stay, reservations: Reservation[], editingReference?: string) {
+  let firstConflict: string | undefined;
+  for (const reservation of reservations) {
+    if (!overlapsBooking(reservation, stay, editingReference)) continue;
+    const night = reservation.arrival > stay.arrival ? reservation.arrival : stay.arrival;
+    if (!firstConflict || night < firstConflict) firstConflict = night;
+  }
+  return firstConflict;
+}
+
+export function availableUnits(type: AccommodationType, stay: Stay, reservations: Reservation[], editingReference?: string) {
+  if (stay.arrival >= stay.departure) return 0;
+
+  const changes = new Map<string, number>();
+  for (const reservation of reservations) {
+    if (!overlapsBooking(reservation, stay, editingReference)) continue;
+    if (reservation.wholeResort) return 0;
+
+    const count = reservation.units.filter((unit) => unit.type === type.id).length;
+    if (!count) continue;
+
+    const firstNight = reservation.arrival < stay.arrival ? stay.arrival : reservation.arrival;
+    const checkout = reservation.departure > stay.departure ? stay.departure : reservation.departure;
+    changes.set(firstNight, (changes.get(firstNight) ?? 0) + count);
+    changes.set(checkout, (changes.get(checkout) ?? 0) - count);
+  }
+
+  let occupied = 0;
+  let peak = 0;
+  for (const date of [...changes.keys()].sort()) {
+    occupied += changes.get(date) ?? 0;
+    peak = Math.max(peak, occupied);
+  }
+  return Math.max(0, type.capacity - peak);
+}
+
+export function getNightAvailability(day: string, reservations: Reservation[]) {
+  const night = { arrival: day, departure: addDays(day, 1) };
+  const byRoom = new Map(accommodationTypes.map((type) => [type.id, availableUnits(type, night, reservations)] as const));
+  const total = [...byRoom.values()].reduce((sum, available) => sum + available, 0);
+  return { byRoom, total };
+}
+
+export function quoteStay(stay: Stay, partySize: number, quantities: Quantities, reservations: Reservation[], editing?: Reservation,
+  wholeResort?: WholeResortTerms): Quote | { error: string } {
+  if (!readDate(stay.arrival) || !readDate(stay.departure) || stay.arrival >= stay.departure) {
+    return { error: 'Select an arrival date and a later departure date.' } as const;
+  }
+  if (!Number.isSafeInteger(partySize) || partySize < 1) {
+    return { error: 'Enter the number of guests.' } as const;
+  }
+
+  if (wholeResort) {
+    const { total, deposit, holdUntil } = wholeResort;
+    if (!Number.isSafeInteger(total) || total <= 0) return { error: 'Enter a package total greater than zero.' };
+    if (!Number.isSafeInteger(deposit) || deposit < 0 || deposit > total) return { error: 'Enter a deposit between zero and the package total.' };
+    if (holdUntil && (!Number.isFinite(Date.parse(holdUntil)) || Date.parse(holdUntil) <= Date.now())) {
+      return { error: 'Choose a hold expiry in the future.' };
+    }
+    if (partySize > wholeResortCapacity) return { error: `The entire resort sleeps up to ${wholeResortCapacity} guests.` };
+
+    const conflict = wholeResortConflict(stay, reservations, editing?.reference);
+    if (conflict) return { error: `The entire resort is unavailable on ${formatDate(conflict)}. Choose dates without another reservation or hold.` };
+
+    const units = accommodationTypes.flatMap(({ id, name, capacity, nightlyPrice }) =>
+      Array.from({ length: capacity }, () => ({ type: id, name, nightlyPrice })));
+    return { wholeResort: true, total, deposit, holdUntil, units };
+  }
+
+  const keepsStay = editing && !reservationStayChanged(editing, stay, quantities);
+  if (keepsStay && partySize === editing.partySize) {
+    return { units: editing.units, total: editing.total, deposit: editing.deposit };
+  }
+
+  const units: Unit[] = [];
+  let occupancy = 0;
+  for (const type of accommodationTypes) {
+    const count = quantities[type.id] ?? 0;
+    const available = keepsStay ? editing.units.filter((unit) => unit.type === type.id).length
+      : availableUnits(type, stay, reservations, editing?.reference);
+    if (!Number.isSafeInteger(count) || count < 0 || count > available) {
+      return { error: `Only ${available} ${type.name} units are available for every night.` };
+    }
+    occupancy += type.occupancy * count;
+    const bookedUnits = editing?.units.filter((unit) => unit.type === type.id);
+    for (let unit = 0; unit < count; unit++) {
+      units.push(bookedUnits?.[unit] ?? { type: type.id, name: type.name, nightlyPrice: type.nightlyPrice });
+    }
+  }
+
+  if (!units.length) return { error: 'Select at least one available accommodation.' } as const;
+  if (partySize > occupancy) return { error: `The selected units sleep ${occupancy}. Select enough accommodation for ${partySize} guests.` } as const;
+  if (keepsStay) {
+    return { units: editing.units, total: editing.total, deposit: editing.deposit };
+  }
+
+  const total = units.reduce((sum, unit) => sum + unit.nightlyPrice, 0) * nights(stay);
+  return { units, total, deposit: Math.round(total / 2) } satisfies Quote;
+}
+
+function withExampleHistory(reservation: Reservation, startDate: string): Reservation {
+  const eventDate = (days: number, time: string) => new Date(`${addDays(startDate, days)}T${time}:00+08:00`).toISOString();
+  const actor = 'reservations_staff';
+  const created = { message: 'Reservation created', at: eventDate(-12, '10:30'), actor };
+
+  switch (reservation.reference) {
+    case 'SAMPLE-001': {
+      const original = {
+        ...reservation,
+        departure: addDays(reservation.departure, -1),
+        partySize: 2,
+        units: reservation.units.slice(0, 1),
+        total: reservation.units[0].nightlyPrice,
+      };
+      const firstDeposit = { amount: 300_000, paymentReference: 'SAMPLE-DEP-001A', at: eventDate(-9, '11:15') };
+      const secondDeposit = { amount: reservation.deposit - firstDeposit.amount, paymentReference: 'SAMPLE-DEP-001B', at: eventDate(-3, '15:20') };
+      return {
+        ...reservation,
+        deposits: [secondDeposit, firstDeposit],
+        activity: [
+          {
+            message: 'Expected arrival time updated',
+            at: eventDate(-1, '09:45'),
+            actor,
+            changes: [{ label: 'Expected arrival', value: formatArrivalTime(14 * 60 + 30) }],
+          },
+          {
+            message: offlineDepositMessage,
+            at: secondDeposit.at,
+            actor,
+            changes: [bookingStatusChange('pending', 'confirmed')],
+          },
+          { message: 'Stay details updated', at: eventDate(-6, '13:10'), actor, changes: stayActivityChanges(original, reservation) },
+          { message: offlineDepositMessage, at: firstDeposit.at, actor },
+          created,
+        ],
+      };
+    }
+    case 'SAMPLE-002': {
+      const installment = { amount: 200_000, paymentReference: 'SAMPLE-DEP-002A', at: eventDate(-4, '11:20') };
+      return {
+        ...reservation,
+        deposits: [installment],
+        activity: [
+          { message: 'Guest details updated', actor, at: eventDate(-2, '14:30'), changes: [{ label: 'Lead guest', value: 'Updated' }] },
+          { message: offlineDepositMessage, actor, at: installment.at },
+          created,
+        ],
+      };
+    }
+    case 'SAMPLE-003':
+      return {
+        ...reservation,
+        activity: [
+          {
+            message: 'Reservation cancelled',
+            actor: 'resort_admin',
+            at: eventDate(-1, '16:10'),
+            changes: [bookingStatusChange('pending', 'cancelled')],
+          },
+          created,
+        ],
+      };
+    default:
+      return reservation;
+  }
+}
+
+export function sampleReservations(startDate: string): Reservation[] {
+  const examples: ReadonlyArray<readonly [
+    name: string, arrivalOffset: number, length: number, rooms: AccommodationId | readonly AccommodationId[],
+    status: BookingStatus, expectedArrivalMinutes?: number, isCheckedIn?: boolean,
+  ]> = [
+    ['Alex Cruz', 0, 2, ['villa', 'cottage-4'], 'confirmed', 14 * 60 + 30],
+    ['Sam Reyes', 2, 3, 'guest-room', 'pending'],
+    ['Casey Santos', 4, 2, 'guest-room', 'cancelled'],
+    ['Nina Dizon', -1, 4, 'guest-room', 'confirmed'],
+    ['Luis Medina', 0, 2, ['guest-room', 'cottage-6'], 'pending'],
+    ['Jessa Lim', 3, 4, 'guest-room', 'confirmed'],
+    ['Drew Navarro', 0, 3, 'villa', 'pending'],
+    ['Mae Torres', 2, 3, 'villa', 'confirmed'],
+    ['Paolo Tan', 5, 4, 'villa', 'confirmed'],
+    ['Mara Bautista', -1, 4, 'cottage-1', 'confirmed'],
+    ['Lea Mendoza', 4, 3, 'cottage-1', 'pending'],
+    ['Rafi Villanueva', 1, 3, 'cottage-2', 'confirmed'],
+    ['Tessa Garcia', 4, 4, 'cottage-2', 'confirmed'],
+    ['Sofia Rivera', 0, 2, 'cottage-3', 'pending'],
+    ['Milo Flores', 3, 3, 'cottage-4', 'confirmed'],
+    ['Isabel Ramos', 0, 4, 'cottage-5', 'confirmed', 16 * 60],
+    ['Mika Ong', 4, 3, 'cottage-6', 'pending'],
+    ['Lian Mercado', 0, 3, 'full-room-1', 'confirmed'],
+    ['Dani Velasco', 3, 2, 'full-room-1', 'pending'],
+    ['Jules Romero', 1, 4, 'full-room-2', 'confirmed'],
+    ['Bea Aquino', 4, 3, 'full-room-3', 'confirmed'],
+    ['Gio Rosales', -2, 4, 'full-room-4', 'confirmed'],
+    ['Kit Salazar', 3, 5, 'full-room-5', 'pending'],
+    ['Ren Pineda', 5, 3, 'full-room-6', 'confirmed'],
+    ['Ari Gomez', 0, 2, 'couples-room-1', 'confirmed'],
+    ['Faye Robles', 2, 3, 'couples-room-2', 'pending'],
+    ['Cleo Pascual', 0, 4, 'couples-room-3', 'confirmed'],
+    ['Noel de Leon', 4, 4, 'couples-room-4', 'confirmed'],
+    ['Iya Valdez', 5, 3, 'couples-room-5', 'pending'],
+    ['Max Soriano', 1, 5, 'couples-room-6', 'confirmed'],
+    ['Mia Alcantara', 7, 3, 'guest-room', 'confirmed'],
+    ['Ben Feliciano', 7, 4, 'cottage-1', 'confirmed'],
+    ['Ana Macaraeg', 8, 4, 'cottage-3', 'pending'],
+    ['Lucia Reyes', 9, 4, 'full-room-3', 'confirmed'],
+    ['Enzo Cruz', 10, 3, 'couples-room-1', 'confirmed'],
+    ['Toni Villanueva', -2, 2, 'full-room-5', 'confirmed', undefined, true],
+    ['Kai dela Cruz', -1, 2, 'full-room-6', 'confirmed', undefined, true],
+    ['Lara Flores', -3, 2, 'couples-room-2', 'confirmed', undefined, true],
+  ];
+  const at = new Date(`${startDate}T00:00:00+08:00`).toISOString();
+
+  return examples.map(([name, start, length, rooms, status, expectedArrivalMinutes, isCheckedIn], index) => {
+    const roomIds = typeof rooms === 'string' ? [rooms] : rooms;
+    const units = roomIds.map((room) => {
+      const type = accommodationTypes.find(({ id }) => id === room);
+      if (!type) throw new Error(`Unknown sample accommodation: ${room}`);
+      return { type: type.id, name: type.name, nightlyPrice: type.nightlyPrice };
+    });
+    const total = units.reduce((sum, unit) => sum + unit.nightlyPrice, 0) * length;
+    const deposit = Math.round(total / 2);
+    const arrival = addDays(startDate, start);
+    const checkedInAt = isCheckedIn ? new Date(`${arrival}T14:00:00+08:00`).toISOString() : undefined;
+    const depositAt = isCheckedIn ? new Date(`${arrival}T00:00:00+08:00`).toISOString() : at;
+    return withExampleHistory({
+      reference: `SAMPLE-${String(index + 1).padStart(3, '0')}`,
+      guest: { name, email: '', phone: '' },
+      arrival,
+      departure: addDays(startDate, start + length),
+      expectedArrivalMinutes,
+      partySize: units.length * 2,
+      units,
+      total,
+      deposit,
+      status,
+      checkedInAt,
+      deposits: status === 'confirmed' ? [{ amount: deposit, paymentReference: 'SAMPLE-DEPOSIT', at: depositAt }] : [],
+      activity: checkedInAt ? [{ message: 'Guest checked in', actor: 'reservations_staff', at: checkedInAt }]
+        : [{ message: sampleLoadedMessage, actor: 'Preview', at }],
+    }, startDate);
+  });
+}
