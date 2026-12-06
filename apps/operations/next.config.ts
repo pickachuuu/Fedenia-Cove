@@ -1,0 +1,15 @@
+import type { NextConfig } from 'next';
+
+const config: NextConfig = {
+  agentRules: false,
+  devIndicators: false,
+  experimental: { agentUpgrade: false },
+  async redirects() {
+    return [
+      { source: '/reservations/calendar', destination: '/calendar', permanent: false },
+      { source: '/reservations/:path+', destination: '/reservations', permanent: false },
+    ];
+  },
+};
+
+export default config;

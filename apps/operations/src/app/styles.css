@@ -1,0 +1,48 @@
+@import "tailwindcss";
+@import "@heroui/styles";
+
+@layer theme {
+  :root,
+  [data-theme="light"] {
+    --santorini-blue: #1256a0;
+    --santorini-blue-hover: #0c4789;
+    --whitewashed: #ffffff;
+    --sea-mist: #eef6ff;
+    --coastal-border: #d4dee9;
+    --background: var(--whitewashed);
+    --foreground: #192d41;
+    --surface: var(--whitewashed);
+    --surface-secondary: #f3f6fa;
+    --muted: #4a6176;
+    --border: var(--coastal-border);
+    --accent: var(--santorini-blue);
+    --accent-hover: var(--santorini-blue-hover);
+    --accent-foreground: var(--whitewashed);
+    --focus: var(--santorini-blue);
+    --link: var(--santorini-blue);
+    --border-width-field: 1px;
+    --field-radius: 0.5rem;
+    --field-border: #9bacbd;
+    --field-border-hover: #5e85ae;
+    --field-border-focus: var(--santorini-blue);
+    --field-shadow: 0 0 0 transparent;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: system-ui, sans-serif;
+}
+
+@media (forced-colors: none) {
+  :root {
+    scrollbar-color: var(--santorini-blue) var(--sea-mist);
+  }
+}
+
+@media (forced-colors: none) and (pointer: fine) {
+  :where(*) {
+    scrollbar-width: thin;
+  }
+}
