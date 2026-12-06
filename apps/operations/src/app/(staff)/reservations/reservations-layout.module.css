@@ -1,0 +1,656 @@
+.pageHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--page-gap);
+  row-gap: 0.75rem;
+}
+
+.board {
+  --reservation-attention: #80520f;
+  --reservation-card-shadow: 0 0.1875rem 0.375rem rgb(20 48 74 / 7%), 0 0.75rem 1.75rem rgb(20 48 74 / 9%);
+  --reservations-stacked: 1;
+  align-content: start;
+}
+
+.board .raisedCard {
+  box-shadow: var(--reservation-card-shadow);
+}
+
+.related {
+  display: grid;
+  gap: var(--page-gap);
+  overflow: clip;
+  overflow-clip-margin: 2.5rem;
+}
+
+.board .related > .raisedCard,
+.board .reservationPanel > .raisedCard {
+  position: relative;
+  isolation: isolate;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.panelSurface {
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border: 1px solid var(--border);
+  border-radius: inherit;
+  background: var(--surface);
+  box-shadow: var(--reservation-card-shadow);
+  pointer-events: none;
+  transform-origin: top;
+}
+
+.scrollTarget {
+  scroll-margin-block-start: 7rem;
+}
+
+.status {
+  gap: 0.375rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+.statusLabel {
+  padding-inline: 0;
+}
+
+.statusMarker {
+  inline-size: 0.375rem;
+  block-size: 0.375rem;
+  flex: none;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+
+.status[data-status="confirmed"] {
+  color: var(--accent);
+}
+
+.status[data-status="confirmed"] .statusMarker {
+  background: currentColor;
+}
+
+.status[data-status="pending"] {
+  color: var(--reservation-attention);
+}
+
+.status:is([data-status="cancelled"], [data-status="no_show"], [data-status="expired"]) {
+  color: var(--muted);
+}
+
+.status:is([data-status="cancelled"], [data-status="no_show"], [data-status="expired"]) .statusMarker {
+  block-size: 0;
+  border-width: 0 0 1px;
+  border-radius: 0;
+}
+
+.cardEmpty {
+  justify-content: center;
+  align-items: center;
+  gap: 0.375rem;
+  text-align: center;
+}
+
+.activityArt {
+  inline-size: min(100%, 10rem);
+  block-size: auto;
+}
+
+.activityList {
+  display: grid;
+  align-content: start;
+  color: var(--foreground);
+  font-size: 0.8125rem;
+}
+
+.activityEntry {
+  position: relative;
+  display: grid;
+  min-inline-size: 0;
+  row-gap: 0.125rem;
+  padding-inline: 1rem 0.25rem;
+  padding-block-end: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.activityEntry:last-child {
+  padding-block-end: 0;
+}
+
+.activityEntry::before {
+  position: absolute;
+  inset-block-start: 0.425rem;
+  inset-inline-start: 0.125rem;
+  inline-size: 0.375rem;
+  block-size: 0.375rem;
+  border-radius: 50%;
+  background: var(--accent);
+  content: '';
+}
+
+.activityEntry:not(:last-child)::after {
+  position: absolute;
+  inset-block: 0.925rem -0.3rem;
+  inset-inline-start: 0.28125rem;
+  inline-size: 1px;
+  background: var(--border);
+  content: '';
+}
+
+.activityTitle,
+.activityMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.375rem;
+}
+
+.activityTitle {
+  justify-content: space-between;
+}
+
+.activityMeta {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.activityAmount {
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+
+.activityPreviewBody {
+  position: relative;
+  min-block-size: 0;
+}
+
+.activityMeasure {
+  display: none;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.activityPreview {
+  row-gap: 0.5rem;
+}
+
+.activityPreview .activityEntry {
+  padding-block-end: 0;
+}
+
+.activityPreview .activityEntry[data-compact] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 0.625rem;
+}
+
+.activityPreview .activityEntry[data-compact]::after {
+  content: none;
+}
+
+.activityPreview .activityEntry:not([data-compact])::after {
+  inset-block-end: -0.8rem;
+}
+
+.activityPreview [data-compact] .activityTitle {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  min-inline-size: 0;
+  column-gap: 0.5rem;
+}
+
+.activityPreview [data-compact] .activityTitle p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activityPreview [data-compact] :is(time, .activityAmount) {
+  flex: none;
+  white-space: nowrap;
+}
+
+.activityChanges {
+  display: grid;
+  gap: 0.25rem;
+  margin-block-start: 0.375rem;
+}
+
+.activityChanges > div {
+  display: grid;
+  grid-template-columns: minmax(5.5rem, 1fr) minmax(0, 3fr);
+  gap: 0.25rem 0.75rem;
+}
+
+.activityChanges dt,
+.activityPrevious {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.activityDialog {
+  gap: 1.25rem;
+}
+
+.activityDialogBody {
+  scrollbar-color: color-mix(in srgb, var(--muted) 48%, var(--surface)) transparent;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+}
+
+.detailsArt {
+  inline-size: min(100%, 16.5rem);
+  block-size: auto;
+}
+
+.detailsEmptyTitle {
+  color: var(--accent);
+  font-size: 1rem;
+  font-weight: 550;
+  line-height: 1.3;
+}
+
+.detailsHeader {
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+}
+
+.secondaryCardAction {
+  margin-inline-start: auto;
+  color: var(--accent);
+}
+
+.board .detailsCard {
+  container: reservation-details / inline-size;
+}
+
+.reservationPanel {
+  display: grid;
+  min-inline-size: 0;
+  gap: 0.75rem;
+  container: reservation-panel / inline-size;
+}
+
+.board .detailsCard:has(.detailsContent) {
+  padding-block: clamp(1rem, 1.25vw, 1.375rem);
+}
+
+.detailsContent {
+  align-content: start;
+  display: grid;
+  gap: 0.875rem;
+  color: var(--foreground);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.guestHeading {
+  font-size: 1rem;
+  font-weight: 550;
+}
+
+.detailsMuted,
+.detailFields dt,
+.detailsTotals dt {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.detailFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem 0.75rem;
+}
+
+.detailFields dd {
+  margin-block-start: 0.125rem;
+}
+
+.stayDate {
+  font-size: 0.9375rem;
+  font-weight: 550;
+}
+
+.expectedArrival {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: baseline;
+  gap: 0.125rem 0.375rem;
+}
+
+.expectedArrival dd {
+  margin-block-start: 0;
+}
+
+.stayActionTime {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.detailsGroup,
+.detailsGroup ul {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.stayOverview,
+.paymentSummary {
+  gap: 0.5rem;
+}
+
+.detailsGroup h3,
+.detailsActionStatus,
+.detailsTotals dd {
+  font-weight: 550;
+}
+
+.reservationActionBar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem 0.75rem;
+  padding: 0.625rem clamp(0.875rem, 1.25vw, 1.375rem);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  box-shadow: 0 0.125rem 0.5rem rgb(20 48 74 / 8%);
+}
+
+.actionGuest {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.reservationActions {
+  display: flex;
+  min-inline-size: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+@container reservation-panel (width < 34rem) {
+  .actionGuest {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.125rem 0.5rem;
+  }
+}
+
+@container reservation-panel (25rem <= width < 34rem) {
+  .reservationActionBar {
+    padding-inline: 0.625rem;
+  }
+
+  .reservationActions .reservationActionButton {
+    padding-inline: 0.375rem;
+  }
+}
+
+.reservationActionButton {
+  gap: 0.375rem;
+  padding-inline: 0.625rem;
+  border-radius: var(--field-radius);
+  font-size: 0.8125rem;
+  font-weight: 550;
+}
+
+.reservationActionButton svg {
+  flex: none;
+}
+
+.detailsGroupHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.5rem;
+}
+
+.paymentStatus:is([data-payment-status="partial"], [data-payment-status="unpaid"]) {
+  color: var(--reservation-attention);
+  font-weight: 550;
+}
+
+.paymentStatus[data-payment-status="paid"] {
+  color: var(--accent);
+  font-weight: 550;
+}
+
+.detailsTotals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem 0.75rem;
+}
+
+@container reservation-details (min-width: 22rem) {
+  .detailsTotals {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1.1fr);
+  }
+}
+
+.balanceTotal dt {
+  color: var(--foreground);
+  font-weight: 550;
+}
+
+.detailsTotals dd {
+  font-variant-numeric: tabular-nums;
+}
+
+.balanceTotal dd {
+  font-size: 0.9375rem;
+  line-height: 1.26;
+}
+
+.dueAmount {
+  color: var(--reservation-attention);
+}
+
+.detailsBack {
+  font-size: 0.8125rem;
+}
+
+.toolbar,
+.filters {
+  display: flex;
+  min-inline-size: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.toolbar {
+  grid-column: 1 / -1;
+  align-self: center;
+  container: reservations-toolbar / inline-size;
+}
+
+.search {
+  min-inline-size: 0;
+  flex: 1 1 14rem;
+}
+
+.searchControl,
+.filterButton,
+.clearFilters {
+  min-block-size: 2.75rem;
+  border-radius: var(--field-radius);
+}
+
+.searchControl,
+.filterButton {
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+.filter {
+  min-inline-size: 0;
+}
+
+.filterButton {
+  inline-size: auto;
+  max-inline-size: 100%;
+  align-items: center;
+  gap: 0.5rem;
+  padding-inline: 0.75rem;
+  color: var(--foreground);
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.filterButton[data-filtered] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.filterValue {
+  min-inline-size: 0;
+  overflow: hidden;
+  font-size: inherit;
+  line-height: inherit;
+  text-overflow: ellipsis;
+}
+
+.filterIndicator {
+  position: static;
+  flex: none;
+  margin: 0;
+  translate: none;
+  transform: none;
+}
+
+.shortFilterLabel {
+  display: none;
+}
+
+.filterButton:is([data-hovered], [data-open]) {
+  background: var(--surface-secondary);
+}
+
+.searchControl:focus-within,
+.filterButton:is(:focus-visible, [data-focus-visible]) {
+  border-color: var(--focus);
+}
+
+.clearFilters {
+  padding-inline: 0.625rem;
+  color: var(--accent);
+}
+
+.calendarPanel {
+  gap: 0.75rem;
+}
+
+@container reservations-toolbar (width < 31rem) {
+  .search {
+    flex-basis: 100%;
+  }
+
+  .filters {
+    inline-size: 100%;
+  }
+
+  .filter,
+  .filters > .filterButton {
+    flex: 1 1 auto;
+  }
+
+  .filterButton {
+    inline-size: 100%;
+    gap: 0.25rem;
+    padding-inline: 0.5rem;
+    font-size: 0.8125rem;
+  }
+
+  .filters > .filterButton {
+    inline-size: auto;
+  }
+
+  .filterIndicator {
+    inline-size: 0.8125rem;
+    block-size: 0.8125rem;
+  }
+
+  .filterLabel,
+  .filterButton .stayDateIcon {
+    display: none;
+  }
+
+  .shortFilterLabel {
+    display: inline;
+  }
+}
+
+@container staff-page (min-width: 46rem) {
+  .board {
+    --reservations-stacked: 0;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .related {
+    grid-template-rows: minmax(min-content, 1.2fr) minmax(min-content, 1fr);
+  }
+
+  .related:has(.detailsContent) {
+    grid-template-rows: max-content minmax(8rem, 1fr);
+  }
+
+  .related:has(.activityCard[data-populated]) {
+    grid-template-rows: max-content minmax(7.25rem, 1fr);
+  }
+
+  .activityCard[data-populated] {
+    --tile-min-size: 7.25rem;
+    padding-block: 0.75rem;
+    gap: 0.5rem;
+    container: activity-card / size;
+  }
+
+  .activityPreviewBody {
+    overflow: clip;
+  }
+
+  .activityMeasure {
+    display: block;
+  }
+
+  .detailsBack {
+    display: none;
+  }
+}
+
+@container activity-card (width < 15rem) {
+  .activityPreview .activityEntry[data-compact] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 42rem) {
+  .activityPreview .activityEntry[data-compact] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
