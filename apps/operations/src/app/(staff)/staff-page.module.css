@@ -1,0 +1,50 @@
+.page {
+  --page-gap: clamp(0.875rem, 1.5vw, 1.25rem);
+  --page-inset: clamp(1rem, 2.5vw, 2.5rem);
+  display: grid;
+  flex: 1;
+  grid-template-rows: auto 1fr;
+  gap: var(--page-gap);
+  padding: clamp(1.5rem, 2.5vw, 2.5rem) var(--page-inset) var(--page-inset);
+  container: staff-page / inline-size;
+}
+
+.title {
+  color: var(--accent);
+  font-size: clamp(1.75rem, 2.65vw, 2.25rem);
+  font-weight: 550;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+
+.grid {
+  display: grid;
+  min-inline-size: 0;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--page-gap);
+}
+
+.tile {
+  min-inline-size: 0;
+  min-block-size: var(--tile-min-size, 8rem);
+  padding: clamp(1rem, 1.75vw, 1.625rem);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.tile h2 {
+  color: var(--foreground);
+  font-size: 1.0625rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.tile[data-compact] {
+  min-block-size: 4.75rem;
+}
+
+.tile[data-compact] h2 {
+  font-size: 0.875rem;
+}

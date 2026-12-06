@@ -1,0 +1,27 @@
+.board {
+  align-content: start;
+}
+
+.availability {
+  --tile-min-size: 16rem;
+}
+
+@container staff-page (min-width: 46rem) {
+  .board {
+    align-content: stretch;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-rows: auto minmax(16rem, 1fr);
+  }
+
+  .controls {
+    grid-column: 1 / -1;
+  }
+
+  .availability {
+    grid-column: 1 / 9;
+  }
+
+  .details {
+    grid-column: 9 / -1;
+  }
+}

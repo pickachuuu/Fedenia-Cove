@@ -1,0 +1,30 @@
+.board {
+  align-content: start;
+}
+
+.employees {
+  --tile-min-size: 16rem;
+}
+
+@container staff-page (min-width: 46rem) {
+  .board {
+    align-content: stretch;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(8rem, 1fr);
+    grid-template-areas:
+      'employees invite'
+      'employees invitations';
+  }
+
+  .employees {
+    grid-area: employees;
+  }
+
+  .invite {
+    grid-area: invite;
+  }
+
+  .invitations {
+    grid-area: invitations;
+  }
+}
