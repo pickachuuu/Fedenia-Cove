@@ -1,0 +1,270 @@
+<section id="fedenia-calendar-layout" aria-label="Fedenia Cove availability calendar layout">
+  <header class="calendar-heading">
+    <h2>Availability calendar</h2>
+    <button class="calendar-primary" type="button" data-new><i data-lucide="calendar-plus" aria-hidden="true"></i>New reservation</button>
+  </header>
+
+  <div class="calendar-toolbar">
+    <div class="calendar-period" aria-label="Week navigation">
+      <button type="button" data-previous aria-label="Previous week">‹</button>
+      <button type="button" data-today>Today</button>
+      <button type="button" data-next aria-label="Next week">›</button>
+      <strong data-period aria-live="polite"></strong>
+    </div>
+    <label class="calendar-filter">
+      Room type
+      <select data-filter>
+        <option value="all">All room types</option>
+        <option value="couples">Couples room</option>
+        <option value="deluxe">Deluxe room</option>
+        <option value="family">Family room</option>
+        <option value="cottage">Garden cottage</option>
+        <option value="villa">Pool villa</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="calendar-content">
+    <section class="calendar-board" aria-label="Nightly availability">
+      <div class="calendar-board-heading">
+        <h3>Units left per night</h3>
+        <span>Philippine time</span>
+      </div>
+      <div class="calendar-overflow">
+        <table class="availability-grid" aria-label="Sample units available by room type and date">
+          <thead data-dates></thead>
+          <tbody data-rooms></tbody>
+        </table>
+      </div>
+      <ul class="calendar-legend" aria-label="Availability legend">
+        <li><span class="calendar-key" data-state="available" aria-hidden="true"></span>Available</li>
+        <li><span class="calendar-key" data-state="limited" aria-hidden="true"></span>1 left</li>
+        <li><span class="calendar-key" data-state="sold" aria-hidden="true"></span>Sold out</li>
+        <li><span class="calendar-key" data-state="closed" aria-hidden="true"></span>Closed</li>
+      </ul>
+    </section>
+
+    <aside class="calendar-details" aria-label="Selected date and room type" aria-live="polite">
+      <div class="calendar-detail-date" data-detail-date></div>
+      <h3 data-detail-room></h3>
+      <p class="calendar-metric" data-detail-count></p>
+      <h4>Reservations that night</h4>
+      <div data-detail-reservations></div>
+    </aside>
+  </div>
+
+  <dialog class="calendar-dialog" aria-labelledby="fc-reservation-title">
+    <h3 id="fc-reservation-title">New reservation</h3>
+    <p data-form-selection></p>
+    <form method="dialog"><button type="submit">Close</button></form>
+  </dialog>
+</section>
+
+<style>
+  #fedenia-calendar-layout {
+    color-scheme: light dark;
+    --fc-ink: light-dark(#142c45, #edf5ff);
+    --fc-muted: light-dark(#4d6178, #a6b9cd);
+    --fc-bg: light-dark(#f1f5fa, #182331);
+    --fc-panel: light-dark(#ffffff, #101b28);
+    --fc-rule: light-dark(#d4deeb, #34465b);
+    --fc-blue: light-dark(#1256a0, #8fc5ff);
+    --fc-mild: light-dark(#e9f2fc, #203b57);
+    --fc-limited: light-dark(#f8e8bf, #503b17);
+    --fc-sold: light-dark(#f4dce0, #532d3b);
+    --fc-closed: light-dark(#e4e9ef, #344254);
+    background: var(--fc-bg);
+    color: var(--fc-ink);
+    border: 1px solid var(--fc-rule);
+    border-radius: 14px;
+    padding: clamp(12px, 3vw, 26px);
+    font: 14px/1.4 system-ui, sans-serif;
+  }
+
+  #fedenia-calendar-layout *, #fedenia-calendar-layout *::before, #fedenia-calendar-layout *::after { box-sizing: border-box; }
+  #fedenia-calendar-layout :is(h2, h3, h4, p, ul) { margin: 0; }
+  #fedenia-calendar-layout h2 { color: var(--fc-blue); font-size: clamp(21px, 3vw, 28px); line-height: 1.2; }
+  #fedenia-calendar-layout h3 { font-size: 16px; }
+  #fedenia-calendar-layout h4 { font-size: 13px; }
+  #fedenia-calendar-layout .calendar-heading, #fedenia-calendar-layout .calendar-toolbar, #fedenia-calendar-layout .calendar-board-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  #fedenia-calendar-layout :is(.calendar-toolbar, .calendar-content) { margin-top: 16px; }
+  #fedenia-calendar-layout .calendar-period { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+  #fedenia-calendar-layout .calendar-period strong { margin-left: 6px; }
+  #fedenia-calendar-layout .calendar-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; color: var(--fc-muted); }
+  #fedenia-calendar-layout :is(button, select) {
+    background: var(--fc-panel);
+    color: var(--fc-ink);
+    border: 1px solid var(--fc-rule);
+    min-height: 34px;
+    padding: 5px 9px;
+    border-radius: 7px;
+    font: inherit;
+    cursor: pointer;
+  }
+  #fedenia-calendar-layout :is(button, select):hover { background: var(--fc-mild); }
+  #fedenia-calendar-layout .calendar-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #1256a0;
+    color: #fff;
+    border-color: #1256a0;
+    font-weight: 600;
+  }
+  #fedenia-calendar-layout .calendar-primary:hover { background: #0b437e; }
+  #fedenia-calendar-layout .calendar-primary svg { width: 16px; height: 16px; }
+  #fedenia-calendar-layout .calendar-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(205px, 27%); gap: 12px; align-items: start; }
+  #fedenia-calendar-layout :is(.calendar-board, .calendar-details, .calendar-dialog) {
+    background: var(--fc-panel);
+    color: var(--fc-ink);
+    border: 1px solid var(--fc-rule);
+    border-radius: 10px;
+    min-width: 0;
+  }
+  #fedenia-calendar-layout .calendar-board-heading { padding: 12px 12px 8px; }
+  #fedenia-calendar-layout :is(.calendar-board-heading span, .calendar-detail-date, .calendar-legend, .calendar-stay span) { color: var(--fc-muted); font-size: 12px; }
+  #fedenia-calendar-layout .calendar-overflow { overflow-x: auto; padding: 0 8px; }
+  #fedenia-calendar-layout .availability-grid { width: 100%; min-width: 485px; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+  #fedenia-calendar-layout .availability-grid :is(th, td) { padding: 4px 3px; text-align: center; border-bottom: 1px solid var(--fc-rule); }
+  #fedenia-calendar-layout .availability-grid th:first-child {
+    width: 120px;
+    text-align: left;
+    padding-left: 5px;
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--fc-panel);
+  }
+  #fedenia-calendar-layout .availability-grid thead th { font-weight: 500; }
+  #fedenia-calendar-layout .calendar-day { display: block; font-size: 11px; color: var(--fc-muted); }
+  #fedenia-calendar-layout .availability-grid th[data-current] { color: var(--fc-blue); background: var(--fc-mild); }
+  #fedenia-calendar-layout .availability-grid button {
+    width: 100%;
+    padding: 3px;
+    background: var(--fc-state, var(--fc-mild));
+    border-color: transparent;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  #fedenia-calendar-layout .availability-grid button[aria-pressed="true"] { border: 2px solid var(--fc-blue); }
+  #fedenia-calendar-layout .availability-grid button:hover { border-color: var(--fc-blue); }
+  #fedenia-calendar-layout [data-state="limited"] { --fc-state: var(--fc-limited); }
+  #fedenia-calendar-layout [data-state="sold"] { --fc-state: var(--fc-sold); }
+  #fedenia-calendar-layout [data-state="closed"] { --fc-state: var(--fc-closed); }
+  #fedenia-calendar-layout .calendar-legend { display: flex; flex-wrap: wrap; gap: 7px 13px; list-style: none; padding: 11px 12px; }
+  #fedenia-calendar-layout .calendar-legend li { display: inline-flex; align-items: center; gap: 5px; }
+  #fedenia-calendar-layout .calendar-key { width: 10px; height: 10px; border-radius: 2px; background: var(--fc-state, var(--fc-mild)); }
+  #fedenia-calendar-layout .calendar-details { padding: 13px; }
+  #fedenia-calendar-layout .calendar-details h3 { margin: 4px 0 5px; }
+  #fedenia-calendar-layout .calendar-metric { color: var(--fc-blue); font-weight: 600; }
+  #fedenia-calendar-layout .calendar-details h4 { border-top: 1px solid var(--fc-rule); margin-top: 13px; padding-top: 11px; }
+  #fedenia-calendar-layout .calendar-stay { display: grid; padding: 7px 0; }
+  #fedenia-calendar-layout .calendar-stay + .calendar-stay { border-top: 1px solid var(--fc-rule); }
+  #fedenia-calendar-layout .calendar-dialog { max-width: min(360px, 90%); padding: 18px; }
+  #fedenia-calendar-layout .calendar-dialog :is(p, form) { margin-top: 10px; }
+  #fedenia-calendar-layout .calendar-dialog::backdrop { background: #10233888; }
+  @media (max-width: 725px) {
+    #fedenia-calendar-layout .calendar-content { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (pointer: coarse) {
+    #fedenia-calendar-layout :is(button, select) { min-height: 44px; }
+  }
+</style>
+
+<script>
+  (() => {
+    const preview = document.getElementById('fedenia-calendar-layout');
+    const dates = preview.querySelector('[data-dates]');
+    const rows = preview.querySelector('[data-rooms]');
+    const filter = preview.querySelector('[data-filter]');
+    const dialog = preview.querySelector('dialog');
+    const firstNight = Date.UTC(2026, 11, 4);
+    const oneDay = 24 * 60 * 60 * 1000;
+    const rooms = [
+      { id: 'couples', name: 'Couples room', capacity: 6, left: [3, 2, 1, 4, 6, 5, 3] },
+      { id: 'deluxe', name: 'Deluxe room', capacity: 4, left: [2, 0, 1, 3, 4, 3, 2] },
+      { id: 'family', name: 'Family room', capacity: 4, left: [1, 0, 0, 2, 3, 3, 1] },
+      { id: 'cottage', name: 'Garden cottage', capacity: 5, left: [4, 2, 2, null, null, 4, 2] },
+      { id: 'villa', name: 'Pool villa', capacity: 2, left: [0, 1, 1, 2, 2, 2, 1] }
+    ];
+    const periodFormat = new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+    const weekdayFormat = new Intl.DateTimeFormat('en-PH', { weekday: 'short', timeZone: 'UTC' });
+    const detailFormat = new Intl.DateTimeFormat('en-PH', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+    let week = 0;
+    let selected = { room: rooms[0], day: 1 };
+
+    const dateAt = (day) => new Date(firstNight + (week * 7 + day) * oneDay);
+    const availableAt = (room, day) => room.left[((day + week) % 7 + 7) % 7];
+    const stateFor = (left) => left === null ? 'closed' : left === 0 ? 'sold' : left === 1 ? 'limited' : 'available';
+
+    function showDetails() {
+      const { room, day } = selected;
+      const left = availableAt(room, day);
+      const booked = left === null ? 0 : room.capacity - left;
+      preview.querySelector('[data-detail-date]').textContent = detailFormat.format(dateAt(day));
+      preview.querySelector('[data-detail-room]').textContent = room.name;
+      preview.querySelector('[data-detail-count]').textContent = left === null
+        ? 'Closed for bookings'
+        : `${left} of ${room.capacity} available · ${booked} reserved`;
+
+      const reservations = preview.querySelector('[data-detail-reservations]');
+      if (!booked) {
+        reservations.innerHTML = '<p class="calendar-stay"><span>No reservations that night</span></p>';
+        return;
+      }
+      const first = Math.ceil(booked / 2);
+      const second = booked - first;
+      const stayDates = `${detailFormat.format(dateAt(day))} to ${detailFormat.format(dateAt(day + 2))}`;
+      const stay = (guest, units) => `<div class="calendar-stay"><strong>${guest}</strong><span>${stayDates} · ${units} ${units === 1 ? 'unit' : 'units'}</span></div>`;
+      reservations.innerHTML = stay('Mara Santos', first) + (second ? stay('Leo Tan', second) : '');
+    }
+
+    function renderWeek() {
+      preview.querySelector('[data-period]').textContent = periodFormat.formatRange(dateAt(0), dateAt(6));
+      const days = Array.from({ length: 7 }, (_, day) => dateAt(day));
+      dates.innerHTML = `<tr><th scope="col">Room type</th>${days.map((date, day) => `
+        <th scope="col"${week === 0 && day === 1 ? ' data-current aria-current="date"' : ''}>
+          <span class="calendar-day">${weekdayFormat.format(date)}</span>${date.getUTCDate()}
+        </th>`).join('')}</tr>`;
+
+      const visibleRooms = rooms.filter((room) => filter.value === 'all' || filter.value === room.id);
+      if (!visibleRooms.includes(selected.room)) selected.room = visibleRooms[0];
+      rows.innerHTML = visibleRooms.map((room) => `<tr><th scope="row">${room.name}</th>${days.map((date, day) => {
+        const left = availableAt(room, day);
+        const state = stateFor(left);
+        const label = left === null ? 'Closed' : left === 0 ? 'Sold out' : `${left} available`;
+        return `<td><button type="button" data-room="${room.id}" data-day="${day}" data-state="${state}"
+          aria-pressed="${selected.room === room && selected.day === day}"
+          aria-label="${room.name}, ${detailFormat.format(date)}, ${label}">${left ?? '—'}</button></td>`;
+      }).join('')}</tr>`).join('');
+      showDetails();
+    }
+
+    rows.addEventListener('click', (event) => {
+      const cell = event.target.closest('[data-room]');
+      if (!cell) return;
+      rows.querySelector('[aria-pressed="true"]').setAttribute('aria-pressed', 'false');
+      cell.setAttribute('aria-pressed', 'true');
+      selected = { room: rooms.find((room) => room.id === cell.dataset.room), day: Number(cell.dataset.day) };
+      showDetails();
+    });
+    filter.addEventListener('change', renderWeek);
+    preview.querySelector('[data-previous]').addEventListener('click', () => { week -= 1; renderWeek(); });
+    preview.querySelector('[data-next]').addEventListener('click', () => { week += 1; renderWeek(); });
+    preview.querySelector('[data-today]').addEventListener('click', () => { week = 0; selected.day = 1; renderWeek(); });
+    preview.querySelector('[data-new]').addEventListener('click', () => {
+      const left = availableAt(selected.room, selected.day);
+      preview.querySelector('[data-form-selection]').textContent = left > 0
+        ? `${selected.room.name} · ${detailFormat.format(dateAt(selected.day))}`
+        : 'Choose an available room type and check-in date.';
+      dialog.showModal();
+    });
+    renderWeek();
+  })();
+</script>
