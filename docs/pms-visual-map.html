@@ -294,18 +294,18 @@
             <div class="node">
               <h3>Resort website</h3>
               <code>apps/website</code>
-              <p>Shows the resort and links to guest booking.</p>
+              <p>Shows the resort and will host guest booking.</p>
             </div>
             <div class="arrow" aria-hidden="true"></div>
             <div class="node">
               <h3>Guest booking</h3>
-              <code>apps/booking</code>
+              <code>/book</code>
               <p>Search dates, reserve and pay a deposit when required.</p>
             </div>
           </div>
           <div class="node">
             <h3>Staff app</h3>
-            <code>apps/pms</code>
+            <code>apps/operations</code>
             <p>Front desk calendar, staff access, room status, guest bills and bar POS.</p>
           </div>
         </div>
@@ -314,7 +314,7 @@
 
         <div class="node backend">
           <h3>Shared backend</h3>
-          <code>apps/api</code>
+          <code>supabase/</code>
           <p>Guest booking and the staff app use the same inventory, pricing, reservation and payment rules. The backend enforces staff permissions.</p>
         </div>
 
@@ -334,7 +334,7 @@
             </div>
           </div>
         </div>
-        <figcaption class="app-note">The website and booking scaffold already exist. The staff app and backend are proposed. <code>packages/shared</code> holds shared types and input validation.</figcaption>
+        <figcaption class="app-note">Guest self-service booking is planned for the resort website after the staff reservation workflow. <code>packages/shared</code> holds shared types and utilities.</figcaption>
       </figure>
     </section>
 

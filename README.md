@@ -6,7 +6,6 @@ An npm workspaces monorepo for the resort website and Fedenia Cove Operations.
 
 - `apps/website`: Astro resort website. Guest self-service booking will be added here later.
 - `apps/operations`: Next.js staff portal for admins and employees. Reservations has a filterable booking register. Dashboard is a widget layout, and Calendar and Team are blank while those screens are rebuilt.
-- `apps/booking`: earlier Next.js scaffold retained in the workspace.
 - `packages/shared`: shared TypeScript types and utilities. Import from `@fedenia/shared` when needed.
 - `references`: original brand logo and resort theme references.
 - `brand/ideas`: an offline HTML gallery of generated logo concepts, SVGs, and color variations. Open `brand/ideas/index.html` in a browser.
@@ -69,25 +68,16 @@ After bootstrapping the first admin, apply the Operations Team migration and ser
 
 The Team Edge Functions manage staff access and store unsent invitations. The password reset page is a preview until recovery email delivery is connected.
 
-Run the earlier booking scaffold in a second terminal at `http://localhost:4322`:
-
-```sh
-npm run dev:booking
-```
-
-Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in `apps/booking/.env.local` using `apps/booking/.env.example` as a template. The starter page runs without these settings. Server-side Supabase calls require them.
-
 ## Build and preview
 
 ```sh
 npm run build
 npm run preview
-npm run preview:booking
 ```
 
-Use `npm run build:website`, `npm run build:operations`, or `npm run build:booking` to build an individual app.
-The website builds to root `dist/` for the existing hosting configuration. The earlier booking scaffold builds to `apps/booking/.next/` and runs on a Next.js server.
+Use `npm run build:website` or `npm run build:operations` to build an individual app.
+The website builds to root `dist/` for the existing hosting configuration.
 
-The earlier booking scaffold shows a reservations placeholder. Before online reservations open, the homepage booking buttons open a Coming soon dialog. With JavaScript disabled, Booking information shows an inline message in the closing section. Set `PUBLIC_BOOKING_URL` to the booking page on the resort website once that flow is ready.
+Before online reservations open, the homepage booking buttons open a Coming soon dialog. With JavaScript disabled, Booking information shows an inline message in the closing section. Set `PUBLIC_BOOKING_URL` to the booking page on the resort website once that flow is ready.
 
 Set `PUBLIC_EXCLUSIVE_USE_URL` to the resort's inquiry form, messaging link, or `mailto:` link to enable **Request exclusive use** on the homepage.

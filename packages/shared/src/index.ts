@@ -1,2 +1,2 @@
-// Shared types and utilities for the website and booking app.
+// Shared types and utilities for the resort website and Operations.
 export {};

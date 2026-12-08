@@ -10,7 +10,7 @@ Reservations is the first PMS module. Phase 1 gives staff a way to manage availa
 | `apps/website` | Existing Astro resort website. Add guest booking directly to this app in a later phase, under a route such as `/book`. |
 | Supabase | Shared Auth, Edge Functions, Postgres, and migration history. Guest and staff requests use the same reservation, pricing, and inventory rules. |
 
-Keep the existing npm workspaces monorepo. The target has two apps. `apps/booking` is an earlier scaffold. Keep UI primitives, components, and hooks local to their first consumer and extract them when both apps need them. Share API types where useful.
+Keep the existing npm workspaces monorepo with two apps. Keep UI primitives, components, and hooks local to their first consumer and extract them when both apps need them. Share API types where useful.
 
 ## Phase 1 — Staff reservations
 

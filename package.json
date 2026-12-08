@@ -10,13 +10,10 @@
   "scripts": {
     "dev": "npm run dev --workspace=@fedenia/website",
     "dev:website": "npm run dev --workspace=@fedenia/website",
-    "dev:booking": "npm run dev --workspace=@fedenia/booking",
     "dev:operations": "npm run dev --workspace=@fedenia/operations",
-    "build": "npm run build:website && npm run build:booking && npm run build:operations",
+    "build": "npm run build:website && npm run build:operations",
     "build:website": "npm run build --workspace=@fedenia/website",
-    "build:booking": "npm run build --workspace=@fedenia/booking",
     "build:operations": "npm run build --workspace=@fedenia/operations",
-    "preview": "npm run preview --workspace=@fedenia/website",
-    "preview:booking": "npm run preview --workspace=@fedenia/booking"
+    "preview": "npm run preview --workspace=@fedenia/website"
   }
 }

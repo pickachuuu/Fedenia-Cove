@@ -83,7 +83,7 @@ This flow assumes the resort sells both the stay and the beverage order. A walk-
 | `supabase/` | Planned home for versioned Edge Functions and migrations. Use one Supabase backend for staff reservations and later website bookings. |
 | `packages/shared` | Existing workspace for shared types and utilities. Extract UI primitives, components, and hooks when both apps need them. |
 
-The target has two apps in the existing monorepo. `apps/booking` is an earlier scaffold. Both booking channels use the same reservation logic and inventory.
+Both booking channels use the same reservation logic and inventory.
 
 ## Staff roles
 
