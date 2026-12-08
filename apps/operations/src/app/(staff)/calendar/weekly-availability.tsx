@@ -7,6 +7,8 @@ import { useMemo, useState } from 'react';
 import { useStore } from 'zustand';
 import { bookingLabels, compactAccommodationName, formatDate, wholeResortLabel } from '../../../features/reservations/preview-data';
 import { useReservationPreview } from '../../../features/reservations/reservation-preview';
+import layout from '../staff-page.module.css';
+import { useStaffPanelMotion } from '../use-staff-panel-motion';
 import { allAccommodations, categoryFilters, daysInWeek, weekBeginning, weeklyAvailability, type BookingBar } from './availability-data';
 import { CalendarControls } from './calendar-controls';
 import styles from './calendar-layout.module.css';
@@ -52,24 +54,32 @@ export function WeeklyAvailability({ propertyDate }: { propertyDate: string }) {
   const reservations = useStore(workspace, (state) => state.reservations);
   const [weekStart, setWeekStart] = useState(() => weekBeginning(propertyDate));
   const [selectedAccommodation, setSelectedAccommodation] = useState(allAccommodations.id);
+  const { containerRef, capturePanels } = useStaffPanelMotion();
   const { dates, rows } = useMemo(() => weeklyAvailability(weekStart, reservations), [weekStart, reservations]);
   const category = categoryFilters.find(({ id }) => id === selectedAccommodation);
   const visibleRows = selectedAccommodation === allAccommodations.id ? rows : rows.filter(({ type }) =>
     category ? category.typeIds.has(type.id) : type.id === selectedAccommodation);
+  function changeAccommodation(accommodation: string) {
+    if (accommodation === selectedAccommodation) return;
+    capturePanels();
+    setSelectedAccommodation(accommodation);
+  }
+
   return (
     <>
       {enabled ? (
         <CalendarControls weekStart={weekStart} propertyDate={propertyDate} accommodation={selectedAccommodation}
-          onWeekChange={setWeekStart} onAccommodationChange={setSelectedAccommodation} />
+          onWeekChange={setWeekStart} onAccommodationChange={changeAccommodation} />
       ) : null}
-      <Card className={styles.availability}>
+      <Card ref={containerRef} className={styles.availability}>
+        <span className={layout.panelSurface} aria-hidden="true" />
         <div className={styles.toolbar}>
           <h2 id="weekly-availability-heading">Weekly availability</h2>
         </div>
 
         {enabled ? (
           <>
-            <div className={styles.scroll} role="region" aria-labelledby="weekly-availability-heading" tabIndex={0}>
+            <div className={styles.scroll} data-panel-reveal role="region" aria-labelledby="weekly-availability-heading" tabIndex={0}>
               <table className={styles.timeline} aria-label="Nightly availability by accommodation">
                 <colgroup><col className={styles.accommodationColumn} /><col span={daysInWeek} /></colgroup>
                 <thead>
@@ -126,7 +136,7 @@ export function WeeklyAvailability({ propertyDate }: { propertyDate: string }) {
                 </tbody>
               </table>
             </div>
-            <footer className={styles.footer}>
+            <footer className={styles.footer} data-panel-reveal>
               <ul className={styles.legend} aria-label="Calendar legend">
                 <li><span className={styles.legendBooking} data-status="confirmed" aria-hidden="true" />Confirmed</li>
                 <li><span className={styles.legendBooking} data-status="pending" aria-hidden="true" />Pending</li>

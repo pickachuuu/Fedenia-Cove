@@ -190,7 +190,7 @@ export function ReservationDetails({ reservation, propertyDate, panelRef, onEdit
           onStayAction={onStayAction} onPayment={onPayment} onException={onException} />
       ) : null}
       <Card className={`${layout.tile} ${styles.raisedCard} ${styles.detailsCard}`}>
-        <span className={styles.panelSurface} aria-hidden="true" />
+        <span className={layout.panelSurface} aria-hidden="true" />
         <Card.Header className={styles.detailsHeader}>
           <h2 id="reservation-details-heading">Reservation details</h2>
         </Card.Header>

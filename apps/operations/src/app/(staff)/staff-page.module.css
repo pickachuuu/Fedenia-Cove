@@ -49,3 +49,15 @@
 .tile[data-compact] h2 {
   font-size: 0.875rem;
 }
+
+.panelSurface {
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border: 1px solid var(--border);
+  border-radius: inherit;
+  background: var(--surface);
+  box-shadow: var(--staff-card-shadow);
+  pointer-events: none;
+  transform-origin: top;
+}

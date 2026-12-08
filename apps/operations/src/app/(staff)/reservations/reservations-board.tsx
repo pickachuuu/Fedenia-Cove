@@ -9,12 +9,12 @@ import { PaymentDialog, ReservationExceptionDialog, StayActionDialog } from '../
 import { useReservationPreview } from '../../../features/reservations/reservation-preview';
 import type { ReservationDraft } from '../../../features/reservations/workspace';
 import layout from '../staff-page.module.css';
+import { useStaffPanelMotion } from '../use-staff-panel-motion';
 import { BookingRegister, type QueueAction } from './booking-register';
 import { ReservationActivity } from './reservation-activity';
 import { ReservationDetails } from './reservation-details';
 import { emptyFilters, ReservationFilters, type ReservationFilterValues } from './reservation-filters';
 import styles from './reservations-layout.module.css';
-import { useReservationPanelMotion } from './use-reservation-panel-motion';
 
 type Operation = { action: QueueAction | ReservationException; reference: string; fromQueue: boolean };
 
@@ -35,7 +35,7 @@ export function ReservationsBoard({ propertyDate }: { propertyDate: string }) {
   const [editingReservation, setEditingReservation] = useState<Reservation>();
   const [operation, setOperation] = useState<Operation>();
   const detailsPanel = useRef<HTMLDivElement>(null);
-  const { railRef, capturePanels } = useReservationPanelMotion();
+  const { containerRef: railRef, capturePanels } = useStaffPanelMotion();
   const selectedReservation = reservations.find(({ reference }) => reference === selectedReference);
   const operationReservation = reservations.find(({ reference }) => reference === operation?.reference);
   const operationAction = operation?.action;

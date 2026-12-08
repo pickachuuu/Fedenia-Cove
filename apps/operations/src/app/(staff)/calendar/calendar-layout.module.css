@@ -73,9 +73,14 @@
   --confirmed-edge: var(--accent);
   --pending-fill: #fff5e4;
   --pending-edge: #9a6517;
+  position: relative;
+  isolation: isolate;
   min-block-size: 16rem;
   padding: 0;
   gap: 0;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
 }
 
 .toolbar,

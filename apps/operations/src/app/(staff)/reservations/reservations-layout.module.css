@@ -33,18 +33,6 @@
   box-shadow: none;
 }
 
-.panelSurface {
-  position: absolute;
-  inset: -1px;
-  z-index: -1;
-  border: 1px solid var(--border);
-  border-radius: inherit;
-  background: var(--surface);
-  box-shadow: var(--staff-card-shadow);
-  pointer-events: none;
-  transform-origin: top;
-}
-
 .scrollTarget {
   scroll-margin-block-start: 7rem;
 }

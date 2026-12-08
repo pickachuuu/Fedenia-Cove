@@ -143,7 +143,7 @@ export function ReservationActivity({ reservation }: { reservation?: Reservation
   return (
     <Card className={`${layout.tile} ${styles.raisedCard} ${styles.activityCard}`} data-populated={history.length > 0 || undefined}
       role="region" aria-labelledby="activity-history-heading">
-      <span className={styles.panelSurface} aria-hidden="true" />
+      <span className={layout.panelSurface} aria-hidden="true" />
       <Card.Header className={styles.detailsHeader}>
         <h2 id="activity-history-heading">Activity history</h2>
         {history.length ? (
