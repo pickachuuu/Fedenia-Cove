@@ -1,0 +1,150 @@
+'use client';
+
+import { Autocomplete } from '@heroui/react/autocomplete';
+import { Button } from '@heroui/react/button';
+import { Calendar } from '@heroui/react/calendar';
+import { Card } from '@heroui/react/card';
+import { Header } from '@heroui/react/header';
+import { Label } from '@heroui/react/label';
+import { ListBox } from '@heroui/react/list-box';
+import { Popover } from '@heroui/react/popover';
+import { useFilter } from '@heroui/react/rac';
+import { SearchField } from '@heroui/react/search-field';
+import { parseDate } from '@internationalized/date';
+import { useState } from 'react';
+import { addDays } from '../../../features/reservations/preview-data';
+import { accommodationFilters, allAccommodations, categoryFilters, daysInWeek, weekBeginning } from './availability-data';
+import styles from './calendar-layout.module.css';
+
+const weekFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+
+function WeekArrow({ next = false }: { next?: boolean }) {
+  return (
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+      strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d={next ? 'm6 4 4 4-4 4' : 'm10 4-4 4 4 4'} />
+    </svg>
+  );
+}
+
+function WeekPicker({ weekStart, onWeekChange }: { weekStart: string; onWeekChange: (date: string) => void }) {
+  const [isOpen, setOpen] = useState(false);
+  const weekEnd = addDays(weekStart, daysInWeek - 1);
+  const weekLabel = weekFormat.formatRange(new Date(weekStart), new Date(weekEnd)).replace(/[\u00a0\u2009\u202f]/g, ' ');
+
+  return (
+    <>
+      <Popover isOpen={isOpen} onOpenChange={setOpen}>
+        <Button variant="outline" size="sm" className={styles.weekPicker} aria-label={`Choose week, ${weekLabel}`}>
+          {weekLabel}
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+            strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m4 6 4 4 4-4" />
+          </svg>
+        </Button>
+        <Popover.Content placement="bottom start">
+          <Popover.Dialog aria-label="Jump to week">
+            <Calendar aria-label="Choose a date to jump to its week" value={parseDate(weekStart)} firstDayOfWeek="mon"
+              onChange={(date) => {
+                onWeekChange(weekBeginning(date.toString()));
+                setOpen(false);
+              }}>
+              <Calendar.Header>
+                <Calendar.YearPickerTrigger>
+                  <Calendar.YearPickerTriggerHeading />
+                  <Calendar.YearPickerTriggerIndicator />
+                </Calendar.YearPickerTrigger>
+                <Calendar.NavButton slot="previous" />
+                <Calendar.NavButton slot="next" />
+              </Calendar.Header>
+              <Calendar.Grid>
+                <Calendar.GridHeader>{(day) => <Calendar.HeaderCell>{day}</Calendar.HeaderCell>}</Calendar.GridHeader>
+                <Calendar.GridBody>{(date) => <Calendar.Cell date={date} />}</Calendar.GridBody>
+              </Calendar.Grid>
+              <Calendar.YearPickerGrid>
+                <Calendar.YearPickerGridBody>{({ year }) => <Calendar.YearPickerCell year={year} />}</Calendar.YearPickerGridBody>
+              </Calendar.YearPickerGrid>
+            </Calendar>
+          </Popover.Dialog>
+        </Popover.Content>
+      </Popover>
+      <span className="sr-only" aria-live="polite">Showing week of {weekLabel}</span>
+    </>
+  );
+}
+
+function AccommodationFilter({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const { contains } = useFilter({ sensitivity: 'base' });
+
+  return (
+    <Autocomplete allowsEmptyCollection className={styles.filter} value={value}
+      onChange={(key) => onChange(String(key ?? allAccommodations.id))}>
+      <Label className="sr-only">Filter by accommodation</Label>
+      <Autocomplete.Trigger className={styles.filterTrigger}>
+        <Autocomplete.Value className={styles.filterValue} />
+        <Autocomplete.Indicator />
+      </Autocomplete.Trigger>
+      <Autocomplete.Popover placement="bottom end" className={styles.filterPopover}>
+        <Autocomplete.Filter filter={contains}>
+          <SearchField aria-label="Search accommodations" variant="secondary" fullWidth>
+            <SearchField.Group>
+              <SearchField.SearchIcon />
+              <SearchField.Input placeholder="Search accommodations" />
+              <SearchField.ClearButton />
+            </SearchField.Group>
+          </SearchField>
+          <ListBox className={styles.filterOptions} renderEmptyState={() => <p className={styles.filterEmpty}>No matching accommodations</p>}>
+            <ListBox.Item id={allAccommodations.id} textValue={allAccommodations.label}>
+              {allAccommodations.label}
+              <ListBox.ItemIndicator />
+            </ListBox.Item>
+            <ListBox.Section>
+              <Header>Categories</Header>
+              {categoryFilters.map(({ id, label }) => (
+                <ListBox.Item key={id} id={id} textValue={label}>
+                  {label}
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
+              ))}
+            </ListBox.Section>
+            <ListBox.Section>
+              <Header>Accommodations</Header>
+              {accommodationFilters.map(({ id, label }) => (
+                <ListBox.Item key={id} id={id} textValue={label}>
+                  {label}
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
+              ))}
+            </ListBox.Section>
+          </ListBox>
+        </Autocomplete.Filter>
+      </Autocomplete.Popover>
+    </Autocomplete>
+  );
+}
+
+export function CalendarControls({ weekStart, propertyDate, accommodation, onWeekChange, onAccommodationChange }: {
+  weekStart: string;
+  propertyDate: string;
+  accommodation: string;
+  onWeekChange: (date: string) => void;
+  onAccommodationChange: (value: string) => void;
+}) {
+  return (
+    <Card className={styles.controls} role="group" aria-label="Calendar controls">
+      <div className={styles.navigation} role="group" aria-label="Week navigation">
+        <div className={styles.weekControls}>
+          <Button variant="outline" size="sm" isIconOnly aria-label="Previous week" onPress={() => onWeekChange(addDays(weekStart, -daysInWeek))}>
+            <WeekArrow />
+          </Button>
+          <WeekPicker weekStart={weekStart} onWeekChange={onWeekChange} />
+          <Button variant="outline" size="sm" isIconOnly aria-label="Next week" onPress={() => onWeekChange(addDays(weekStart, daysInWeek))}>
+            <WeekArrow next />
+          </Button>
+        </div>
+        <Button variant="outline" size="sm" onPress={() => onWeekChange(weekBeginning(propertyDate))}>Today</Button>
+      </div>
+      <AccommodationFilter value={accommodation} onChange={onAccommodationChange} />
+    </Card>
+  );
+}

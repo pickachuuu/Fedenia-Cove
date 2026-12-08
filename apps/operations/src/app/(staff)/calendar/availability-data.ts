@@ -1,0 +1,95 @@
+import {
+  accommodationTypes, addDays, availableUnits, compactAccommodationName, isClosedBooking, nights, quantitiesForUnits,
+  type Reservation,
+} from '../../../features/reservations/preview-data';
+
+export const daysInWeek = 7;
+
+const accommodationCategories = [
+  { prefix: 'villa', label: 'Villas' },
+  { prefix: 'cottage', label: 'Cottages' },
+  { prefix: 'full-room', label: 'Full rooms' },
+  { prefix: 'couples-room', label: 'Couples’ rooms' },
+];
+
+export const allAccommodations = { id: 'all', label: 'All accommodations' };
+
+export const categoryFilters = accommodationCategories.map(({ prefix, label }) => ({
+  id: `category:${prefix}`,
+  label,
+  typeIds: new Set(accommodationTypes.map(({ id }) => id).filter((id) => id === prefix || id.startsWith(`${prefix}-`))),
+}));
+
+export const accommodationFilters = accommodationTypes.map(({ id, name }) => ({ id, label: compactAccommodationName(name) }));
+
+export function weekBeginning(date: string) {
+  const weekday = new Date(date).getUTCDay();
+  return addDays(date, -((weekday + 6) % daysInWeek));
+}
+
+export type BookingBar = {
+  reservation: Reservation;
+  units: number;
+  firstNight: number;
+  checkout: number;
+  continuesBefore: boolean;
+  continuesAfter: boolean;
+  lane: number;
+};
+
+function soldOutRanges(availability: number[]) {
+  const ranges: { start: number; end: number }[] = [];
+  availability.forEach((units, index) => {
+    if (units > 0) return;
+    const previous = ranges.at(-1);
+    if (previous?.end === index) previous.end = index + 1;
+    else ranges.push({ start: index, end: index + 1 });
+  });
+  return ranges;
+}
+
+export function weeklyAvailability(weekStart: string, reservations: Reservation[]) {
+  const weekEnd = addDays(weekStart, daysInWeek);
+  const dates = Array.from({ length: daysInWeek }, (_, day) => addDays(weekStart, day));
+  const stays = reservations
+    .filter(({ arrival, departure, status }) => !isClosedBooking(status) && arrival < weekEnd && departure > weekStart)
+    .map((reservation) => {
+      const { arrival, departure } = reservation;
+      return {
+        reservation,
+        quantities: quantitiesForUnits(reservation.units),
+        firstNight: Math.max(0, nights({ arrival: weekStart, departure: arrival })),
+        checkout: Math.min(daysInWeek, nights({ arrival: weekStart, departure })),
+        continuesBefore: arrival < weekStart,
+        continuesAfter: departure > weekEnd,
+      };
+    })
+    .sort((a, b) => a.firstNight - b.firstNight || b.checkout - a.checkout);
+
+  const rows = accommodationTypes.map((type) => {
+    const laneCheckouts: number[] = [];
+    const bookings: BookingBar[] = [];
+    for (const { quantities, ...stay } of stays) {
+      const units = stay.reservation.wholeResort ? type.capacity : quantities[type.id] ?? 0;
+      if (!units) continue;
+
+      // A booking can use a lane again on the previous booking's checkout date.
+      const freeLane = laneCheckouts.findIndex((checkout) => checkout <= stay.firstNight);
+      const lane = freeLane === -1 ? laneCheckouts.length : freeLane;
+      laneCheckouts[lane] = stay.checkout;
+      bookings.push({ ...stay, units, lane });
+    }
+
+    const bookingsForType = bookings.map(({ reservation }) => reservation);
+    const availability = dates.map((arrival, index) =>
+      availableUnits(type, { arrival, departure: dates[index + 1] ?? weekEnd }, bookingsForType));
+    return {
+      type,
+      bookings,
+      availability,
+      soldOut: type.capacity > 1 ? soldOutRanges(availability) : [],
+    };
+  });
+
+  return { dates, rows };
+}

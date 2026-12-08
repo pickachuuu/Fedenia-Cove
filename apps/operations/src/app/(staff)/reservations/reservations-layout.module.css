@@ -9,13 +9,12 @@
 
 .board {
   --reservation-attention: #80520f;
-  --reservation-card-shadow: 0 0.1875rem 0.375rem rgb(20 48 74 / 7%), 0 0.75rem 1.75rem rgb(20 48 74 / 9%);
   --reservations-stacked: 1;
   align-content: start;
 }
 
 .board .raisedCard {
-  box-shadow: var(--reservation-card-shadow);
+  box-shadow: var(--staff-card-shadow);
 }
 
 .related {
@@ -41,7 +40,7 @@
   border: 1px solid var(--border);
   border-radius: inherit;
   background: var(--surface);
-  box-shadow: var(--reservation-card-shadow);
+  box-shadow: var(--staff-card-shadow);
   pointer-events: none;
   transform-origin: top;
 }
