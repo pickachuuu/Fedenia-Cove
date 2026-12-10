@@ -310,9 +310,12 @@ export function quoteStay(stay: Stay, partySize: number, quantities: Quantities,
 }
 
 function withExampleHistory(reservation: Reservation, startDate: string): Reservation {
-  const eventDate = (days: number, time: string) => new Date(`${addDays(startDate, days)}T${time}:00+08:00`).toISOString();
+  const eventDate = (days: number, time: string, date = startDate) => new Date(`${addDays(date, days)}T${time}:00+08:00`).toISOString();
   const actor = 'reservations_staff';
   const created = { message: 'Reservation created', at: eventDate(-12, '10:30'), actor };
+  const confirmationDeposit = (days: number, time: string) => ({
+    amount: reservation.deposit, paymentReference: `${reservation.reference}-DEP`, at: eventDate(days, time),
+  });
 
   switch (reservation.reference) {
     case 'SAMPLE-001': {
@@ -372,6 +375,103 @@ function withExampleHistory(reservation: Reservation, startDate: string): Reserv
           created,
         ],
       };
+    case 'SAMPLE-004': {
+      const original = {
+        ...reservation,
+        arrival: addDays(reservation.arrival, -1),
+        departure: addDays(reservation.departure, -1),
+      };
+      const receipt = confirmationDeposit(-8, '11:10');
+      return {
+        ...reservation,
+        guest: { ...reservation.guest, email: 'nina.dizon@example.test' },
+        deposits: [receipt],
+        activity: [
+          {
+            message: 'Guest details updated', actor, at: eventDate(-2, '16:45'),
+            changes: [{ label: 'Email', value: 'Added' }],
+          },
+          { message: 'Stay details updated', actor, at: eventDate(-5, '14:30'), changes: stayActivityChanges(original, reservation) },
+          {
+            message: offlineDepositMessage, actor, at: receipt.at,
+            changes: [bookingStatusChange('pending', 'confirmed')],
+          },
+          created,
+        ],
+      };
+    }
+    case 'SAMPLE-005': {
+      const original = {
+        ...reservation,
+        partySize: 2,
+        units: reservation.units.slice(0, 1),
+        total: reservation.units[0].nightlyPrice * nights(reservation),
+      };
+      return {
+        ...reservation,
+        activity: [
+          { message: 'Stay details updated', actor, at: eventDate(-1, '15:30'), changes: stayActivityChanges(original, reservation) },
+          created,
+        ],
+      };
+    }
+    case 'SAMPLE-022': {
+      const receipt = confirmationDeposit(-7, '10:40');
+      const lateArrival = formatArrivalTime(17 * 60);
+      return {
+        ...reservation,
+        deposits: [receipt],
+        activity: [
+          {
+            message: 'Expected arrival time cleared', actor, at: eventDate(-1, '10:15'),
+            changes: [{ label: 'Expected arrival', previous: lateArrival, value: 'Not set' }],
+          },
+          {
+            message: 'Expected arrival time updated', actor, at: eventDate(-4, '14:20'),
+            changes: [{ label: 'Expected arrival', previous: 'Not set', value: lateArrival }],
+          },
+          {
+            message: offlineDepositMessage, actor, at: receipt.at,
+            changes: [bookingStatusChange('pending', 'confirmed')],
+          },
+          created,
+        ],
+      };
+    }
+    case 'SAMPLE-036': {
+      if (!reservation.checkedInAt) return reservation;
+      const receipt = confirmationDeposit(-6, '11:25');
+      const payment = {
+        amount: reservation.total - receipt.amount,
+        paymentReference: `${reservation.reference}-BAL`,
+        at: eventDate(0, '14:15', reservation.arrival),
+      };
+      const checkInChange = { label: 'Stay status', previous: 'Expected', value: 'Checked in' };
+      return {
+        ...reservation,
+        deposits: [payment, receipt],
+        activity: [
+          {
+            message: offlinePaymentMessage, actor, at: payment.at,
+            changes: [{ label: 'Balance due', previous: formatMoney(payment.amount), value: formatMoney(0) }],
+          },
+          { message: 'Guest checked in', actor, at: reservation.checkedInAt, changes: [checkInChange] },
+          {
+            message: 'Check-in undone', actor: 'resort_admin', at: eventDate(0, '13:45', reservation.arrival),
+            changes: [{ label: 'Stay status', previous: 'Checked in', value: 'Expected' }],
+          },
+          {
+            message: 'Guest checked in', actor, at: eventDate(0, '13:40', reservation.arrival),
+            changes: [checkInChange],
+          },
+          {
+            message: offlineDepositMessage, actor, at: receipt.at,
+            changes: [bookingStatusChange('pending', 'confirmed')],
+          },
+          created,
+        ],
+      };
+    }
     default:
       return reservation;
   }
