@@ -1,47 +1,92 @@
 'use client';
 
+import { Tabs } from '@heroui/react/tabs';
+import { useSearchParams } from 'next/navigation';
 import { useMemo, useRef, useState } from 'react';
 import { useStore } from 'zustand';
-import type { Reservation, ReservationException } from '../../../features/reservations/preview-data';
+import { addDays, isClosedBooking, type Reservation, type ReservationException } from '../../../features/reservations/preview-data';
 import { toRegisterEntry, type RegisterView } from '../../../features/reservations/register-data';
-import { ReservationDialog } from '../../../features/reservations/reservation-dialog';
-import { PaymentDialog, ReservationExceptionDialog, StayActionDialog } from '../../../features/reservations/reservation-operation-dialogs';
-import { useReservationPreview } from '../../../features/reservations/reservation-preview';
-import type { ReservationDraft } from '../../../features/reservations/workspace';
-import layout from '../staff-page.module.css';
+import { ReservationOperation } from '../../../features/reservations/reservation-operation';
+import { canPerformReservationAction } from '../../../features/reservations/reservation-permissions';
+import { NewReservationButton, useReservationPreview } from '../../../features/reservations/reservation-preview';
+import { useStaffPermissions } from '../../../lib/staff-permissions-context';
+import { allAccommodations, categoryFilters, daysInWeek, weekBeginning } from '../calendar/availability-data';
+import { WeeklyAvailability } from '../calendar/weekly-availability';
 import { useStaffPanelMotion } from '../use-staff-panel-motion';
 import { BookingRegister, type QueueAction } from './booking-register';
 import { ReservationActivity } from './reservation-activity';
 import { ReservationDetails } from './reservation-details';
-import { emptyFilters, ReservationFilters, type ReservationFilterValues } from './reservation-filters';
+import { emptyFilters, type ReservationFilterValues } from './reservation-filters';
 import styles from './reservations-layout.module.css';
 
 type Operation = { action: QueueAction | ReservationException; reference: string; fromQueue: boolean };
 
-const exceptionNotices = {
-  cancel: 'Preview reservation cancelled',
-  'no-show': 'Preview no-show recorded',
-  'undo-check-in': 'Preview check-in undone',
-};
-
-export function ReservationsBoard({ propertyDate }: { propertyDate: string }) {
-  const { enabled, workspace, dismissSaveNotice, showSaveNotice } = useReservationPreview();
+export function ReservationsBoard({ propertyDate, initialReference }: { propertyDate: string; initialReference?: string }) {
+  const permissions = useStaffPermissions();
+  const canViewRegister = permissions.includes('reservations.view');
+  const canViewCalendar = permissions.includes('calendar.view');
+  const searchParams = useSearchParams();
+  const showCalendar = canViewCalendar && (!canViewRegister || searchParams.get('view') === 'calendar');
+  const activeTab = showCalendar ? 'calendar' : 'register';
+  const { enabled, canCreate, workspace, dismissSaveNotice, showSaveNotice } = useReservationPreview();
   const reservations = useStore(workspace, (state) => state.reservations);
   const entries = useMemo(() => reservations.map(toRegisterEntry), [reservations]);
   const [filters, setFilters] = useState(emptyFilters);
   const [view, setView] = useState<RegisterView>('all');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [selectedReference, setSelectedReference] = useState<string | null>(null);
+  const [currentPage, setCurrentPage] = useState<number>();
+  const [requestedWeek, setWeekStart] = useState<string>();
+  const initialBooking = !requestedWeek && initialReference ? reservations.find(({ reference }) => reference === initialReference) : undefined;
+  const weekStart = requestedWeek ?? weekBeginning(initialBooking && !isClosedBooking(initialBooking.status) ? initialBooking.arrival : propertyDate);
+  const [accommodation, setAccommodation] = useState(allAccommodations.id);
+  const [selectedReference, setSelectedReference] = useState<string | null>(initialReference ?? null);
   const [editingReservation, setEditingReservation] = useState<Reservation>();
   const [operation, setOperation] = useState<Operation>();
   const detailsPanel = useRef<HTMLDivElement>(null);
-  const { containerRef: railRef, capturePanels } = useStaffPanelMotion();
-  const selectedReservation = reservations.find(({ reference }) => reference === selectedReference);
+  const { containerRef: boardRef, capturePanels } = useStaffPanelMotion();
+  const selectedReservation = canViewRegister ? reservations.find(({ reference }) => reference === selectedReference) : undefined;
   const operationReservation = reservations.find(({ reference }) => reference === operation?.reference);
-  const operationAction = operation?.action;
+  const browsingHeading = showCalendar ? 'weekly-availability-heading' : 'booking-register-heading';
+
+  function revealCalendarBooking({ arrival, departure, units, wholeResort }: Reservation) {
+    if (departure <= weekStart || arrival >= addDays(weekStart, daysInWeek)) setWeekStart(weekBeginning(arrival));
+
+    const category = categoryFilters.find(({ id }) => id === accommodation);
+    if (!wholeResort && accommodation !== allAccommodations.id &&
+      !units.every(({ type }) => category ? category.typeIds.has(type) : type === accommodation)) {
+      setAccommodation(allAccommodations.id);
+    }
+  }
+
+  function changeTab(tab: 'register' | 'calendar') {
+    if (tab === activeTab) return;
+
+    if (tab === 'calendar' && selectedReservation && !isClosedBooking(selectedReservation.status)) {
+      revealCalendarBooking(selectedReservation);
+    }
+    if (tab === 'register' && selectedReservation) setCurrentPage(undefined);
+
+    const url = new URL(window.location.href);
+    if (tab === 'calendar') url.searchParams.set('view', 'calendar');
+    else url.searchParams.delete('view');
+    url.searchParams.delete('reference');
+    url.hash = '';
+    window.history.pushState(null, '', url);
+  }
+
+  function changeCalendarWeek(week: string) {
+    if (week === weekStart) return;
+    setSelectedReference(null);
+    setWeekStart(week);
+  }
+
+  function changeAccommodation(next: string) {
+    if (next === accommodation) return;
+    capturePanels();
+    setSelectedReference(null);
+    setAccommodation(next);
+  }
 
   function changePage(page: number) {
-    if (selectedReservation) capturePanels();
     setCurrentPage(page);
     setSelectedReference(null);
   }
@@ -56,51 +101,64 @@ export function ReservationsBoard({ propertyDate }: { propertyDate: string }) {
     changeFilters({ ...emptyFilters, search: filters.search });
   }
 
-  function selectReservation(reference: string | null) {
-    if (reference !== selectedReference) capturePanels();
+  function selectReservation(reference: string | null, moveFocus = false) {
+    if (reference && reference !== selectedReference) capturePanels();
     setSelectedReference(reference);
-    const panel = detailsPanel.current;
-    if (!reference || !panel || getComputedStyle(panel).getPropertyValue('--reservations-stacked').trim() !== '1') return;
+    if (!reference) return;
 
     requestAnimationFrame(() => {
+      const panel = detailsPanel.current;
+      if (!panel) return;
+      const stacked = getComputedStyle(panel).getPropertyValue('--reservations-stacked').trim() === '1';
+      if (!stacked && !moveFocus) return;
       panel.focus({ preventScroll: true });
-      panel.scrollIntoView({ block: 'start' });
+      if (stacked) panel.scrollIntoView({ block: 'start' });
     });
   }
 
-  function saveEditedReservation(draft: ReservationDraft) {
-    if (!editingReservation) return 'Select a reservation to edit.';
-
-    const discardMotion = capturePanels();
-    const problem = workspace.getState().updateReservation(editingReservation.reference, draft);
-    if (problem) {
-      discardMotion();
-      return problem;
+  function prepareRegisterForCalendarSelection(reference: string) {
+    if (reference !== selectedReference) {
+      setFilters(emptyFilters);
+      setView('all');
+      setCurrentPage(undefined);
     }
+  }
 
-    setEditingReservation(undefined);
-    showSaveNotice('Preview reservation updated');
+  function selectCalendarReservation(reference: string, moveFocus: boolean) {
+    prepareRegisterForCalendarSelection(reference);
+    selectReservation(reference, moveFocus);
+  }
+
+  function closeDetails() {
+    setSelectedReference(null);
+    requestAnimationFrame(() => {
+      const heading = document.getElementById(browsingHeading);
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView({ block: 'nearest' });
+    });
   }
 
   function editSelectedReservation() {
+    if (!canPerformReservationAction(permissions, 'edit')) return;
     dismissSaveNotice();
     setEditingReservation(selectedReservation);
   }
 
   function openOperation(action: Operation['action']) {
-    if (!selectedReservation) return;
+    if (!selectedReservation || !canPerformReservationAction(permissions, action)) return;
     dismissSaveNotice();
     setOperation({ action, reference: selectedReservation.reference, fromQueue: false });
   }
 
   function openQueueOperation(reference: string, action: QueueAction) {
+    if (!canPerformReservationAction(permissions, action)) return;
     if (reference !== selectedReference) capturePanels();
     setSelectedReference(reference);
     dismissSaveNotice();
     setOperation({ action, reference, fromQueue: true });
   }
 
-  function saveOperation(change: () => string | undefined, notice: string) {
+  function saveOperation(change: () => string | undefined, notice: string, onSuccess: () => void) {
     const discardMotion = capturePanels();
     const problem = change();
     if (problem) {
@@ -108,47 +166,76 @@ export function ReservationsBoard({ propertyDate }: { propertyDate: string }) {
       return problem;
     }
 
-    setOperation(undefined);
+    onSuccess();
     showSaveNotice(notice);
+  }
+
+  function finishOperation() {
+    setOperation(undefined);
     requestAnimationFrame(() => {
       const target = operation?.fromQueue ? document.getElementById('booking-register-heading') : detailsPanel.current;
       target?.focus({ preventScroll: true });
     });
   }
 
-  return (
-    <div className={`${layout.grid} ${styles.board}`}>
-      <ReservationFilters propertyDate={propertyDate} filters={filters} onChange={changeFilters} queue={view !== 'all'} />
-      <BookingRegister entries={entries} showSamples={enabled} filters={filters} propertyDate={propertyDate}
-        view={view} onViewChange={changeView} onQueueAction={openQueueOperation}
-        currentPage={currentPage} onPageChange={changePage}
-        selectedReference={selectedReservation?.reference ?? null} onSelectionChange={selectReservation} />
-      <div className={styles.related} ref={railRef}>
-        <ReservationDetails reservation={selectedReservation} propertyDate={propertyDate} panelRef={detailsPanel} onEdit={editSelectedReservation}
-          onStayAction={openOperation} onPayment={() => openOperation('payment')} onException={openOperation} />
-        <ReservationActivity reservation={selectedReservation} />
-      </div>
-      {editingReservation ? (
-        <ReservationDialog reservation={editingReservation} propertyDate={propertyDate} reservations={reservations}
-          onCancel={() => setEditingReservation(undefined)} onSave={saveEditedReservation} />
-      ) : null}
-      {operation && operationReservation && operationAction ? (operationAction === 'payment' ? (
-        <PaymentDialog reservation={operationReservation} onClose={() => setOperation(undefined)}
-          onSave={(amount, reference) => saveOperation(
-            () => workspace.getState().recordPayment(operation.reference, amount, reference), 'Preview payment recorded',
-          )} />
-      ) : operationAction === 'check-in' || operationAction === 'check-out' ? (
-        <StayActionDialog reservation={operationReservation} action={operationAction} onClose={() => setOperation(undefined)}
-          onConfirm={(payment) => saveOperation(
-            () => workspace.getState().recordStayAction(operation.reference, operationAction, payment),
-            operationAction === 'check-in' ? 'Preview check-in recorded' : 'Preview checkout recorded',
-          )} />
+  const board = (
+    <div ref={boardRef} className={styles.board} data-has-selection={Boolean(selectedReservation) || undefined}>
+      {showCalendar ? (
+        <WeeklyAvailability propertyDate={propertyDate} weekStart={weekStart} accommodation={accommodation}
+          onWeekChange={changeCalendarWeek} onAccommodationChange={changeAccommodation}
+          selectedReference={selectedReservation?.reference ?? null} onSelect={canViewRegister ? selectCalendarReservation : undefined} />
       ) : (
-        <ReservationExceptionDialog reservation={operationReservation} action={operationAction} onClose={() => setOperation(undefined)}
-          onConfirm={() => saveOperation(
-            () => workspace.getState().recordException(operation.reference, operationAction), exceptionNotices[operationAction],
-          )} />
-      )) : null}
+        <BookingRegister entries={entries} showSamples={enabled} filters={filters} propertyDate={propertyDate}
+          view={view} onViewChange={changeView} onFiltersChange={changeFilters} onQueueAction={openQueueOperation}
+          currentPage={currentPage} onPageChange={changePage}
+          selectedReference={selectedReservation?.reference ?? null} onSelectionChange={selectReservation} />
+      )}
+      {selectedReservation ? (
+        <div className={styles.related}>
+          <ReservationDetails reservation={selectedReservation} propertyDate={propertyDate} panelRef={detailsPanel}
+            onClose={closeDetails} onEdit={editSelectedReservation} onStayAction={openOperation}
+            onPayment={() => openOperation('payment')} onException={openOperation}
+            backHref={`#${browsingHeading}`} backLabel={showCalendar ? 'Back to calendar' : 'Back to booking register'} />
+          <ReservationActivity reservation={selectedReservation} />
+        </div>
+      ) : null}
+      {editingReservation ? (
+        <ReservationOperation action="edit" reservation={editingReservation} propertyDate={propertyDate} reservations={reservations}
+          onClose={() => setEditingReservation(undefined)}
+          commit={(change, notice) => saveOperation(change, notice, () => setEditingReservation(undefined))} />
+      ) : null}
+      {operation && operationReservation ? (
+        <ReservationOperation action={operation.action} reservation={operationReservation} propertyDate={propertyDate}
+          reservations={reservations} onClose={() => setOperation(undefined)}
+          commit={(change, notice) => saveOperation(change, notice, finishOperation)} />
+      ) : null}
     </div>
+  );
+
+  const createAction = canCreate ? <NewReservationButton className={styles.moduleAction} /> : null;
+
+  if (!canViewRegister || !canViewCalendar) {
+    if (!createAction) return board;
+    return (
+      <div>
+        <div className={styles.moduleToolbar}>{createAction}</div>
+        {board}
+      </div>
+    );
+  }
+
+  return (
+    <Tabs className={styles.moduleTabs} variant="secondary" selectedKey={activeTab} onSelectionChange={(key) => {
+      if (key === 'register' || key === 'calendar') changeTab(key);
+    }}>
+      <div className={styles.moduleToolbar}>
+        <Tabs.List aria-label="Reservations views" className={styles.moduleTabList}>
+          <Tabs.Tab id="register" className={styles.moduleTab}>Register</Tabs.Tab>
+          <Tabs.Tab id="calendar" className={styles.moduleTab}>Calendar</Tabs.Tab>
+        </Tabs.List>
+        {createAction}
+      </div>
+      <Tabs.Panel id={activeTab} className={styles.moduleTabPanel}>{board}</Tabs.Panel>
+    </Tabs>
   );
 }

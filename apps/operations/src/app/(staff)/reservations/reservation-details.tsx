@@ -1,17 +1,18 @@
 import { Button } from '@heroui/react/button';
 import { Card } from '@heroui/react/card';
+import { CloseButton } from '@heroui/react/close-button';
 import { Dropdown } from '@heroui/react/dropdown';
 import { Link } from '@heroui/react/link';
-import Image from 'next/image';
 import type { Ref } from 'react';
 import {
   accommodationGroups, amountReceived, depositSummary, exceptionLabels, formatArrivalTime, formatDate, formatMoney, formatStayEvent,
   nextStayAction, nights, remainingBalance, reservationExceptions, stayStatusLabel, wholeResortLabel, type Reservation, type ReservationException, type StayAction,
 } from '../../../features/reservations/preview-data';
+import { canPerformReservationAction } from '../../../features/reservations/reservation-permissions';
+import { useStaffPermissions } from '../../../lib/staff-permissions-context';
 import layout from '../staff-page.module.css';
 import { BookingStatusChip } from './booking-status-chip';
 import { ReservationActionButton } from './reservation-action-button';
-import doorway from './reservation-details-empty.webp';
 import styles from './reservations-layout.module.css';
 
 type ReservationActions = {
@@ -38,20 +39,36 @@ function ReservationActionBar({ reservation, propertyDate, onEdit, onStayAction,
   reservation: Reservation;
   propertyDate: string;
 } & ReservationActions) {
-  const action = nextStayAction(reservation);
-  const balance = remainingBalance(reservation);
-  const canRecordPayment = balance !== null && balance > 0;
-  const { due } = depositSummary(reservation);
-  const exceptions = reservationExceptions(reservation, propertyDate);
-
   return (
-    <div className={styles.reservationActionBar} role="group" aria-label="Reservation actions">
+    <div className={styles.reservationActionBar}>
       <div className={styles.actionGuest}>
         <h2 className={styles.guestHeading}>{reservation.guest.name}</h2>
         <p className={styles.detailsMuted}><span className="sr-only">Booking reference </span>{reservation.reference}</p>
       </div>
 
-      <div className={styles.reservationActions}>
+      <ReservationActionButtons reservation={reservation} propertyDate={propertyDate} onEdit={onEdit}
+        onStayAction={onStayAction} onPayment={onPayment} onException={onException} />
+    </div>
+  );
+}
+
+function ReservationActionButtons({ reservation, propertyDate, onEdit, onStayAction, onPayment, onException }: {
+  reservation: Reservation;
+  propertyDate: string;
+} & ReservationActions) {
+  const permissions = useStaffPermissions();
+  const next = nextStayAction(reservation);
+  const action = next && (next !== 'check-in' || reservation.arrival <= propertyDate) && canPerformReservationAction(permissions, next) ? next : undefined;
+  const canEdit = canPerformReservationAction(permissions, 'edit');
+  const balance = remainingBalance(reservation);
+  const canRecordPayment = balance !== null && balance > 0 && canPerformReservationAction(permissions, 'payment');
+  const { due } = depositSummary(reservation);
+  const exceptions = reservationExceptions(reservation, propertyDate).filter((exception) => canPerformReservationAction(permissions, exception));
+  if (!canEdit && !canRecordPayment && !action && !exceptions.length) return null;
+
+  return (
+    <div className={styles.reservationActions} role="group" aria-label="Reservation actions">
+      {canEdit ? (
         <Button size="sm" variant="outline" className={styles.reservationActionButton}
           aria-label="Edit reservation" aria-haspopup="dialog" onPress={onEdit}>
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -60,38 +77,38 @@ function ReservationActionBar({ reservation, propertyDate, onEdit, onStayAction,
           </svg>
           Edit
         </Button>
-        {canRecordPayment ? (
-          <ReservationActionButton action={due ? 'deposit' : 'payment'} primary={!action} compact onPress={onPayment} />
-        ) : null}
-        {exceptions.length > 0 ? (
-          <Dropdown>
-            <Button size="sm" variant="outline" className={styles.reservationActionButton}>
-              More actions
-              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-                <path d="m6 9 6 6 6-6" />
-              </svg>
-            </Button>
-            <Dropdown.Popover placement="bottom end">
-              <Dropdown.Menu aria-label="More reservation actions">
-                {exceptions.map((exception) => (
-                  <Dropdown.Item key={exception} id={exception} textValue={exceptionLabels[exception]}
-                    variant={exception === 'cancel' ? 'danger' : 'default'} onAction={() => onException(exception)}>
-                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                      strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-                      <path d={exceptionIcons[exception]} />
-                    </svg>
-                    {exceptionLabels[exception]}
-                  </Dropdown.Item>
-                ))}
-              </Dropdown.Menu>
-            </Dropdown.Popover>
-          </Dropdown>
-        ) : null}
-        {action ? (
-          <ReservationActionButton action={action} onPress={() => onStayAction(action)} />
-        ) : null}
-      </div>
+      ) : null}
+      {canRecordPayment ? (
+        <ReservationActionButton action={due ? 'deposit' : 'payment'} primary={!action} compact onPress={onPayment} />
+      ) : null}
+      {exceptions.length > 0 ? (
+        <Dropdown>
+          <Button size="sm" variant="outline" className={styles.reservationActionButton}>
+            More actions
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </Button>
+          <Dropdown.Popover placement="bottom end">
+            <Dropdown.Menu aria-label="More reservation actions">
+              {exceptions.map((exception) => (
+                <Dropdown.Item key={exception} id={exception} textValue={exceptionLabels[exception]}
+                  variant={exception === 'cancel' ? 'danger' : 'default'} onAction={() => onException(exception)}>
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                    <path d={exceptionIcons[exception]} />
+                  </svg>
+                  {exceptionLabels[exception]}
+                </Dropdown.Item>
+              ))}
+            </Dropdown.Menu>
+          </Dropdown.Popover>
+        </Dropdown>
+      ) : null}
+      {action ? (
+        <ReservationActionButton action={action} onPress={() => onStayAction(action)} />
+      ) : null}
     </div>
   );
 }
@@ -177,37 +194,29 @@ function ReservationSummary({ reservation }: { reservation: Reservation }) {
   );
 }
 
-export function ReservationDetails({ reservation, propertyDate, panelRef, onEdit, onStayAction, onPayment, onException }: {
-  reservation?: Reservation;
+export function ReservationDetails({ reservation, propertyDate, panelRef, backHref, backLabel, onClose, onEdit, onStayAction, onPayment, onException }: {
+  reservation: Reservation;
   propertyDate: string;
   panelRef: Ref<HTMLDivElement>;
+  backHref: string;
+  backLabel: string;
+  onClose(): void;
 } & ReservationActions) {
   return (
-    <div className={`${styles.reservationPanel} ${styles.scrollTarget}`} ref={panelRef} tabIndex={-1}
+    <div id="reservation-details" className={`${styles.reservationPanel} ${styles.scrollTarget}`} ref={panelRef} tabIndex={-1}
       role="region" aria-labelledby="reservation-details-heading">
-      {reservation ? (
-        <ReservationActionBar reservation={reservation} propertyDate={propertyDate} onEdit={onEdit}
-          onStayAction={onStayAction} onPayment={onPayment} onException={onException} />
-      ) : null}
+      <ReservationActionBar reservation={reservation} propertyDate={propertyDate} onEdit={onEdit}
+        onStayAction={onStayAction} onPayment={onPayment} onException={onException} />
       <Card className={`${layout.tile} ${styles.raisedCard} ${styles.detailsCard}`}>
         <span className={layout.panelSurface} aria-hidden="true" />
         <Card.Header className={styles.detailsHeader}>
           <h2 id="reservation-details-heading">Reservation details</h2>
+          <CloseButton aria-label="Close reservation details" onPress={onClose} />
         </Card.Header>
-        {reservation ? (
-          <>
-            <ReservationSummary reservation={reservation} />
-            <Card.Footer className={styles.detailsBack}>
-              <Link href="#booking-register-heading">Back to booking register</Link>
-            </Card.Footer>
-          </>
-        ) : (
-          <Card.Content className={styles.cardEmpty}>
-            <Image src={doorway} alt="" className={styles.detailsArt} unoptimized />
-            <p className={styles.detailsEmptyTitle}>No reservation selected</p>
-            <Card.Description>Select a reservation to view its details.</Card.Description>
-          </Card.Content>
-        )}
+        <ReservationSummary reservation={reservation} />
+        <Card.Footer className={styles.detailsBack}>
+          <Link href={backHref}>{backLabel}</Link>
+        </Card.Footer>
       </Card>
     </div>
   );

@@ -28,10 +28,25 @@
 .views,
 .viewPanel {
   display: flex;
+  min-block-size: 0;
   min-inline-size: 0;
   flex: 1;
   flex-direction: column;
   gap: 0;
+}
+
+.viewPanel {
+  padding: 0;
+}
+
+.registerControls {
+  flex: none;
+  padding: 0.75rem var(--register-inset);
+}
+
+.viewNavigation {
+  flex: none;
+  margin-inline: var(--register-inset);
 }
 
 .viewList[data-orientation="horizontal"] {
@@ -40,8 +55,6 @@
   min-inline-size: 0;
   grid-template-columns: repeat(4, max-content);
   gap: 0.625rem;
-  margin-inline: var(--register-inset);
-  padding: 0 0 0.375rem;
 }
 
 .viewTab {
@@ -50,9 +63,8 @@
   min-inline-size: 0;
   min-block-size: 2.75rem;
   justify-content: flex-start;
-  gap: 0.5rem;
-  padding: 0.375rem 0.625rem;
-  border-radius: var(--field-radius);
+  gap: 0.375rem;
+  padding: 0.375rem 0.5rem;
   color: var(--muted);
   font-size: 0.8125rem;
   font-weight: 550;
@@ -66,24 +78,10 @@
 
 .viewTab[data-selected="true"] {
   color: var(--accent);
-  background: color-mix(in srgb, var(--foreground) 4%, var(--surface));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 9%, var(--surface));
-}
-
-.viewIcon {
-  flex: none;
-  color: var(--accent);
-}
-
-.viewIconDetail {
-  opacity: 0.65;
 }
 
 .queueCount {
-  min-inline-size: 1.375rem;
-  padding: 0.125rem 0.375rem;
-  border-radius: 1rem;
-  background: color-mix(in srgb, var(--foreground) 6%, var(--surface));
+  flex: none;
   color: var(--muted);
   font-size: 0.6875rem;
   font-weight: 600;
@@ -93,11 +91,10 @@
 }
 
 .viewTab[data-selected="true"] .queueCount {
-  background: var(--accent);
-  color: var(--accent-foreground);
+  color: var(--accent);
 }
 
-@container booking-register (width < 33rem) {
+@container booking-register (width < 26rem) {
   .viewList[data-orientation="horizontal"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.125rem 0.5rem;
@@ -108,58 +105,32 @@
     font-size: 0.75rem;
     white-space: normal;
   }
-
-  .queueCount {
-    margin-inline-start: auto;
-  }
 }
 
 @container booking-register (width < 20rem) {
+  .viewNavigation {
+    margin-inline: 0.5rem;
+  }
+
   .viewList[data-orientation="horizontal"] {
     gap: 0.125rem 0.25rem;
-    margin-inline: 0.5rem;
   }
 
   .viewTab {
     gap: 0.25rem;
   }
-
-  .viewIcon {
-    inline-size: 0.9375rem;
-    block-size: 0.9375rem;
-  }
-
-  .queueCount {
-    min-inline-size: 1.125rem;
-    padding-inline: 0.25rem;
-  }
-}
-
-@container booking-register (width < 15rem) {
-  .viewTab {
-    display: grid;
-    justify-content: center;
-    justify-items: center;
-    padding-inline: 0.1875rem;
-    font-size: 0.6875rem;
-    white-space: nowrap;
-  }
-
-  .viewIcon {
-    display: none;
-  }
-
-  .queueCount {
-    margin-inline-start: 0;
-  }
 }
 
 .queueAccommodation,
-.overdue {
+.queueStatus {
   display: block;
   margin-block-start: 0.25rem;
   color: var(--muted);
   font-size: 0.75rem;
+}
+
+.queueAccommodation {
+  display: none;
 }
 
 .overdue {
@@ -168,17 +139,23 @@
 
 .table {
   display: flex;
+  min-block-size: 0;
   min-inline-size: 0;
+  flex: 1;
   flex-direction: column;
   gap: 0;
   padding: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
+  overflow: visible;
 }
 
 .scroll {
+  min-block-size: 0;
+  flex: 1;
   border-radius: 0;
+  overflow: visible;
 }
 
 .tableContent {
@@ -219,16 +196,47 @@
 }
 
 .column:is([aria-sort="ascending"], [aria-sort="descending"]) {
-  color: var(--accent);
+  font-weight: 650;
 }
 
 .guestColumn { inline-size: 24%; }
 .stayColumn { inline-size: 18%; }
-.accommodationColumn { inline-size: 24%; }
+.column.accommodationColumn { inline-size: 24%; }
 .statusColumn { inline-size: 17%; }
 
-.tableContent[data-queue] .accommodationColumn { inline-size: 19%; }
-.tableContent[data-queue] .statusColumn { inline-size: 14%; }
+.queueSortLabel {
+  justify-content: flex-start;
+  gap: 0.375rem;
+}
+
+.queueBalanceColumn,
+.queueActionColumn {
+  text-align: end;
+}
+
+.column.queueBalanceColumn { inline-size: 7.5rem; }
+.column.queueActionColumn { inline-size: 11.25rem; }
+
+@container booking-register (width >= 39rem) {
+  .tableContent[data-queue] .guestColumn { inline-size: auto; }
+  .tableContent[data-queue] .stayColumn { inline-size: 12rem; }
+}
+
+@container booking-register (width >= 52rem) {
+  .tableContent[data-queue] .guestColumn { inline-size: 24%; }
+  .tableContent[data-queue] .stayColumn { inline-size: 22%; }
+  .tableContent[data-queue] .column.accommodationColumn { inline-size: auto; }
+}
+
+@container booking-register (width < 52rem) {
+  .tableContent[data-queue] .accommodationColumn {
+    display: none;
+  }
+
+  .queueAccommodation {
+    display: block;
+  }
+}
 
 .cell button[aria-haspopup="dialog"] {
   block-size: auto;
@@ -238,6 +246,10 @@
   white-space: normal;
 }
 
+.queueActionColumn button[aria-haspopup="dialog"] {
+  white-space: nowrap;
+}
+
 .cell {
   padding-block: 0.6875rem;
   border: 0;
@@ -245,6 +257,10 @@
   font-size: 0.8125rem;
   line-height: 1.45;
   vertical-align: top;
+}
+
+.tableContent[data-queue] .cell {
+  padding-block: 0.5625rem;
 }
 
 .row + .row .cell {
@@ -273,6 +289,15 @@
 }
 
 .guestName,
+.queueAccommodation,
+.compactAccommodation,
+.cell.accommodationColumn {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.guestName,
 .amount {
   font-weight: 550;
 }
@@ -289,6 +314,7 @@
 
 .footer {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
@@ -309,27 +335,6 @@
 }
 
 @container staff-page (min-width: 46rem) {
-  .card {
-    align-self: stretch;
-  }
-
-  :is(.table, .scroll) {
-    flex: 1;
-  }
-
-  .card[data-full-page] .scroll {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .card[data-full-page] .tableContent {
-    flex: 1;
-  }
-
-  :is(.row, .cell) {
-    block-size: auto;
-  }
-
   .cell {
     vertical-align: middle;
   }

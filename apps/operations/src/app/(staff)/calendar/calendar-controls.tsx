@@ -3,7 +3,6 @@
 import { Autocomplete } from '@heroui/react/autocomplete';
 import { Button } from '@heroui/react/button';
 import { Calendar } from '@heroui/react/calendar';
-import { Card } from '@heroui/react/card';
 import { Header } from '@heroui/react/header';
 import { Label } from '@heroui/react/label';
 import { ListBox } from '@heroui/react/list-box';
@@ -131,7 +130,7 @@ export function CalendarControls({ weekStart, propertyDate, accommodation, onWee
   onAccommodationChange: (value: string) => void;
 }) {
   return (
-    <Card className={styles.controls} role="group" aria-label="Calendar controls">
+    <div className={styles.controls} role="group" aria-label="Calendar controls">
       <div className={styles.navigation} role="group" aria-label="Week navigation">
         <div className={styles.weekControls}>
           <Button variant="outline" size="sm" isIconOnly aria-label="Previous week" onPress={() => onWeekChange(addDays(weekStart, -daysInWeek))}>
@@ -145,6 +144,6 @@ export function CalendarControls({ weekStart, propertyDate, accommodation, onWee
         <Button variant="outline" size="sm" onPress={() => onWeekChange(weekBeginning(propertyDate))}>Today</Button>
       </div>
       <AccommodationFilter value={accommodation} onChange={onAccommodationChange} />
-    </Card>
+    </div>
   );
 }

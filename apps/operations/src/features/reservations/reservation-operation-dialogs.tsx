@@ -68,9 +68,10 @@ export function PaymentDialog({ reservation, onClose, onSave }: {
   );
 }
 
-export function StayActionDialog({ reservation, action, onClose, onConfirm }: {
+export function StayActionDialog({ reservation, action, onClose, onConfirm, canRecordPayment }: {
   reservation: Reservation;
   action: StayAction;
+  canRecordPayment: boolean;
   onClose(): void;
   onConfirm(payment?: CheckoutPayment): string | undefined;
 }) {
@@ -79,7 +80,7 @@ export function StayActionDialog({ reservation, action, onClose, onConfirm }: {
   const [error, setError] = useState('');
   const checkingIn = action === 'check-in';
   const balance = remainingBalance(reservation) ?? 0;
-  const canSettle = !checkingIn && balance > 0;
+  const canSettle = canRecordPayment && !checkingIn && balance > 0;
 
   function settleAndCheckOut(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -114,7 +115,11 @@ export function StayActionDialog({ reservation, action, onClose, onConfirm }: {
                 <Button variant="outline" onPress={() => setError(onConfirm() ?? '')}>Check out with balance due</Button>
                 <Button type="submit" form={paymentForm}>Record payment and check out</Button>
               </>
-            ) : <Button onPress={() => setError(onConfirm() ?? '')}>{checkingIn ? 'Confirm check-in' : 'Confirm checkout'}</Button>}
+            ) : (
+              <Button onPress={() => setError(onConfirm() ?? '')}>
+                {checkingIn ? 'Confirm check-in' : balance > 0 ? 'Check out with balance due' : 'Confirm checkout'}
+              </Button>
+            )}
           </AlertDialog.Footer>
         </AlertDialog.Dialog>
       </AlertDialog.Container>

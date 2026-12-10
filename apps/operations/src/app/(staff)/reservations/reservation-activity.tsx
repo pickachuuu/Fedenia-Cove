@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { reservationHistory, type HistoryEntry } from '../../../features/reservations/activity-data';
 import { formatMoney, type Reservation } from '../../../features/reservations/preview-data';
 import dialogStyles from '../../../features/reservations/reservation-dialog.module.css';
-import { staffRoleLabels } from '../../../features/team/types';
+import { isBuiltInStaffRole, staffRoleLabels } from '../../../lib/staff-permissions';
 import layout from '../staff-page.module.css';
 import receipt from './offline-deposits-empty.webp';
 import styles from './reservations-layout.module.css';
@@ -22,7 +22,7 @@ const previewDateFormatter = new Intl.DateTimeFormat('en-PH', {
 });
 
 function actorLabel(actor: string) {
-  return actor === 'resort_admin' || actor === 'reservations_staff' ? staffRoleLabels[actor] : actor;
+  return isBuiltInStaffRole(actor) ? staffRoleLabels[actor] : actor;
 }
 
 function ActivityList({ history, detailRows }: { history: HistoryEntry[]; detailRows?: boolean[] }) {
@@ -136,9 +136,9 @@ function ActivityPreview({ history }: { history: HistoryEntry[] }) {
   );
 }
 
-export function ReservationActivity({ reservation }: { reservation?: Reservation }) {
+export function ReservationActivity({ reservation }: { reservation: Reservation }) {
   const [isHistoryOpen, setHistoryOpen] = useState(false);
-  const history = reservation ? reservationHistory(reservation) : [];
+  const history = reservationHistory(reservation);
 
   return (
     <Card className={`${layout.tile} ${styles.raisedCard} ${styles.activityCard}`} data-populated={history.length > 0 || undefined}
@@ -158,12 +158,10 @@ export function ReservationActivity({ reservation }: { reservation?: Reservation
       ) : (
         <Card.Content className={styles.cardEmpty}>
           <Image src={receipt} alt="" className={styles.activityArt} unoptimized />
-          <Card.Description>
-            {reservation ? 'No activity recorded yet.' : 'Select a reservation to view its activity.'}
-          </Card.Description>
+          <Card.Description>No activity recorded yet.</Card.Description>
         </Card.Content>
       )}
-      {isHistoryOpen && reservation ? (
+      {isHistoryOpen ? (
         <Modal.Backdrop isOpen onOpenChange={setHistoryOpen}>
           <Modal.Container size="lg" scroll="inside">
             <Modal.Dialog className={`${dialogStyles.dialog} ${styles.activityDialog}`} aria-describedby="activity-history-booking">
