@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.120.0';
-import type { StaffRole, TeamMember } from './team-types.ts';
+import type { StaffPermission, StaffRole } from './staff-permissions.ts';
+import type { TeamMember } from './team-types.ts';
 
 export const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
@@ -9,9 +10,9 @@ export class TeamError extends Error {
   }
 }
 
-type AdminContext = { admin: SupabaseClient; propertyId: string; actorId: string };
+type TeamContext = { admin: SupabaseClient; propertyId: string; actorId: string; permissions: readonly StaffPermission[] };
 
-export function teamEndpoint(handler: (request: Request, context: AdminContext) => Promise<object>) {
+export function teamEndpoint(handler: (request: Request, context: TeamContext) => Promise<object>) {
   return async (request: Request) => {
     const headers = { 'Cache-Control': 'no-store' };
     try {
@@ -35,20 +36,19 @@ export function teamEndpoint(handler: (request: Request, context: AdminContext) 
         throw new TeamError(401, 'Sign in to access Team.');
       }
       if (user.is_anonymous || !user.email_confirmed_at) {
-        throw new TeamError(403, 'A confirmed Resort Admin account is required.');
+        throw new TeamError(403, 'A confirmed staff account is required.');
       }
 
-      const { data: membership, error } = await admin.from('staff_memberships')
-        .select('user_id')
-        .eq('property_id', propertyId)
-        .eq('user_id', user.id)
-        .eq('role', 'resort_admin')
-        .eq('is_active', true)
-        .maybeSingle();
+      const { data: membership, error } = await admin.rpc('staff_role_for_member', {
+        p_property_id: propertyId,
+        p_user_id: user.id,
+      }).maybeSingle<{ permissions: StaffPermission[] }>();
       if (error) throw error;
-      if (!membership) throw new TeamError(403, 'Resort Admin access is required.');
+      if (!membership) throw new TeamError(403, 'Active staff access is required.');
+      const { permissions } = membership;
+      if (!permissions.includes('team.view')) throw new TeamError(403, 'You don’t have permission to view Team.');
 
-      return Response.json(await handler(request, { admin, propertyId, actorId: user.id }), { headers });
+      return Response.json(await handler(request, { admin, propertyId, actorId: user.id, permissions }), { headers });
     } catch (error) {
       if (error instanceof TeamError) {
         return Response.json({ error: error.message }, { status: error.status, headers });
