@@ -11,7 +11,7 @@ import { useFilter } from '@heroui/react/rac';
 import { SearchField } from '@heroui/react/search-field';
 import { parseDate } from '@internationalized/date';
 import { useState } from 'react';
-import { addDays } from '../../../features/reservations/preview-data';
+import { addDays, formatDate, isClosedBooking, type Reservation } from '../../../features/reservations/preview-data';
 import { accommodationFilters, allAccommodations, categoryFilters, daysInWeek, weekBeginning } from './availability-data';
 import styles from './calendar-layout.module.css';
 
@@ -122,12 +122,57 @@ function AccommodationFilter({ value, onChange }: { value: string; onChange: (va
   );
 }
 
-export function CalendarControls({ weekStart, propertyDate, accommodation, onWeekChange, onAccommodationChange }: {
+type BookingLookup = { reservations: Reservation[]; onSelect(reference: string): void };
+
+function BookingFinder({ reservations, onSelect }: BookingLookup) {
+  const [query, setQuery] = useState('');
+  const { contains } = useFilter({ sensitivity: 'base' });
+  const search = query.trim();
+  const matches = reservations.filter(({ guest, reference, status }) => !isClosedBooking(status) &&
+    (contains(guest.name, search) || contains(reference, search)))
+    .sort((first, second) => first.arrival.localeCompare(second.arrival) || first.reference.localeCompare(second.reference));
+
+  return (
+    <Autocomplete allowsEmptyCollection className={styles.bookingFinder} placeholder="Find booking" value={null}
+      onChange={(key) => { if (typeof key === 'string') onSelect(key); }}>
+      <Label className="sr-only">Find booking</Label>
+      <Autocomplete.Trigger className={styles.filterTrigger}>
+        <Autocomplete.Value />
+        <Autocomplete.Indicator />
+      </Autocomplete.Trigger>
+      <Autocomplete.Popover placement="bottom end" className={styles.bookingFinderPopover}>
+        <Autocomplete.Filter inputValue={query} onInputChange={setQuery}>
+          <SearchField aria-label="Search guest name or booking reference" variant="secondary" fullWidth autoFocus>
+            <SearchField.Group>
+              <SearchField.SearchIcon />
+              <SearchField.Input placeholder="Guest name or reference" />
+              <SearchField.ClearButton />
+            </SearchField.Group>
+          </SearchField>
+          <ListBox className={styles.filterOptions} items={matches}
+            renderEmptyState={() => <p className={styles.filterEmpty}>No matching stays on the calendar.</p>}>
+            {({ guest, reference, arrival, departure }) => (
+              <ListBox.Item id={reference} textValue={`${guest.name}, ${reference}, ${formatDate(arrival)} to ${formatDate(departure)}`}>
+                <div className={styles.bookingResult}>
+                  <span>{guest.name}</span>
+                  <span className={styles.bookingResultDetails}>{formatDate(arrival)} to {formatDate(departure)} · {reference}</span>
+                </div>
+              </ListBox.Item>
+            )}
+          </ListBox>
+        </Autocomplete.Filter>
+      </Autocomplete.Popover>
+    </Autocomplete>
+  );
+}
+
+export function CalendarControls({ weekStart, propertyDate, accommodation, onWeekChange, onAccommodationChange, bookingLookup }: {
   weekStart: string;
   propertyDate: string;
   accommodation: string;
   onWeekChange: (date: string) => void;
   onAccommodationChange: (value: string) => void;
+  bookingLookup?: BookingLookup;
 }) {
   return (
     <div className={styles.controls} role="group" aria-label="Calendar controls">
@@ -143,7 +188,10 @@ export function CalendarControls({ weekStart, propertyDate, accommodation, onWee
         </div>
         <Button variant="outline" size="sm" onPress={() => onWeekChange(weekBeginning(propertyDate))}>Today</Button>
       </div>
-      <AccommodationFilter value={accommodation} onChange={onAccommodationChange} />
+      <div className={styles.filters}>
+        {bookingLookup ? <BookingFinder {...bookingLookup} /> : null}
+        <AccommodationFilter value={accommodation} onChange={onAccommodationChange} />
+      </div>
     </div>
   );
 }

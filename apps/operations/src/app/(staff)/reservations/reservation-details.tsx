@@ -113,7 +113,7 @@ function ReservationActionButtons({ reservation, propertyDate, onEdit, onStayAct
   );
 }
 
-function ReservationSummary({ reservation }: { reservation: Reservation }) {
+function ReservationSummary({ reservation, onViewCalendar }: { reservation: Reservation; onViewCalendar?(): void }) {
   const { guest, status, arrival, departure, expectedArrivalMinutes, partySize } = reservation;
   const { received, due } = depositSummary(reservation);
   const balance = remainingBalance(reservation);
@@ -129,6 +129,11 @@ function ReservationSummary({ reservation }: { reservation: Reservation }) {
         <div className={styles.detailsGroupHeader}>
           <h3>Stay</h3>
           <p className={styles.detailsMuted}>{stayLength}</p>
+          {onViewCalendar ? (
+            <Button size="sm" variant="ghost" className={styles.secondaryCardAction} onPress={onViewCalendar}>
+              View on calendar
+            </Button>
+          ) : null}
         </div>
         <dl className={styles.detailFields}>
           <div><dt>Check-in</dt><dd className={styles.stayDate}><time dateTime={arrival}>{formatDate(arrival)}</time></dd></div>
@@ -194,13 +199,14 @@ function ReservationSummary({ reservation }: { reservation: Reservation }) {
   );
 }
 
-export function ReservationDetails({ reservation, propertyDate, panelRef, backHref, backLabel, onClose, onEdit, onStayAction, onPayment, onException }: {
+export function ReservationDetails({ reservation, propertyDate, panelRef, backHref, backLabel, onClose, onEdit, onStayAction, onPayment, onException, onViewCalendar }: {
   reservation: Reservation;
   propertyDate: string;
   panelRef: Ref<HTMLDivElement>;
   backHref: string;
   backLabel: string;
   onClose(): void;
+  onViewCalendar?(): void;
 } & ReservationActions) {
   return (
     <div id="reservation-details" className={`${styles.reservationPanel} ${styles.scrollTarget}`} ref={panelRef} tabIndex={-1}
@@ -213,7 +219,7 @@ export function ReservationDetails({ reservation, propertyDate, panelRef, backHr
           <h2 id="reservation-details-heading">Reservation details</h2>
           <CloseButton aria-label="Close reservation details" onPress={onClose} />
         </Card.Header>
-        <ReservationSummary reservation={reservation} />
+        <ReservationSummary reservation={reservation} onViewCalendar={onViewCalendar} />
         <Card.Footer className={styles.detailsBack}>
           <Link href={backHref}>{backLabel}</Link>
         </Card.Footer>

@@ -2,7 +2,7 @@
 
 import { Tabs } from '@heroui/react/tabs';
 import { useSearchParams } from 'next/navigation';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { addDays, isClosedBooking, type Reservation, type ReservationException } from '../../../features/reservations/preview-data';
 import { toRegisterEntry, type RegisterView } from '../../../features/reservations/register-data';
@@ -39,6 +39,7 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
   const weekStart = requestedWeek ?? weekBeginning(initialBooking && !isClosedBooking(initialBooking.status) ? initialBooking.arrival : propertyDate);
   const [accommodation, setAccommodation] = useState(allAccommodations.id);
   const [selectedReference, setSelectedReference] = useState<string | null>(initialReference ?? null);
+  const [calendarTarget, setCalendarTarget] = useState<{ reference: string }>();
   const [editingReservation, setEditingReservation] = useState<Reservation>();
   const [operation, setOperation] = useState<Operation>();
   const detailsPanel = useRef<HTMLDivElement>(null);
@@ -47,7 +48,19 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
   const operationReservation = reservations.find(({ reference }) => reference === operation?.reference);
   const browsingHeading = showCalendar ? 'weekly-availability-heading' : 'booking-register-heading';
 
-  function revealCalendarBooking({ arrival, departure, units, wholeResort }: Reservation) {
+  useEffect(() => {
+    if (!showCalendar || !calendarTarget) return;
+
+    const frame = requestAnimationFrame(() => {
+      const bar = boardRef.current?.querySelector<HTMLButtonElement>(`[data-booking-reference="${CSS.escape(calendarTarget.reference)}"]`);
+      bar?.focus({ preventScroll: true });
+      bar?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      setCalendarTarget(undefined);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [boardRef, calendarTarget, showCalendar]);
+
+  function revealCalendarBooking({ arrival, departure, units, wholeResort, reference }: Reservation, focus: boolean) {
     if (departure <= weekStart || arrival >= addDays(weekStart, daysInWeek)) setWeekStart(weekBeginning(arrival));
 
     const category = categoryFilters.find(({ id }) => id === accommodation);
@@ -55,13 +68,14 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
       !units.every(({ type }) => category ? category.typeIds.has(type) : type === accommodation)) {
       setAccommodation(allAccommodations.id);
     }
+    if (focus) setCalendarTarget({ reference });
   }
 
-  function changeTab(tab: 'register' | 'calendar') {
+  function changeTab(tab: 'register' | 'calendar', focusBooking = false) {
     if (tab === activeTab) return;
 
     if (tab === 'calendar' && selectedReservation && !isClosedBooking(selectedReservation.status)) {
-      revealCalendarBooking(selectedReservation);
+      revealCalendarBooking(selectedReservation, focusBooking);
     }
     if (tab === 'register' && selectedReservation) setCurrentPage(undefined);
 
@@ -129,6 +143,16 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
     selectReservation(reference, moveFocus);
   }
 
+  function findCalendarBooking(reference: string) {
+    const booking = reservations.find((item) => item.reference === reference);
+    if (!booking || isClosedBooking(booking.status)) return;
+
+    prepareRegisterForCalendarSelection(reference);
+    if (reference !== selectedReference) capturePanels();
+    setSelectedReference(reference);
+    revealCalendarBooking(booking, true);
+  }
+
   function closeDetails() {
     setSelectedReference(null);
     requestAnimationFrame(() => {
@@ -183,7 +207,8 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
       {showCalendar ? (
         <WeeklyAvailability propertyDate={propertyDate} weekStart={weekStart} accommodation={accommodation}
           onWeekChange={changeCalendarWeek} onAccommodationChange={changeAccommodation}
-          selectedReference={selectedReservation?.reference ?? null} onSelect={canViewRegister ? selectCalendarReservation : undefined} />
+          selectedReference={selectedReservation?.reference ?? null} onSelect={canViewRegister ? selectCalendarReservation : undefined}
+          onFindBooking={canViewRegister ? findCalendarBooking : undefined} />
       ) : (
         <BookingRegister entries={entries} showSamples={enabled} filters={filters} propertyDate={propertyDate}
           view={view} onViewChange={changeView} onFiltersChange={changeFilters} onQueueAction={openQueueOperation}
@@ -195,6 +220,7 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
           <ReservationDetails reservation={selectedReservation} propertyDate={propertyDate} panelRef={detailsPanel}
             onClose={closeDetails} onEdit={editSelectedReservation} onStayAction={openOperation}
             onPayment={() => openOperation('payment')} onException={openOperation}
+            onViewCalendar={!showCalendar && canViewCalendar && !isClosedBooking(selectedReservation.status) ? () => changeTab('calendar', true) : undefined}
             backHref={`#${browsingHeading}`} backLabel={showCalendar ? 'Back to calendar' : 'Back to booking register'} />
           <ReservationActivity reservation={selectedReservation} />
         </div>

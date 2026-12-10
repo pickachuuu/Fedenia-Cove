@@ -26,14 +26,28 @@
   flex-wrap: wrap;
 }
 
+.controls > .filters {
+  display: flex;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  flex-flow: row nowrap;
+  align-items: center;
+  margin-inline-start: auto;
+  gap: 0.5rem;
+}
+
 .weekPicker {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .filter {
-  inline-size: min(100%, 13rem);
+  inline-size: 13rem;
   min-inline-size: 0;
+}
+
+.bookingFinder {
+  flex: none;
 }
 
 .filterTrigger {
@@ -52,7 +66,23 @@
   max-inline-size: calc(100vw - 2rem);
 }
 
-.filterPopover [data-slot='search-field-input'] {
+.bookingFinderPopover {
+  inline-size: 22rem;
+  max-inline-size: calc(100vw - 2rem);
+}
+
+.bookingResult {
+  display: grid;
+  gap: 0.125rem;
+  overflow-wrap: anywhere;
+}
+
+.bookingResultDetails {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+:is(.filterPopover, .bookingFinderPopover) [data-slot='search-field-input'] {
   min-inline-size: 0;
 }
 
@@ -274,6 +304,7 @@
 }
 
 .booking {
+  scroll-margin-block: 5rem 1rem;
   --button-bg-hover: color-mix(in srgb, var(--booking-edge) 12%, var(--booking-fill));
   --button-bg-pressed: var(--button-bg-hover);
   inline-size: auto;

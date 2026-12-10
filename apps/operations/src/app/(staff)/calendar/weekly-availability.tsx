@@ -40,6 +40,7 @@ function ReservationBar({ booking, accommodation, selected, onSelect }: {
   return (
     <Button variant="ghost" size="sm" className={styles.booking} data-status={status}
       data-before={continuesBefore || undefined} data-after={continuesAfter || undefined}
+      data-booking-reference={reference}
       style={position}
       aria-expanded={selected}
       aria-controls={selected ? 'reservation-details' : undefined}
@@ -53,7 +54,7 @@ function ReservationBar({ booking, accommodation, selected, onSelect }: {
   );
 }
 
-export function WeeklyAvailability({ propertyDate, weekStart, accommodation, onWeekChange, onAccommodationChange, selectedReference, onSelect }: {
+export function WeeklyAvailability({ propertyDate, weekStart, accommodation, onWeekChange, onAccommodationChange, selectedReference, onSelect, onFindBooking }: {
   propertyDate: string;
   weekStart: string;
   accommodation: string;
@@ -61,6 +62,7 @@ export function WeeklyAvailability({ propertyDate, weekStart, accommodation, onW
   onAccommodationChange(value: string): void;
   selectedReference: string | null;
   onSelect?(reference: string, moveFocus: boolean): void;
+  onFindBooking?(reference: string): void;
 }) {
   const { enabled, workspace } = useReservationPreview();
   const reservations = useStore(workspace, (state) => state.reservations);
@@ -79,7 +81,8 @@ export function WeeklyAvailability({ propertyDate, weekStart, accommodation, onW
       {enabled ? (
         <>
           <CalendarControls weekStart={weekStart} propertyDate={propertyDate} accommodation={accommodation}
-            onWeekChange={onWeekChange} onAccommodationChange={onAccommodationChange} />
+            onWeekChange={onWeekChange} onAccommodationChange={onAccommodationChange}
+            bookingLookup={onFindBooking ? { reservations, onSelect: onFindBooking } : undefined} />
           <div className={styles.scroll} data-panel-reveal role="region" aria-labelledby="weekly-availability-heading" tabIndex={0}>
             <table className={styles.timeline} aria-label="Nightly availability by accommodation">
               <colgroup><col className={styles.accommodationColumn} /><col span={daysInWeek} /></colgroup>
