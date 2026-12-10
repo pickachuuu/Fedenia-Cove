@@ -14,8 +14,8 @@ import { BookingStatusChip } from './booking-status-chip';
 import { ReservationActionButton } from './reservation-action-button';
 import { ReservationFilters, type ReservationFilterValues } from './reservation-filters';
 import board from './reservations-layout.module.css';
+import { useRegisterPagination } from './use-register-pagination';
 
-const pageSize = 8;
 type RegisterSort = NonNullable<ComponentProps<typeof Table.Content>['sortDescriptor']>;
 export type QueueAction = StayAction | 'payment';
 
@@ -55,6 +55,7 @@ export function BookingRegister({ entries, showSamples, filters, propertyDate, v
   onSelectionChange: (reference: string | null) => void;
 }) {
   const permissions = useStaffPermissions();
+  const { cardRef, scrollRef, pageSize } = useRegisterPagination(view);
   const [sort, setSort] = useState<RegisterSort>({ column: 'arrival', direction: 'ascending' });
   const query = filters.search.trim().toLocaleLowerCase('en-PH');
   const stayDate = filters.stayDate?.toString();
@@ -86,7 +87,7 @@ export function BookingRegister({ entries, showSamples, filters, propertyDate, v
   const showLastColumn = !queue || results.some((entry) => actionForQueue(entry, view, permissions));
 
   return (
-    <Card className={`${layout.tile} ${board.raisedCard} ${styles.card}`}
+    <Card ref={cardRef} className={`${layout.tile} ${board.raisedCard} ${styles.card}`}
       role="region" aria-labelledby="booking-register-heading">
       <Tabs selectedKey={view} onSelectionChange={(key) => {
         const next = registerViews.find(({ id }) => id === key);
@@ -112,7 +113,7 @@ export function BookingRegister({ entries, showSamples, filters, propertyDate, v
             <ReservationFilters propertyDate={propertyDate} filters={filters} onChange={onFiltersChange} queue={queue} />
           </div>
           <Table variant="secondary" className={styles.table}>
-            <Table.ScrollContainer className={styles.scroll}>
+            <Table.ScrollContainer ref={scrollRef} className={styles.scroll}>
               <Table.Content className={styles.tableContent} data-queue={queue || undefined} aria-labelledby="booking-register-heading" sortDescriptor={sort}
                 selectionMode="single" selectionBehavior="toggle" disallowEmptySelection selectedKeys={selectedReference ? [selectedReference] : []}
                 onSelectionChange={(keys) => {
