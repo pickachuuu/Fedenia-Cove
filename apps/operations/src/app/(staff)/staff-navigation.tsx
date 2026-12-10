@@ -4,31 +4,35 @@ import { Link } from '@heroui/react/link';
 import NextLink from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ComponentProps } from 'react';
+import { staffPagePermissions } from '../../lib/staff-permissions';
+import { useStaffPermissions } from '../../lib/staff-permissions-context';
 import styles from './staff-layout.module.css';
 
 const routes = [
   { label: 'Dashboard', href: '/', icon: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z' },
   { label: 'Reservations', href: '/reservations', icon: 'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM4 9h16M8 2v4m8-4v4m-7 8 2 2 4-4' },
   { label: 'Calendar', href: '/calendar', icon: 'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM4 9h16M8 2v4m8-4v4m-8 7h.01m4 0h.01m4 0h.01m-8 3h.01m4 0h.01' },
-];
+  { label: 'Team', href: '/team', icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z' },
+] satisfies { label: string; href: keyof typeof staffPagePermissions; icon: string }[];
 
-const teamRoute = { label: 'Team', href: '/team', icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z' };
-
-export function StaffNavigation({ canManageTeam }: { canManageTeam: boolean }) {
+export function StaffNavigation() {
   const pathname = usePathname();
-  const availableRoutes = canManageTeam ? [...routes, teamRoute] : routes;
+  const permissions = useStaffPermissions();
+  const availableRoutes = routes.filter(({ href }) => permissions.includes(staffPagePermissions[href]));
 
   return (
     <nav aria-label="Operations" className={styles.navigation}>
-      {availableRoutes.map(({ label, href, icon }) => (
-        <Link key={href} href={href} aria-current={pathname === href ? 'page' : undefined} className={styles.link}
-          render={(props) => <NextLink {...props as ComponentProps<'a'>} href={href} prefetch={false} />}>
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
-            <path d={icon} />
-          </svg>
-          <span>{label}</span>
-        </Link>
-      ))}
+      {availableRoutes.map(({ label, href, icon }) => {
+        return (
+          <Link key={href} href={href} aria-current={pathname === href ? 'page' : undefined} className={styles.link}
+            render={(props) => <NextLink {...props as ComponentProps<'a'>} href={href} prefetch={false} />}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
+              <path d={icon} />
+            </svg>
+            <span>{label}</span>
+          </Link>
+        );
+      })}
     </nav>
   );
 }

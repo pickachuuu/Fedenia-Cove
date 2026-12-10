@@ -1,16 +1,29 @@
 import 'server-only';
 
 import type { SupabaseClient, User } from '@supabase/supabase-js';
+import { isBuiltInStaffRole, permissionsForStaffRole, staffRoleLabels, type StaffPermission, type StaffRole } from './staff-permissions';
 import { createRequestClient, getAuthConfig } from './supabase';
 
-type StaffRole = 'resort_admin' | 'reservations_staff';
-type StaffAccess = { role: StaffRole } | { role: null; failure: 'unconfirmed' | 'membership' | 'unavailable' };
+type StaffAccess = { role: StaffRole; label: string; permissions: readonly StaffPermission[] } |
+  { role: null; failure: 'unconfirmed' | 'membership' | 'unavailable' };
 
 export async function checkStaffAccess(supabase: SupabaseClient, user: User, propertyId: string): Promise<StaffAccess> {
   if (user.is_anonymous) return { role: null, failure: 'membership' };
   if (!user.email_confirmed_at) return { role: null, failure: 'unconfirmed' };
 
-  const { data, error } = await supabase
+  const { data, error } = await supabase.rpc('staff_role_for_member', {
+    p_property_id: propertyId,
+    p_user_id: user.id,
+  }).maybeSingle<{ role: StaffRole; label: string; permissions: StaffPermission[] }>();
+
+  if (!error) return data ?? { role: null, failure: 'membership' };
+  if (error.code !== 'PGRST202') {
+    console.error('Operations staff role lookup failed', { code: error.code });
+    return { role: null, failure: 'unavailable' };
+  }
+
+  // Keep the built-in accounts working on deployments that predate the role migration.
+  const { data: membership, error: legacyError } = await supabase
     .from('staff_memberships')
     .select('role')
     .eq('user_id', user.id)
@@ -18,13 +31,14 @@ export async function checkStaffAccess(supabase: SupabaseClient, user: User, pro
     .eq('is_active', true)
     .maybeSingle();
 
-  if (error) {
-    console.error('Operations staff membership lookup failed', { code: error.code });
+  if (legacyError) {
+    console.error('Operations staff membership lookup failed', { code: legacyError.code });
     return { role: null, failure: 'unavailable' };
   }
 
-  if (data?.role !== 'resort_admin' && data?.role !== 'reservations_staff') return { role: null, failure: 'membership' };
-  return { role: data.role };
+  if (!membership || !isBuiltInStaffRole(membership.role)) return { role: null, failure: 'membership' };
+  const { role } = membership;
+  return { role, label: staffRoleLabels[role], permissions: permissionsForStaffRole(role) };
 }
 
 export async function getStaffSession() {
@@ -35,6 +49,6 @@ export async function getStaffSession() {
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user) return null;
 
-  const { role } = await checkStaffAccess(supabase, user, config.propertyId);
-  return role ? { role, actor: user.email ?? user.id } : null;
+  const access = await checkStaffAccess(supabase, user, config.propertyId);
+  return access.role !== null ? { ...access, actor: user.email ?? user.id } : null;
 }

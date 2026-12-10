@@ -5,11 +5,13 @@ import { Toast, toast } from '@heroui/react/toast';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useStore } from 'zustand';
+import { useStaffPermissions } from '../../lib/staff-permissions-context';
 import { ReservationDialog } from './reservation-dialog';
 import { createWorkspace, type ReservationDraft } from './workspace';
 
 type ReservationPreviewValue = {
   enabled: boolean;
+  canCreate: boolean;
   openCreation(): void;
   dismissSaveNotice(): void;
   showSaveNotice(message: string): void;
@@ -26,6 +28,8 @@ export function ReservationPreview({ children, enabled, propertyDate, actor }: {
 }) {
   const router = useRouter();
   const pathname = usePathname();
+  const permissions = useStaffPermissions();
+  const canCreate = permissions.includes('reservations.view') && permissions.includes('reservations.create');
   const [isOpen, setOpen] = useState(false);
   const saveNotice = useRef<string>(undefined);
   const [workspace] = useState(() => {
@@ -66,16 +70,19 @@ export function ReservationPreview({ children, enabled, propertyDate, actor }: {
 
   const preview = useMemo(() => ({
     enabled,
+    canCreate,
     workspace,
     dismissSaveNotice,
     showSaveNotice,
     openCreation() {
+      if (!enabled || !canCreate) return;
       dismissSaveNotice();
       setOpen(true);
     },
-  }), [enabled, workspace, dismissSaveNotice, showSaveNotice]);
+  }), [enabled, canCreate, workspace, dismissSaveNotice, showSaveNotice]);
 
   function saveNewReservation(draft: ReservationDraft) {
+    if (!enabled || !canCreate) return 'You don’t have permission to create reservations.';
     const result = workspace.getState().createReservation(draft);
     if ('error' in result) return result.error;
 
@@ -88,7 +95,7 @@ export function ReservationPreview({ children, enabled, propertyDate, actor }: {
     <ReservationPreviewContext.Provider value={preview}>
       {children}
       {enabled ? <Toast.Provider /> : null}
-      {enabled && isOpen ? (
+      {enabled && canCreate && isOpen ? (
         <NewReservationDialog
           propertyDate={propertyDate}
           workspace={workspace}
@@ -121,11 +128,12 @@ export function NewReservationIcon() {
   );
 }
 
-export function NewReservationButton() {
-  const { enabled, openCreation } = useReservationPreview();
+export function NewReservationButton({ className }: { className?: string }) {
+  const { enabled, canCreate, openCreation } = useReservationPreview();
+  if (!canCreate) return null;
 
   return (
-    <div>
+    <div className={className}>
       <Button variant="primary" isDisabled={!enabled} onPress={openCreation} aria-haspopup="dialog"
         aria-describedby={enabled ? undefined : 'reservation-preview-only'}>
         <NewReservationIcon />

@@ -1,0 +1,13 @@
+import type { StaffPermission } from '../../../../supabase/functions/_shared/staff-permissions';
+
+export {
+  isBuiltInStaffRole, isEditableStaffPermission, isStaffRole, permissionsForStaffRole, staffPermissionGroups, staffRoleLabels,
+  type EditableStaffPermission, type StaffPermission, type StaffRole, type StaffRoleDefinition,
+} from '../../../../supabase/functions/_shared/staff-permissions';
+
+export const staffPagePermissions = {
+  '/': 'dashboard.view',
+  '/reservations': 'reservations.view',
+  '/calendar': 'calendar.view',
+  '/team': 'team.view',
+} as const satisfies Record<string, StaffPermission>;

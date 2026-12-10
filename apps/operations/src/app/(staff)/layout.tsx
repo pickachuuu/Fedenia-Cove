@@ -4,30 +4,32 @@ import type { ReactNode } from 'react';
 import emblem from '../../../../website/public/brand/working-logo/emblem.svg';
 import { ReservationPreview } from '../../features/reservations/reservation-preview';
 import { requireStaffSession } from '../../lib/require-staff-session';
+import { StaffPermissionsProvider } from '../../lib/staff-permissions-context';
 import { StaffHeader } from './staff-header';
 import { StaffNavigation } from './staff-navigation';
 import styles from './staff-layout.module.css';
 
 export default async function StaffLayout({ children }: { children: ReactNode }) {
   const session = await requireStaffSession();
-  const canManageTeam = session.role === 'resort_admin';
   const previewEnabled = process.env.NODE_ENV === 'development' || process.env.OPERATIONS_PREVIEW_RESERVATIONS === 'true';
   const propertyDate = today('Asia/Manila').toString();
 
   return (
-    <div className={styles.layout}>
-      <aside className={styles.sidebar}>
-        <div className={styles.brand}>
-          <Image src={emblem} alt="Fedenia Cove" width={36} height={36} className={styles.emblem} loading="eager" />
+    <StaffPermissionsProvider permissions={session.permissions}>
+      <div className={styles.layout}>
+        <aside className={styles.sidebar}>
+          <div className={styles.brand}>
+            <Image src={emblem} alt="Fedenia Cove" width={36} height={36} className={styles.emblem} loading="eager" />
+          </div>
+          <StaffNavigation />
+        </aside>
+        <div className={styles.workspace}>
+          <ReservationPreview enabled={previewEnabled} propertyDate={propertyDate} actor={session.actor}>
+            <StaffHeader roleLabel={session.label} />
+            <main className={styles.content}>{children}</main>
+          </ReservationPreview>
         </div>
-        <StaffNavigation canManageTeam={canManageTeam} />
-      </aside>
-      <div className={styles.workspace}>
-        <ReservationPreview enabled={previewEnabled} propertyDate={propertyDate} actor={session.actor}>
-          <StaffHeader canManageTeam={canManageTeam} />
-          <main className={styles.content}>{children}</main>
-        </ReservationPreview>
       </div>
-    </div>
+    </StaffPermissionsProvider>
   );
 }
