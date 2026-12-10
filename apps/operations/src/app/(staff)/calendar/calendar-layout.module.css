@@ -105,7 +105,7 @@
   --pending-edge: #9a6517;
   position: relative;
   isolation: isolate;
-  min-block-size: 16rem;
+  min-block-size: max(16rem, var(--calendar-min-height, 0px));
   padding: 0;
   gap: 0;
   border-color: transparent;
@@ -149,6 +149,10 @@
   padding: 2rem 1rem;
   color: var(--muted);
   font-size: 0.875rem;
+}
+
+.availability .footer {
+  margin-block-start: auto;
 }
 
 .scroll {

@@ -2,11 +2,12 @@
 
 import { Button } from '@heroui/react/button';
 import { Card } from '@heroui/react/card';
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useStore } from 'zustand';
 import { bookingLabels, compactAccommodationName, formatDate, type Guest } from '../../../features/reservations/preview-data';
 import { useReservationPreview } from '../../../features/reservations/reservation-preview';
 import layout from '../staff-page.module.css';
+import { availableStaffPanelHeight } from '../staff-viewport';
 import { allAccommodations, categoryFilters, daysInWeek, weeklyAvailability, type BookingBar } from './availability-data';
 import { CalendarControls } from './calendar-controls';
 import styles from './calendar-layout.module.css';
@@ -65,6 +66,7 @@ export function WeeklyAvailability({ propertyDate, weekStart, accommodation, onW
   onFindBooking?(reference: string): void;
   guestFilter?: { guest: Guest; onClear(): void };
 }) {
+  const cardRef = useRef<HTMLDivElement>(null);
   const { enabled, workspace } = useReservationPreview();
   const reservations = useStore(workspace, (state) => state.reservations);
   const guest = guestFilter?.guest;
@@ -73,8 +75,23 @@ export function WeeklyAvailability({ propertyDate, weekStart, accommodation, onW
   const visibleRows = rows.filter(({ type, bookings }) => (!guest || bookings.length > 0) &&
     (accommodation === allAccommodations.id || (category ? category.typeIds.has(type.id) : type.id === accommodation)));
 
+  useLayoutEffect(() => {
+    const card = cardRef.current;
+    if (!card) return;
+
+    const fitCard = () => card.style.setProperty('--calendar-min-height', `${availableStaffPanelHeight(card)}px`);
+    const observer = new ResizeObserver(fitCard);
+    observer.observe(card);
+    window.addEventListener('resize', fitCard);
+    fitCard();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', fitCard);
+    };
+  }, []);
+
   return (
-    <Card className={styles.availability}>
+    <Card ref={cardRef} className={styles.availability}>
       <span className={layout.panelSurface} aria-hidden="true" />
       <div className={styles.toolbar}>
         <h2 id="weekly-availability-heading" tabIndex={-1}>Weekly availability</h2>
