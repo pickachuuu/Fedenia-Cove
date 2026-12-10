@@ -37,7 +37,7 @@ body {
 
 @media (forced-colors: none) {
   :root {
-    scrollbar-color: var(--santorini-blue) var(--sea-mist);
+    scrollbar-color: color-mix(in srgb, var(--muted) 70%, var(--surface)) transparent;
   }
 }
 
