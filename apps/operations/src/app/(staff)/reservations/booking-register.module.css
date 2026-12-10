@@ -187,8 +187,8 @@
 .column {
   padding-block: 0.625rem;
   border-block-end: 1px solid var(--register-rule);
-  background: var(--surface);
-  color: var(--muted);
+  background: var(--santorini-blue);
+  color: var(--whitewashed);
   font-size: 0.75rem;
   font-weight: 550;
 }
@@ -199,6 +199,16 @@
 
 .column:is([aria-sort="ascending"], [aria-sort="descending"]) {
   font-weight: 650;
+}
+
+.column[data-allows-sorting="true"]:is(:hover, [data-hovered="true"]) {
+  background: var(--accent-hover);
+}
+
+.column:is(:focus-visible, [data-focus-visible="true"]) {
+  outline: 2px solid var(--whitewashed);
+  outline-offset: -3px;
+  box-shadow: none;
 }
 
 .guestColumn { inline-size: 24%; }
