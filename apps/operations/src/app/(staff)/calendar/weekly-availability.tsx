@@ -4,7 +4,7 @@ import { Button } from '@heroui/react/button';
 import { Card } from '@heroui/react/card';
 import { useMemo } from 'react';
 import { useStore } from 'zustand';
-import { bookingLabels, compactAccommodationName, formatDate } from '../../../features/reservations/preview-data';
+import { bookingLabels, compactAccommodationName, formatDate, type Guest } from '../../../features/reservations/preview-data';
 import { useReservationPreview } from '../../../features/reservations/reservation-preview';
 import layout from '../staff-page.module.css';
 import { allAccommodations, categoryFilters, daysInWeek, weeklyAvailability, type BookingBar } from './availability-data';
@@ -54,7 +54,7 @@ function ReservationBar({ booking, accommodation, selected, onSelect }: {
   );
 }
 
-export function WeeklyAvailability({ propertyDate, weekStart, accommodation, onWeekChange, onAccommodationChange, selectedReference, onSelect, onFindBooking }: {
+export function WeeklyAvailability({ propertyDate, weekStart, accommodation, onWeekChange, onAccommodationChange, selectedReference, onSelect, onFindBooking, guestFilter }: {
   propertyDate: string;
   weekStart: string;
   accommodation: string;
@@ -63,19 +63,27 @@ export function WeeklyAvailability({ propertyDate, weekStart, accommodation, onW
   selectedReference: string | null;
   onSelect?(reference: string, moveFocus: boolean): void;
   onFindBooking?(reference: string): void;
+  guestFilter?: { guest: Guest; onClear(): void };
 }) {
   const { enabled, workspace } = useReservationPreview();
   const reservations = useStore(workspace, (state) => state.reservations);
-  const { dates, rows } = useMemo(() => weeklyAvailability(weekStart, reservations), [weekStart, reservations]);
+  const guest = guestFilter?.guest;
+  const { dates, rows } = useMemo(() => weeklyAvailability(weekStart, reservations, guest), [weekStart, reservations, guest]);
   const category = categoryFilters.find(({ id }) => id === accommodation);
-  const visibleRows = accommodation === allAccommodations.id ? rows : rows.filter(({ type }) =>
-    category ? category.typeIds.has(type.id) : type.id === accommodation);
+  const visibleRows = rows.filter(({ type, bookings }) => (!guest || bookings.length > 0) &&
+    (accommodation === allAccommodations.id || (category ? category.typeIds.has(type.id) : type.id === accommodation)));
 
   return (
     <Card className={styles.availability}>
       <span className={layout.panelSurface} aria-hidden="true" />
       <div className={styles.toolbar}>
         <h2 id="weekly-availability-heading" tabIndex={-1}>Weekly availability</h2>
+        {guestFilter ? (
+          <div className={styles.guestFilter}>
+            <span role="status">Bookings for {guestFilter.guest.name}</span>
+            <Button size="sm" variant="ghost" aria-label="Clear guest filter" onPress={guestFilter.onClear}>Clear</Button>
+          </div>
+        ) : null}
       </div>
 
       {enabled ? (
@@ -100,6 +108,9 @@ export function WeeklyAvailability({ propertyDate, weekStart, accommodation, onW
                 </tr>
               </thead>
               <tbody>
+                {visibleRows.length === 0 ? (
+                  <tr><td colSpan={daysInWeek + 1}><p className={styles.emptyWeek} role="status">No matching bookings this week.</p></td></tr>
+                ) : null}
                 {visibleRows.map(({ type, bookings, availability, soldOut }) => {
                   const accommodation = compactAccommodationName(type.name);
                   return (

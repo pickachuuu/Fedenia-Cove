@@ -135,6 +135,22 @@
   scroll-margin-block-start: 5.25rem;
 }
 
+.guestFilter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.emptyWeek {
+  padding: 2rem 1rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
 .scroll {
   border-block: 1px solid var(--border);
   isolation: isolate;
