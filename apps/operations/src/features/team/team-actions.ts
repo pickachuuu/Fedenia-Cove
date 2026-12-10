@@ -2,16 +2,29 @@
 
 import { revalidatePath } from 'next/cache';
 import { requireStaffSession } from '../../lib/require-staff-session';
+import type { StaffRoleDefinition } from '../../lib/staff-permissions';
 import { invokeTeam } from './team-api';
-import type { TeamAction } from './types';
+import { teamActionPermissions, type TeamAction } from './types';
 
-export async function updateTeam(change: TeamAction): Promise<string | null> {
+type SaveRole = Extract<TeamAction, { action: 'save_staff_role' }>;
+
+async function commitTeam<T>(change: TeamAction) {
   const session = await requireStaffSession();
-  if (session.role !== 'resort_admin') return 'Resort Admin access is required.';
+  if (!session.permissions.includes('team.view') || !Object.hasOwn(teamActionPermissions, change?.action ?? '') ||
+    !session.permissions.includes(teamActionPermissions[change.action])) {
+    return { error: 'You don’t have permission to change team access.' };
+  }
 
-  const result = await invokeTeam<{ ok: true }>('team-update', change);
-  if ('error' in result) return result.error;
+  const result = await invokeTeam<T>('team-update', change);
+  if ('data' in result) revalidatePath('/team');
+  return result;
+}
 
-  revalidatePath('/team');
-  return null;
+export async function updateTeam(change: Exclude<TeamAction, SaveRole>): Promise<string | null> {
+  const result = await commitTeam<{ ok: true }>(change);
+  return 'error' in result ? result.error : null;
+}
+
+export async function saveTeamRole(change: Omit<SaveRole, 'action'>) {
+  return commitTeam<{ role: StaffRoleDefinition }>({ ...change, action: 'save_staff_role' });
 }

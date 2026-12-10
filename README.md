@@ -5,7 +5,7 @@ An npm workspaces monorepo for the resort website and Fedenia Cove Operations.
 ## Structure
 
 - `apps/website`: Astro resort website. Guest self-service booking will be added here later.
-- `apps/operations`: Next.js staff portal for admins and employees. Reservations has a filterable booking register. Dashboard is a widget layout, and Calendar and Team are blank while those screens are rebuilt.
+- `apps/operations`: Next.js staff portal for admins and employees. Reservations has a filterable booking register, Calendar shows weekly availability, and Team lets Resort Admins create staff accounts.
 - `packages/shared`: shared TypeScript types and utilities. Import from `@fedenia/shared` when needed.
 - `references`: original brand logo and resort theme references.
 - `brand/ideas`: an offline HTML gallery of generated logo concepts, SVGs, and color variations. Open `brand/ideas/index.html` in a browser.
@@ -64,9 +64,11 @@ values (
 );
 ```
 
-After bootstrapping the first admin, apply the Operations Team migration and serve `team-list` and `team-update`. Set `OPERATIONS_PROPERTY_ID` to the same value in the Edge Function environment and in Operations. For local development, pass an env file containing that setting to `supabase functions serve --env-file <path>`. For a hosted project, configure it as an Edge Function secret before deploying the functions.
+After bootstrapping the first admin, apply the Operations Team, staff account, and staff role migrations, then serve `team-list` and `team-update`. Set `OPERATIONS_PROPERTY_ID` to the same value in the Edge Function environment and in Operations. For local development, pass an env file containing that setting to `supabase functions serve --env-file <path>`. For a hosted project, configure it as an Edge Function secret before deploying the functions.
 
-The Team Edge Functions manage staff access and store unsent invitations. The password reset page is a preview until recovery email delivery is connected.
+Use **Team → Invite staff** to create a staff account directly with the staff member’s confirmed work email and chosen password. The account can sign in once it is created. The password reset page is a preview until recovery email delivery is connected.
+
+Use **Team → Invite staff → Roles & permissions** to add a role, change the pages and actions available to a role, or assign a role to a staff member. Permission changes apply to everyone assigned to that role. Resort Admin has fixed permissions.
 
 ## Build and preview
 
