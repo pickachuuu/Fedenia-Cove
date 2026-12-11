@@ -1,5 +1,6 @@
 'use client';
 
+import { AlertDialog } from '@heroui/react/alert-dialog';
 import { Button } from '@heroui/react/button';
 import { Description } from '@heroui/react/description';
 import { Dropdown } from '@heroui/react/dropdown';
@@ -8,6 +9,8 @@ import { Popover } from '@heroui/react/popover';
 import { Tooltip } from '@heroui/react/tooltip';
 import { Typography } from '@heroui/react/typography';
 import Image from 'next/image';
+import { useId, useState } from 'react';
+import { useFormStatus } from 'react-dom';
 import resortImage from '../../../../website/src/assets/hero-resort-render.webp';
 import { NotificationInbox } from '../../features/notifications/notification-inbox';
 import { NewReservationIcon, useReservationPreview } from '../../features/reservations/reservation-preview';
@@ -84,24 +87,65 @@ export function StaffHeader({ firstName }: { firstName: string | null }) {
 
         {permissions.includes('reservations.view') ? <NotificationInbox triggerClassName={styles.headerButton} /> : null}
 
-        <Popover>
-          <Button isIconOnly variant="ghost" className={styles.headerButton} aria-label="Profile">
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="9" />
-              <circle cx="12" cy="10" r="2.75" />
-              <path d="M6.7 19a5.7 5.7 0 0 1 10.6 0" />
-            </svg>
-          </Button>
-          <Popover.Content placement="bottom end">
-            <Popover.Dialog aria-label="Profile" className={styles.headerPopover}>
-              <p className={styles.profileName}>{firstName ?? 'Profile'}</p>
-              <form action={signOut}>
-                <Button type="submit" size="sm" variant="outline" fullWidth>Sign out</Button>
-              </form>
-            </Popover.Dialog>
-          </Popover.Content>
-        </Popover>
+        <StaffProfile firstName={firstName} />
       </div>
     </header>
+  );
+}
+
+function StaffProfile({ firstName }: { firstName: string | null }) {
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [confirmationOpen, setConfirmationOpen] = useState(false);
+  const descriptionId = useId();
+
+  return (
+    <>
+      <Popover isOpen={profileOpen} onOpenChange={setProfileOpen}>
+        <Button isIconOnly variant="ghost" className={styles.headerButton} aria-label="Profile">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="9" />
+            <circle cx="12" cy="10" r="2.75" />
+            <path d="M6.7 19a5.7 5.7 0 0 1 10.6 0" />
+          </svg>
+        </Button>
+        <Popover.Content placement="bottom end">
+          <Popover.Dialog aria-label="Profile" className={styles.headerPopover}>
+            <p className={styles.profileName}>{firstName ?? 'Profile'}</p>
+            <Button size="sm" variant="outline" fullWidth aria-haspopup="dialog" onPress={() => {
+              setProfileOpen(false);
+              setConfirmationOpen(true);
+            }}>
+              Sign out
+            </Button>
+          </Popover.Dialog>
+        </Popover.Content>
+      </Popover>
+      {confirmationOpen ? (
+        <AlertDialog.Backdrop isOpen onOpenChange={setConfirmationOpen}>
+          <AlertDialog.Container size="sm" placement="center">
+            <AlertDialog.Dialog aria-describedby={descriptionId}>
+              <AlertDialog.Header><AlertDialog.Heading>Sign out of Operations?</AlertDialog.Heading></AlertDialog.Header>
+              <AlertDialog.Body>
+                <p id={descriptionId}>You’ll need to sign in again to access Operations.</p>
+              </AlertDialog.Body>
+              <form action={signOut}>
+                <SignOutActions onCancel={() => setConfirmationOpen(false)} />
+              </form>
+            </AlertDialog.Dialog>
+          </AlertDialog.Container>
+        </AlertDialog.Backdrop>
+      ) : null}
+    </>
+  );
+}
+
+function SignOutActions({ onCancel }: { onCancel: () => void }) {
+  const { pending } = useFormStatus();
+
+  return (
+    <AlertDialog.Footer>
+      <Button type="button" variant="outline" onPress={onCancel} isDisabled={pending} autoFocus>Cancel</Button>
+      <Button type="submit" variant="primary" isPending={pending}>Sign out</Button>
+    </AlertDialog.Footer>
   );
 }
