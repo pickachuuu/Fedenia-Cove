@@ -28,6 +28,7 @@ export type Quantities = Partial<Record<AccommodationId, number>>;
 export type Stay = { arrival: string; departure: string };
 export type Guest = { name: string; email: string; phone: string };
 export type BookingStatus = 'pending' | 'confirmed' | 'cancelled' | 'no_show' | 'expired';
+export type BookingSource = 'staff' | 'website';
 export type StayAction = 'check-in' | 'check-out';
 export type ReservationException = 'cancel' | 'no-show' | 'undo-check-in';
 export type ActivityChange = { label: string; previous?: string; value: string };
@@ -46,6 +47,7 @@ export const wholeResortCapacity = accommodationTypes.reduce((total, type) => to
 export type Reservation = Stay & Quote & {
   reference: string;
   guest: Guest;
+  source: BookingSource;
   expectedArrivalMinutes?: number;
   partySize: number;
   status: BookingStatus;
@@ -61,6 +63,11 @@ export const bookingLabels: Record<BookingStatus, string> = {
   cancelled: 'Cancelled',
   no_show: 'No show',
   expired: 'Expired',
+};
+
+export const bookingSourceLabels: Record<BookingSource, string> = {
+  website: 'Website',
+  staff: 'Staff-entered',
 };
 
 export const exceptionLabels: Record<ReservationException, string> = {
@@ -480,50 +487,51 @@ function withExampleHistory(reservation: Reservation, startDate: string): Reserv
 export function sampleReservations(startDate: string): Reservation[] {
   const examples: ReadonlyArray<readonly [
     name: string, arrivalOffset: number, length: number, rooms: AccommodationId | readonly AccommodationId[],
-    status: BookingStatus, expectedArrivalMinutes?: number, isCheckedIn?: boolean,
+    status: BookingStatus, details?: { expectedArrivalMinutes?: number; isCheckedIn?: boolean; source?: BookingSource },
   ]> = [
-    ['Alex Cruz', 0, 2, ['villa', 'cottage-4'], 'confirmed', 14 * 60 + 30],
-    ['Sam Reyes', 2, 3, 'guest-room', 'pending'],
+    ['Alex Cruz', 0, 2, ['villa', 'cottage-4'], 'confirmed', { expectedArrivalMinutes: 14 * 60 + 30, source: 'website' }],
+    ['Sam Reyes', 2, 3, 'guest-room', 'pending', { source: 'website' }],
     ['Casey Santos', 4, 2, 'guest-room', 'cancelled'],
-    ['Nina Dizon', -1, 4, 'guest-room', 'confirmed'],
+    ['Nina Dizon', -1, 4, 'guest-room', 'confirmed', { source: 'website' }],
     ['Luis Medina', 0, 2, ['guest-room', 'cottage-6'], 'pending'],
     ['Jessa Lim', 3, 4, 'guest-room', 'confirmed'],
     ['Drew Navarro', 0, 3, 'villa', 'pending'],
-    ['Mae Torres', 2, 3, 'villa', 'confirmed'],
+    ['Mae Torres', 2, 3, 'villa', 'confirmed', { source: 'website' }],
     ['Paolo Tan', 5, 4, 'villa', 'confirmed'],
     ['Mara Bautista', -1, 4, 'cottage-1', 'confirmed'],
-    ['Lea Mendoza', 4, 3, 'cottage-1', 'pending'],
+    ['Lea Mendoza', 4, 3, 'cottage-1', 'pending', { source: 'website' }],
     ['Rafi Villanueva', 1, 3, 'cottage-2', 'confirmed'],
     ['Tessa Garcia', 4, 4, 'cottage-2', 'confirmed'],
     ['Sofia Rivera', 0, 2, 'cottage-3', 'pending'],
     ['Milo Flores', 3, 3, 'cottage-4', 'confirmed'],
-    ['Isabel Ramos', 0, 4, 'cottage-5', 'confirmed', 16 * 60],
+    ['Isabel Ramos', 0, 4, 'cottage-5', 'confirmed', { expectedArrivalMinutes: 16 * 60 }],
     ['Mika Ong', 4, 3, 'cottage-6', 'pending'],
     ['Lian Mercado', 0, 3, 'full-room-1', 'confirmed'],
     ['Dani Velasco', 3, 2, 'full-room-1', 'pending'],
     ['Jules Romero', 1, 4, 'full-room-2', 'confirmed'],
-    ['Bea Aquino', 4, 3, 'full-room-3', 'confirmed'],
+    ['Bea Aquino', 4, 3, 'full-room-3', 'confirmed', { source: 'website' }],
     ['Gio Rosales', -2, 4, 'full-room-4', 'confirmed'],
     ['Kit Salazar', 3, 5, 'full-room-5', 'pending'],
     ['Ren Pineda', 5, 3, 'full-room-6', 'confirmed'],
-    ['Ari Gomez', 0, 2, 'couples-room-1', 'confirmed'],
+    ['Ari Gomez', 0, 2, 'couples-room-1', 'confirmed', { source: 'website' }],
     ['Faye Robles', 2, 3, 'couples-room-2', 'pending'],
     ['Cleo Pascual', 0, 4, 'couples-room-3', 'confirmed'],
     ['Noel de Leon', 4, 4, 'couples-room-4', 'confirmed'],
     ['Iya Valdez', 5, 3, 'couples-room-5', 'pending'],
     ['Max Soriano', 1, 5, 'couples-room-6', 'confirmed'],
-    ['Mia Alcantara', 7, 3, 'guest-room', 'confirmed'],
+    ['Mia Alcantara', 7, 3, 'guest-room', 'confirmed', { source: 'website' }],
     ['Ben Feliciano', 7, 4, 'cottage-1', 'confirmed'],
     ['Ana Macaraeg', 8, 4, 'cottage-3', 'pending'],
     ['Lucia Reyes', 9, 4, 'full-room-3', 'confirmed'],
     ['Enzo Cruz', 10, 3, 'couples-room-1', 'confirmed'],
-    ['Toni Villanueva', -2, 2, 'full-room-5', 'confirmed', undefined, true],
-    ['Kai dela Cruz', -1, 2, 'full-room-6', 'confirmed', undefined, true],
-    ['Lara Flores', -3, 2, 'couples-room-2', 'confirmed', undefined, true],
+    ['Toni Villanueva', -2, 2, 'full-room-5', 'confirmed', { isCheckedIn: true }],
+    ['Kai dela Cruz', -1, 2, 'full-room-6', 'confirmed', { isCheckedIn: true, source: 'website' }],
+    ['Lara Flores', -3, 2, 'couples-room-2', 'confirmed', { isCheckedIn: true }],
   ];
   const at = new Date(`${startDate}T00:00:00+08:00`).toISOString();
 
-  return examples.map(([name, start, length, rooms, status, expectedArrivalMinutes, isCheckedIn], index) => {
+  return examples.map(([name, start, length, rooms, status, details], index) => {
+    const { expectedArrivalMinutes, isCheckedIn, source = 'staff' } = details ?? {};
     const roomIds = typeof rooms === 'string' ? [rooms] : rooms;
     const units = roomIds.map((room) => {
       const type = accommodationTypes.find(({ id }) => id === room);
@@ -538,6 +546,7 @@ export function sampleReservations(startDate: string): Reservation[] {
     return withExampleHistory({
       reference: `SAMPLE-${String(index + 1).padStart(3, '0')}`,
       guest: { name, email: '', phone: '' },
+      source,
       arrival,
       departure: addDays(startDate, start + length),
       expectedArrivalMinutes,

@@ -1,9 +1,10 @@
 import { Card } from '@heroui/react/card';
+import { Chip } from '@heroui/react/chip';
 import { Pagination } from '@heroui/react/pagination';
 import { Table } from '@heroui/react/table';
 import { Tabs } from '@heroui/react/tabs';
 import { useState, type ComponentProps, type CSSProperties } from 'react';
-import { formatDate, formatMoney, includesNight, type StayAction } from '../../../features/reservations/preview-data';
+import { bookingSourceLabels, formatDate, formatMoney, includesNight, type StayAction } from '../../../features/reservations/preview-data';
 import { inRegisterView, registerViews, type RegisterEntry, type RegisterView } from '../../../features/reservations/register-data';
 import { canPerformReservationAction } from '../../../features/reservations/reservation-permissions';
 import type { StaffPermission } from '../../../lib/staff-permissions';
@@ -70,6 +71,7 @@ export function BookingRegister({ entries, showSamples, filters, propertyDate, v
     return (!query || entry.guestName.toLocaleLowerCase('en-PH').includes(query) || entry.reference.toLowerCase().includes(query)) &&
       (filters.bookingStatus === 'all' || entry.status === filters.bookingStatus) &&
       (filters.depositStatus === 'all' || depositStatus === filters.depositStatus) &&
+      (filters.bookingSource === 'all' || entry.source === filters.bookingSource) &&
       (!stayDate || includesNight(entry, stayDate));
   }).sort((first, second) => {
     const order = sort.column === 'guest'
@@ -166,7 +168,14 @@ export function BookingRegister({ entries, showSamples, filters, propertyDate, v
                     return (
                       <Table.Row id={entry.reference} className={styles.row}>
                         <Table.Cell className={styles.cell}>
-                          <span className={styles.guestName}>{entry.guestName}</span>
+                          <div className={styles.guestIdentity}>
+                            <span className={styles.guestName}>{entry.guestName}</span>
+                            {entry.source === 'website' ? (
+                              <Chip size="sm" variant="soft" color="accent" className={styles.websiteSource}>
+                                <Chip.Label>{bookingSourceLabels.website}</Chip.Label>
+                              </Chip>
+                            ) : null}
+                          </div>
                           <span className={queue ? styles.queueAccommodation : styles.compactAccommodation}>{entry.accommodation}</span>
                           <span className={styles.denseStatus}>
                             {queue ? <span className={queueStatus}>{overdue ?? entry.stayStatus}</span> : <BookingStatusChip status={entry.status} />}

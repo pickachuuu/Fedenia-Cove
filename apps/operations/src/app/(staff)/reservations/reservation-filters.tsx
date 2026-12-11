@@ -7,7 +7,7 @@ import { Label } from '@heroui/react/label';
 import { Popover } from '@heroui/react/popover';
 import { type CalendarDate, parseDate } from '@internationalized/date';
 import { useState } from 'react';
-import { bookingLabels, formatDate } from '../../../features/reservations/preview-data';
+import { bookingLabels, bookingSourceLabels, formatDate } from '../../../features/reservations/preview-data';
 import { StaffTableFilters, StaffTableFilterSelect } from '../staff-table-filters';
 import filterStyles from '../staff-table-filters.module.css';
 import styles from './reservations-layout.module.css';
@@ -18,11 +18,12 @@ export type ReservationFilterValues = {
   search: string;
   bookingStatus: string;
   depositStatus: string;
+  bookingSource: string;
   stayDate: CalendarDate | null;
 };
 
 export const emptyFilters: ReservationFilterValues = {
-  search: '', bookingStatus: 'all', depositStatus: 'all', stayDate: null,
+  search: '', bookingStatus: 'all', depositStatus: 'all', bookingSource: 'all', stayDate: null,
 };
 
 function StayDateFilter({ value, onChange, propertyDate }: {
@@ -84,8 +85,8 @@ export function ReservationFilters({ propertyDate, filters, onChange, queue = fa
   onChange: (filters: ReservationFilterValues) => void;
   queue?: boolean;
 }) {
-  const { search, bookingStatus, depositStatus, stayDate } = filters;
-  const hasFilters = search !== '' || bookingStatus !== 'all' || depositStatus !== 'all' || stayDate !== null;
+  const { search, bookingStatus, depositStatus, bookingSource, stayDate } = filters;
+  const hasFilters = search !== '' || bookingStatus !== 'all' || depositStatus !== 'all' || bookingSource !== 'all' || stayDate !== null;
 
   return (
     <StaffTableFilters searchLabel="Search reservations" placeholder="Guest name or reference" search={search}
@@ -97,6 +98,8 @@ export function ReservationFilters({ propertyDate, filters, onChange, queue = fa
             onChange={(value) => onChange({ ...filters, bookingStatus: value })} />
           <StaffTableFilterSelect label="Deposit status" shortLabel="Deposit" options={depositLabels} value={depositStatus}
             onChange={(value) => onChange({ ...filters, depositStatus: value })} />
+          <StaffTableFilterSelect label="Booking source" shortLabel="Source" options={bookingSourceLabels} value={bookingSource}
+            onChange={(value) => onChange({ ...filters, bookingSource: value })} />
           <StayDateFilter value={stayDate} propertyDate={propertyDate} onChange={(value) => onChange({ ...filters, stayDate: value })} />
         </>
       ) : null}

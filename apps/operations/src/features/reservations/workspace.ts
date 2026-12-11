@@ -149,7 +149,7 @@ export function createWorkspace(startDate: string, actor: string) {
         const reference = `SAMPLE-${String(reservations.length + 1).padStart(3, '0')}`;
         const status = quote.wholeResort && quote.deposit === 0 ? 'confirmed' : 'pending';
         set({ reservations: [{
-          ...quote, reference, guest, arrival, departure, expectedArrivalMinutes, partySize, status,
+          ...quote, reference, guest, source: 'staff', arrival, departure, expectedArrivalMinutes, partySize, status,
           holdUntil: status === 'pending' ? quote.holdUntil : undefined,
           deposits: [], activity: [entry('Reservation created')],
         }, ...reservations] });
