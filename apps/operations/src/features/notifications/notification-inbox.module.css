@@ -1,0 +1,156 @@
+.trigger {
+  position: relative;
+}
+
+.count {
+  position: absolute;
+  inset-block-start: 0.125rem;
+  inset-inline-end: 0.125rem;
+  display: grid;
+  min-inline-size: 1rem;
+  block-size: 1rem;
+  place-items: center;
+  padding-inline: 0.1875rem;
+  border: 1px solid var(--whitewashed);
+  border-radius: 1rem;
+  background: var(--accent);
+  color: var(--whitewashed);
+  font-size: 0.625rem;
+  font-weight: 650;
+  line-height: 1;
+}
+
+.popover {
+  inline-size: min(24rem, calc(100vw - 1.5rem));
+  max-block-size: calc(100dvh - 2rem);
+}
+
+.dialog {
+  display: flex;
+  min-block-size: 0;
+  max-block-size: inherit;
+  flex-direction: column;
+  padding: 0;
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.875rem 1rem 0.375rem;
+}
+
+.title {
+  color: var(--foreground);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.preview,
+.time {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.tabs,
+.panel {
+  display: flex;
+  min-block-size: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 0;
+}
+
+.navigation {
+  flex: none;
+  padding-inline: 1rem;
+}
+
+.tabList {
+  inline-size: 100%;
+}
+
+.list {
+  min-block-size: 0;
+  max-block-size: min(24rem, 50dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding-inline-end: 0.875rem;
+}
+
+.row + .row {
+  border-block-start: 1px solid var(--border);
+}
+
+.row[data-unread] {
+  background: var(--surface-secondary);
+}
+
+.row:has(.link:is(:hover, :focus-visible)) {
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+
+.link {
+  display: grid;
+  min-inline-size: 0;
+  flex: 1;
+  grid-template-columns: 0.5rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0.625rem;
+  padding: 0.75rem 0.25rem 0.75rem 1rem;
+  color: var(--foreground);
+  text-decoration: none;
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.dot {
+  inline-size: 0.4375rem;
+  block-size: 0.4375rem;
+  margin-block-start: 0.4375rem;
+  border-radius: 50%;
+}
+
+.row[data-unread] .dot {
+  background: var(--accent);
+}
+
+.details {
+  display: grid;
+  gap: 0.125rem;
+  overflow-wrap: anywhere;
+}
+
+.eventTitle {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.reference {
+  color: var(--foreground);
+  font-size: 0.8125rem;
+}
+
+.markRead {
+  flex: none;
+  border-color: var(--border);
+  color: var(--accent);
+}
+
+.empty {
+  padding: 2rem 1rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-align: center;
+}

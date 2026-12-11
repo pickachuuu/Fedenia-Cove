@@ -9,6 +9,7 @@ import { Tooltip } from '@heroui/react/tooltip';
 import { Typography } from '@heroui/react/typography';
 import Image from 'next/image';
 import resortImage from '../../../../website/src/assets/hero-resort-render.webp';
+import { NotificationInbox } from '../../features/notifications/notification-inbox';
 import { NewReservationIcon, useReservationPreview } from '../../features/reservations/reservation-preview';
 import { useStaffPermissions } from '../../lib/staff-permissions-context';
 import { signOut } from '../auth-actions';
@@ -81,18 +82,7 @@ export function StaffHeader({ roleLabel }: { roleLabel: string }) {
           </Dropdown>
         ) : null}
 
-        <Popover>
-          <Button isIconOnly variant="ghost" className={styles.headerButton} aria-label="Notifications">
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Zm-8 12a2 2 0 0 0 4 0" />
-            </svg>
-          </Button>
-          <Popover.Content placement="bottom end">
-            <Popover.Dialog aria-label="Notifications" className={styles.headerPopover}>
-              <p className={styles.notificationEmpty}>No notifications</p>
-            </Popover.Dialog>
-          </Popover.Content>
-        </Popover>
+        {permissions.includes('reservations.view') ? <NotificationInbox triggerClassName={styles.headerButton} /> : null}
 
         <Popover>
           <Button isIconOnly variant="ghost" className={styles.headerButton} aria-label="Profile">

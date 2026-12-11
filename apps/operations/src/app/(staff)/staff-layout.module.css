@@ -196,11 +196,6 @@
   min-inline-size: 10rem;
 }
 
-.notificationEmpty {
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-
 .profileRole {
   margin-block-end: 0.5rem;
   font-size: 0.875rem;

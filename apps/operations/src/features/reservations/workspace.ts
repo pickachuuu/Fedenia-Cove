@@ -1,5 +1,8 @@
 import { createStore } from 'zustand/vanilla';
 import {
+  reservationNotification, sampleReservationNotifications, type ReservationNotification, type ReservationNotificationEvent,
+} from '../notifications/reservation-notifications';
+import {
   amountReceived, bookingStatusChange, depositSummary, formatArrivalTime, formatMoney, isClosedBooking, nextStayAction,
   offlineDepositMessage, offlinePaymentMessage, quoteStay, remainingBalance, reservationStayChanged,
   reservationExceptions, sampleReservations, stayActivityChanges, stayStatusLabel,
@@ -11,6 +14,8 @@ export type CheckoutPayment = { amount: number; reference: string };
 export type WorkspaceState = {
   startDate: string;
   reservations: Reservation[];
+  notifications: ReservationNotification[];
+  markNotificationsRead(id?: string): void;
   loadExamples(): void;
   expireHolds(): void;
   createReservation(draft: ReservationDraft): { reference: string } | { error: string };
@@ -52,10 +57,16 @@ export function createWorkspace(startDate: string, actor: string) {
       return { ...reservation, expectedArrivalMinutes: minutes, activity: [activity, ...reservation.activity] };
     }
 
-    function update(reference: string, change: (reservation: Reservation) => Reservation) {
-      set(({ reservations }) => ({
-        reservations: reservations.map((item) => item.reference === reference ? change(item) : item),
-      }));
+    function update(reference: string, change: (reservation: Reservation) => Reservation, event?: ReservationNotificationEvent) {
+      set((state) => {
+        const existing = state.reservations.find((item) => item.reference === reference);
+        if (!existing) return state;
+        const reservation = change(existing);
+        return {
+          reservations: state.reservations.map((item) => item === existing ? reservation : item),
+          notifications: event ? [reservationNotification(reservation, event), ...state.notifications] : state.notifications,
+        };
+      });
     }
 
     function expireHolds() {
@@ -65,11 +76,16 @@ export function createWorkspace(startDate: string, actor: string) {
       if (!expired.length) return;
 
       const references = new Set(expired.map(({ reference }) => reference));
-      set({ reservations: reservations.map((item) => references.has(item.reference) ? {
-        ...item,
-        status: 'expired',
-        activity: [{ ...entry('Entire resort hold expired', [bookingStatusChange('pending', 'expired')]), actor: 'System' }, ...item.activity],
-      } : item) });
+      const activity = { ...entry('Entire resort hold expired', [bookingStatusChange('pending', 'expired')]), actor: 'System' };
+      set((state) => ({
+        reservations: reservations.map((item) => references.has(item.reference) ? {
+          ...item, status: 'expired', activity: [activity, ...item.activity],
+        } : item),
+        notifications: [
+          ...expired.map((item) => reservationNotification(item, { kind: 'hold_expired', at: activity.at })),
+          ...state.notifications,
+        ],
+      }));
     }
 
     function withPayment(reservation: Reservation, amount: number, paymentReference: string): Reservation | string {
@@ -107,7 +123,15 @@ export function createWorkspace(startDate: string, actor: string) {
       if (!reservation) return 'This reservation is no longer available.';
       const updated = withPayment(reservation, amount, paymentReference);
       if (typeof updated === 'string') return updated;
-      update(reference, () => updated);
+      update(reference, () => updated, paymentNotification(reservation, updated));
+    }
+
+    function paymentNotification(previous: Reservation, updated: Reservation): ReservationNotificationEvent | undefined {
+      const at = updated.deposits[0].at;
+      if ((depositSummary(previous).due ?? 0) > 0 && depositSummary(updated).due === 0) {
+        return { kind: 'deposit_received', at };
+      }
+      if (remainingBalance(updated) === 0) return { kind: 'balance_paid', at };
     }
 
     function recordException(reference: string, action: ReservationException) {
@@ -126,16 +150,25 @@ export function createWorkspace(startDate: string, actor: string) {
 
       const status = action === 'cancel' ? 'cancelled' : 'no_show';
       const message = action === 'cancel' ? 'Reservation cancelled' : 'Guest marked as no-show';
+      const activity = entry(message, [bookingStatusChange(reservation.status, status)]);
       update(reference, (item) => ({
-        ...item, status, activity: [entry(message, [bookingStatusChange(item.status, status)]), ...item.activity],
-      }));
+        ...item, status, activity: [activity, ...item.activity],
+      }), { kind: status, at: activity.at });
     }
 
     return {
       startDate,
       reservations: [],
+      notifications: [],
+      markNotificationsRead(id) {
+        set(({ notifications }) => ({
+          notifications: notifications.map((item) => !item.read && (id === undefined || item.id === id) ? { ...item, read: true } : item),
+        }));
+      },
       loadExamples() {
-        if (get().reservations.length === 0) set({ reservations: sampleReservations(startDate) });
+        if (get().reservations.length > 0) return;
+        const reservations = sampleReservations(startDate);
+        set({ reservations, notifications: sampleReservationNotifications(reservations) });
       },
       expireHolds,
       createReservation({ guest, arrival, departure, partySize, quantities, expectedArrivalMinutes, wholeResort }) {
@@ -148,11 +181,16 @@ export function createWorkspace(startDate: string, actor: string) {
 
         const reference = `SAMPLE-${String(reservations.length + 1).padStart(3, '0')}`;
         const status = quote.wholeResort && quote.deposit === 0 ? 'confirmed' : 'pending';
-        set({ reservations: [{
+        const activity = entry('Reservation created');
+        const reservation: Reservation = {
           ...quote, reference, guest, source: 'staff', arrival, departure, expectedArrivalMinutes, partySize, status,
           holdUntil: status === 'pending' ? quote.holdUntil : undefined,
-          deposits: [], activity: [entry('Reservation created')],
-        }, ...reservations] });
+          deposits: [], activity: [activity],
+        };
+        set((state) => ({
+          reservations: [reservation, ...reservations],
+          notifications: [reservationNotification(reservation, { kind: 'created', at: activity.at }), ...state.notifications],
+        }));
         return { reference };
       },
       updateReservation(reference, draft) {
@@ -171,6 +209,7 @@ export function createWorkspace(startDate: string, actor: string) {
         }
 
         let updated = reservation;
+        let notification: ReservationNotificationEvent | undefined;
         if (stayChanged) {
           const quote = quoteStay(draft, partySize, quantities, reservations, reservation, wholeResort);
           if ('error' in quote) return quote.error;
@@ -179,13 +218,15 @@ export function createWorkspace(startDate: string, actor: string) {
             wholeResort: quote.wholeResort, holdUntil: status === 'pending' ? quote.holdUntil : undefined };
           const changes = stayActivityChanges(reservation, updated);
           if (status !== reservation.status) changes.push(bookingStatusChange(reservation.status, status));
-          updated.activity = [entry('Stay details updated', changes), ...reservation.activity];
+          const activity = entry('Stay details updated', changes);
+          updated.activity = [activity, ...reservation.activity];
+          notification = { kind: 'changed', at: activity.at };
         }
         const previousGuest = reservation.guest;
         const guestChanged = previousGuest.name !== guest.name || previousGuest.email !== guest.email || previousGuest.phone !== guest.phone;
         if (guestChanged) updated = withGuest(updated, guest);
         if (arrivalChanged) updated = withExpectedArrival(updated, expectedArrivalMinutes);
-        if (updated !== reservation) update(reference, () => updated);
+        if (updated !== reservation) update(reference, () => updated, notification);
       },
       updateGuest(reference, guest) {
         if (!guest.name) return;
@@ -226,7 +267,7 @@ export function createWorkspace(startDate: string, actor: string) {
           ...updated,
           ...(checkingIn ? { checkedInAt: activity.at } : { checkedOutAt: activity.at }),
           activity: [activity, ...updated.activity],
-        }));
+        }), payment ? paymentNotification(reservation, updated) : undefined);
       },
       recordException,
       cancelReservation: (reference) => recordException(reference, 'cancel'),
