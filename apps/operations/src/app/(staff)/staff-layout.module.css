@@ -196,10 +196,11 @@
   min-inline-size: 10rem;
 }
 
-.profileRole {
+.profileName {
   margin-block-end: 0.5rem;
   font-size: 0.875rem;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .content {

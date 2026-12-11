@@ -16,7 +16,7 @@ import { signOut } from '../auth-actions';
 import wordmark from './fedenia-cove-wordmark.svg';
 import styles from './staff-layout.module.css';
 
-export function StaffHeader({ roleLabel }: { roleLabel: string }) {
+export function StaffHeader({ firstName }: { firstName: string | null }) {
   const { enabled, canCreate, openCreation } = useReservationPreview();
   const permissions = useStaffPermissions();
   const canCreateStaff = permissions.includes('team.view') && permissions.includes('team.create_staff');
@@ -94,7 +94,7 @@ export function StaffHeader({ roleLabel }: { roleLabel: string }) {
           </Button>
           <Popover.Content placement="bottom end">
             <Popover.Dialog aria-label="Profile" className={styles.headerPopover}>
-              <p className={styles.profileRole}>{roleLabel}</p>
+              <p className={styles.profileName}>{firstName ?? 'Profile'}</p>
               <form action={signOut}>
                 <Button type="submit" size="sm" variant="outline" fullWidth>Sign out</Button>
               </form>

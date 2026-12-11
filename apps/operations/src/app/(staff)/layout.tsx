@@ -27,7 +27,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
         </aside>
         <div className={styles.workspace}>
           <ReservationPreview enabled={previewEnabled} propertyDate={propertyDate} actor={session.actor}>
-            <StaffHeader roleLabel={session.label} />
+            <StaffHeader firstName={session.firstName} />
             <main className={styles.content}>{children}</main>
           </ReservationPreview>
         </div>

@@ -50,5 +50,12 @@ export async function getStaffSession() {
   if (error || !user) return null;
 
   const access = await checkStaffAccess(supabase, user, config.propertyId);
-  return access.role !== null ? { ...access, actor: user.email ?? user.id } : null;
+  if (access.role === null) return null;
+
+  const { first_name, given_name, full_name, name } = user.user_metadata ?? {};
+  const hasName = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
+  const givenName = [first_name, given_name].find(hasName)?.trim();
+  const fullName = [full_name, name].find(hasName)?.trim();
+  const firstName = givenName ?? fullName?.split(/\s+/u, 1)[0] ?? null;
+  return { ...access, actor: user.email ?? user.id, firstName };
 }
