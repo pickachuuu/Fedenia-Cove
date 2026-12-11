@@ -37,12 +37,13 @@
 }
 
 .viewPanel {
-  padding: 0;
+  padding: 0 var(--register-inset);
+  container: booking-register-table / inline-size;
 }
 
 .registerControls {
   flex: none;
-  padding: 0.75rem var(--register-inset);
+  padding-block: 0.75rem;
 }
 
 .viewNavigation {
@@ -109,6 +110,10 @@
 }
 
 @container booking-register (width < 20rem) {
+  .viewPanel {
+    padding-inline: 0.5rem;
+  }
+
   .viewNavigation {
     margin-inline: 0.5rem;
   }
@@ -174,16 +179,6 @@
   overflow-wrap: anywhere;
 }
 
-.column:first-child,
-.cell:first-child {
-  padding-inline-start: var(--register-inset);
-}
-
-.column:last-child,
-.cell:last-child {
-  padding-inline-end: var(--register-inset);
-}
-
 .column {
   padding-block: 0.625rem;
   border-block-end: 1px solid var(--register-rule);
@@ -229,18 +224,18 @@
 .column.queueBalanceColumn { inline-size: 7.5rem; }
 .column.queueActionColumn { inline-size: 11.25rem; }
 
-@container booking-register (width >= 39rem) {
+@container booking-register-table (width >= 39rem) {
   .tableContent[data-queue] .guestColumn { inline-size: auto; }
   .tableContent[data-queue] .stayColumn { inline-size: 12rem; }
 }
 
-@container booking-register (width >= 52rem) {
+@container booking-register-table (width >= 52rem) {
   .tableContent[data-queue] .guestColumn { inline-size: 24%; }
   .tableContent[data-queue] .stayColumn { inline-size: 22%; }
   .tableContent[data-queue] .column.accommodationColumn { inline-size: auto; }
 }
 
-@container booking-register (width < 52rem) {
+@container booking-register-table (width < 52rem) {
   .tableContent[data-queue] .accommodationColumn {
     display: none;
   }
@@ -332,7 +327,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding: 0.625rem var(--register-inset);
+  padding: 0.625rem;
   border-block-start: 1px solid var(--register-rule);
 }
 
@@ -353,7 +348,7 @@
   }
 }
 
-@container booking-register (width < 39rem) {
+@container booking-register-table (width < 39rem) {
   .scroll {
     --register-row-rem: 9.75;
   }
@@ -364,11 +359,6 @@
 
   .guestColumn { inline-size: 54%; }
   .stayColumn { inline-size: 46%; }
-
-  .column:nth-child(2),
-  .cell:nth-child(2) {
-    padding-inline-end: var(--register-inset);
-  }
 
   .compactAccommodation {
     display: block;
@@ -384,7 +374,7 @@
   }
 }
 
-@container booking-register (width < 20rem) {
+@container booking-register-table (width < 20rem) {
   .scroll {
     --register-row-rem: 11;
   }
