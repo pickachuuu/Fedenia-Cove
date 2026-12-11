@@ -7,6 +7,7 @@ import { requireStaffSession } from '../../lib/require-staff-session';
 import { StaffPermissionsProvider } from '../../lib/staff-permissions-context';
 import { StaffHeader } from './staff-header';
 import { StaffNavigation } from './staff-navigation';
+import { StaffToasts } from './staff-toasts';
 import styles from './staff-layout.module.css';
 
 export default async function StaffLayout({ children }: { children: ReactNode }) {
@@ -16,6 +17,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
 
   return (
     <StaffPermissionsProvider permissions={session.permissions}>
+      <StaffToasts />
       <div className={styles.layout}>
         <aside className={styles.sidebar}>
           <div className={styles.brand}>

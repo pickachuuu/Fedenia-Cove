@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@heroui/react/button';
-import { Toast, toast } from '@heroui/react/toast';
+import { toast } from '@heroui/react/toast';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useStore } from 'zustand';
@@ -94,7 +94,6 @@ export function ReservationPreview({ children, enabled, propertyDate, actor }: {
   return (
     <ReservationPreviewContext.Provider value={preview}>
       {children}
-      {enabled ? <Toast.Provider /> : null}
       {enabled && canCreate && isOpen ? (
         <NewReservationDialog
           propertyDate={propertyDate}
