@@ -2,8 +2,26 @@
   align-content: start;
 }
 
+.board > :is(.employees, .invite, .invitations) {
+  box-shadow: var(--staff-card-shadow);
+}
+
 .employees {
   --tile-min-size: 16rem;
+}
+
+.employeeColumn {
+  inline-size: 47%;
+}
+
+.employeeStatusColumn {
+  inline-size: 5.75rem;
+}
+
+@container staff-page (max-width: 27rem) {
+  .employeeColumn {
+    inline-size: 40%;
+  }
 }
 
 .inviteForm {
@@ -17,8 +35,8 @@
   overflow-wrap: anywhere;
 }
 
-.roleDisclosure {
-  border-block-start: 1px solid var(--border);
+.invite:has(> .roleDisclosure) {
+  padding-block-end: 0.5rem;
 }
 
 .roleTrigger {
@@ -34,7 +52,7 @@
 }
 
 .roleBody {
-  padding: 0.5rem 0 0;
+  padding: 0.5rem 0 0.75rem;
 }
 
 .rolesLayout,
