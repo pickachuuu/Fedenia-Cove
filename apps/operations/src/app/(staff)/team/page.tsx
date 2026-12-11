@@ -4,9 +4,9 @@ import type { Team } from '../../../features/team/types';
 import { requireStaffPage } from '../../../lib/require-staff-session';
 import { staffRoleLabels } from '../../../lib/staff-permissions';
 import page from '../staff-page.module.css';
-import { StaffTile } from '../staff-tile';
 import { EmployeesTable } from './employees-table';
 import { InviteStaffTile } from './invite-staff-tile';
+import { PendingInvitationsTile } from './pending-invitations-tile';
 import { StaffRoleControls } from './staff-role-controls';
 import styles from './team-layout.module.css';
 
@@ -36,7 +36,7 @@ export default async function TeamPage() {
             ) : null}
           </InviteStaffTile>
         ) : null}
-        <StaffTile label="Pending invitations" className={styles.invitations} />
+        <PendingInvitationsTile invitations={team?.invitations ?? []} roles={inviteRoles} unavailable={Boolean(error)} />
       </div>
     </section>
   );

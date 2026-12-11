@@ -15,8 +15,9 @@ export type TeamInvitation = {
   id: string;
   email: string;
   role: StaffRole;
-  status: 'unsent' | 'accepted' | 'cancelled';
+  status: 'not_sent' | 'email_sent' | 'setup_started';
   createdAt: string;
+  sentAt: string | null;
 };
 
 export type Team = { members: TeamMember[]; invitations: TeamInvitation[]; roles: StaffRoleDefinition[] };

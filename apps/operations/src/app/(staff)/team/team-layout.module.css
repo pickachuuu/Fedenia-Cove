@@ -29,6 +29,29 @@
   gap: 0.875rem;
 }
 
+.invitationList {
+  border-block-start: 1px solid var(--border);
+}
+
+.invitationRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.625rem;
+  padding-block: 0.75rem;
+  font-size: 0.8125rem;
+}
+
+.invitationRow + .invitationRow {
+  border-block-start: 1px solid var(--border);
+}
+
+.invitationDetails {
+  display: grid;
+  gap: 0.125rem;
+  overflow-wrap: anywhere;
+}
+
 .inviteFeedback {
   color: var(--foreground);
   font-size: 0.875rem;

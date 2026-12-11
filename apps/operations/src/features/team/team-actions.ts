@@ -16,7 +16,8 @@ async function commitTeam<T>(change: TeamAction) {
   }
 
   const result = await invokeTeam<T>('team-update', change);
-  if ('data' in result) revalidatePath('/team');
+  // Sending can leave a pending record when the mail provider rejects the request.
+  if ('data' in result || change.action === 'send_invitation') revalidatePath('/team');
   return result;
 }
 
