@@ -22,7 +22,12 @@ async function commitTeam<T>(change: TeamAction) {
 
 export async function updateTeam(change: Exclude<TeamAction, SaveRole>): Promise<string | null> {
   const result = await commitTeam<{ ok: true }>(change);
-  return 'error' in result ? result.error : null;
+  if (!('error' in result)) return null;
+  // Older Team deployments treat new invite requests as record updates.
+  if (change.action === 'send_invitation' && result.error === 'Choose a valid team record.') {
+    return 'Staff invitations are unavailable until the Team backend is updated.';
+  }
+  return result.error;
 }
 
 export async function saveTeamRole(change: Omit<SaveRole, 'action'>) {

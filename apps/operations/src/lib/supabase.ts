@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { createServerClient, type CookieMethodsServer, type CookieOptions } from '@supabase/ssr';
+import { createClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
 
 export function getAuthConfig() {
@@ -34,6 +35,13 @@ const cookieOptions: CookieOptions = {
 };
 
 export const fetchUncached: typeof fetch = (input, init) => fetch(input, { ...init, cache: 'no-store' });
+
+export function createTransientAuthClient(config: AuthConfig) {
+  return createClient(config.url, config.key, {
+    global: { fetch: fetchUncached },
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+}
 
 export function createSessionClient(config: AuthConfig, cookieMethods: CookieMethodsServer, signal?: AbortSignal) {
   return createServerClient(config.url, config.key, {

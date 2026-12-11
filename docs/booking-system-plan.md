@@ -42,6 +42,8 @@ The resort designates the first Resort Admin during setup. Everyone uses the sam
 
 Support self-service password recovery for invited admins and employees. Supabase Auth handles the reset flow. Use Resend for recovery email delivery when authentication is connected. Resort Admins can help staff who lose access to their account email.
 
+For staff onboarding, set the Supabase Auth Site URL to the Operations portal origin without a trailing slash. Install the [staff invite template](../supabase/templates/staff-invite.html) as the hosted **Invite user** email template and configure the Auth SMTP sender. Deploy the onboarding migration and Operations page before enabling the updated `team-update` function. The invited employee chooses their full name and password before the invitation becomes an active membership.
+
 ## Edge Functions and database responsibilities
 
 - **Operations** uses Zustand for local workflow state where needed and TanStack Query for data from Edge Functions.

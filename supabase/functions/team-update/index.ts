@@ -1,6 +1,6 @@
 import { isEditableStaffPermission, isStaffRole, type StaffRoleDefinition } from '../_shared/staff-permissions.ts';
 import { readRoster, TeamError, teamEndpoint, uuidPattern } from '../_shared/team.ts';
-import { staffPasswordMinLength, teamActionPermissions, type TeamAction } from '../_shared/team-types.ts';
+import { teamActionPermissions, type TeamAction } from '../_shared/team-types.ts';
 
 function parseAction(body: unknown): TeamAction {
   if (!body || typeof body !== 'object') throw new TeamError(400, 'Enter a valid team action.');
@@ -22,24 +22,16 @@ function parseAction(body: unknown): TeamAction {
     throw new TeamError(400, 'Choose a valid role to edit.');
   }
 
-  if (action === 'save_invitation' || action === 'create_staff_account') {
+  if (action === 'send_invitation') {
     const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
     if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       throw new TeamError(400, 'Enter a valid email address.');
     }
     if (!validRole) throw new TeamError(400, 'Choose a valid staff role.');
-    if (action === 'save_invitation') return { action, email, role };
-
-    const name = typeof input.name === 'string' ? input.name.trim() : '';
-    const { password } = input;
-    if (!name || name.length > 120) throw new TeamError(400, 'Enter a full name of up to 120 characters.');
-    if (typeof password !== 'string' || password.length < staffPasswordMinLength || !password.trim()) {
-      throw new TeamError(400, `Use a password of at least ${staffPasswordMinLength} characters.`);
-    }
-    if (new TextEncoder().encode(password).length > 72) {
-      throw new TeamError(400, 'Use a shorter password. The limit is 72 bytes.');
-    }
-    return { action, name, email, role, password };
+    return { action, email, role };
+  }
+  if (action !== 'cancel_invitation' && action !== 'change_role' && action !== 'set_access') {
+    throw new TeamError(400, 'Enter a valid team action.');
   }
   if (typeof id !== 'string' || !uuidPattern.test(id)) {
     throw new TeamError(400, 'Choose a valid team record.');
@@ -83,48 +75,48 @@ Deno.serve(teamEndpoint(async (request, { admin, propertyId, actorId, permission
     if (!role) throw new TeamError(400, 'Choose a role for this resort.');
   }
 
-  if (change.action === 'create_staff_account') {
-    const { error: accessError } = await admin.rpc('authorize_staff_account_creation', {
+  if (change.action === 'send_invitation') {
+    const members = await readRoster(admin, propertyId);
+    if (members.some(({ email }) => email?.trim().toLowerCase() === change.email)) {
+      throw new TeamError(409, 'This email already belongs to a team member.');
+    }
+
+    const { error: saveError } = await admin.rpc('update_team', {
       p_property_id: propertyId,
       p_actor_id: actorId,
+      p_action: 'save_invitation',
+      p_email: change.email,
+      p_role: change.role,
     });
-    if (accessError?.code === 'PT403') throw new TeamError(403, 'Resort Admin access is required.');
-    if (accessError) throw accessError;
+    if (saveError?.code === 'PT409') {
+      const { data: pending, error } = await admin.from('staff_invitations').select('role')
+        .eq('property_id', propertyId).eq('email', change.email).eq('status', 'unsent').maybeSingle();
+      if (error) throw error;
+      if (!pending || pending.role !== change.role) throw new TeamError(409, 'Use the role on the existing invitation to resend it.');
+    } else if (saveError) {
+      throwTeamDatabaseError(saveError);
+    }
 
-    const { error } = await admin.auth.admin.createUser({
-      email: change.email,
-      password: change.password,
-      email_confirm: true,
-      user_metadata: { full_name: change.name },
-      app_metadata: {
-        operations_staff_creation: { property_id: propertyId, actor_id: actorId, role: change.role },
-      },
-    });
+    const { error } = await admin.auth.admin.inviteUserByEmail(change.email);
     if (error?.code === 'email_exists' || error?.code === 'user_already_exists') {
       throw new TeamError(409, 'An account already uses this email address.');
     }
-    if (error?.code === 'weak_password') {
-      throw new TeamError(400, 'Choose a stronger password for this staff account.');
-    }
     if (error?.code === 'validation_failed' || error?.code === 'email_address_invalid') {
-      throw new TeamError(400, 'Check the email address and password before trying again.');
+      throw new TeamError(400, 'Check the email address before trying again.');
     }
-    if (error) throw error;
+    if (error?.status === 429) throw new TeamError(429, 'Wait a moment before sending another invitation.');
+    if (error) {
+      console.error('Staff invitation delivery failed', { code: error.code, status: error.status });
+      throw new TeamError(502, 'The invitation email could not be sent. Try again with the same email and role.');
+    }
     return { ok: true };
   }
 
-  if (change.action === 'save_invitation') {
-    const members = await readRoster(admin, propertyId);
-    if (members.some(({ email }) => email?.trim().toLowerCase() === change.email)) {
-      throw new TeamError(409, 'This email already belongs to a team member. Manage access in Team members.');
-    }
-  }
   const { error } = await admin.rpc('update_team', {
     p_property_id: propertyId,
     p_actor_id: actorId,
     p_action: change.action,
     p_target_id: 'id' in change ? change.id : null,
-    p_email: 'email' in change ? change.email : null,
     p_role: 'role' in change ? change.role : null,
     p_active: 'isActive' in change ? change.isActive : null,
   });

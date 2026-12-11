@@ -1,9 +1,9 @@
 'use server';
 
-import { createClient, isAuthRetryableFetchError } from '@supabase/supabase-js';
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { redirect } from 'next/navigation';
 import { checkStaffAccess } from '../lib/staff-session';
-import { clearSessionCookies, createRequestClient, fetchUncached, getAuthConfig } from '../lib/supabase';
+import { clearSessionCookies, createRequestClient, createTransientAuthClient, getAuthConfig } from '../lib/supabase';
 
 const signInFailure = 'Check your staff email and password. Contact your resort admin if you still can’t sign in.';
 const serviceUnavailable = 'The sign-in service is temporarily unavailable. Try again in a moment.';
@@ -23,10 +23,7 @@ export async function signIn(_previousState: string | null, formData: FormData) 
   if (!config) return 'Sign-in is temporarily unavailable. Please contact your resort admin.';
 
   // Keep the password session in memory until the staff authorization check succeeds.
-  const supabase = createClient(config.url, config.key, {
-    global: { fetch: fetchUncached },
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
+  const supabase = createTransientAuthClient(config);
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
     if (error.status === 429) return 'Too many sign-in attempts. Wait a moment and try again.';
