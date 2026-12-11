@@ -135,7 +135,7 @@
   scroll-margin-block-start: 5.25rem;
 }
 
-.guestFilter {
+.bookingFilter {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

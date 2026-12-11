@@ -10,7 +10,7 @@ import { ReservationOperation } from '../../../features/reservations/reservation
 import { canPerformReservationAction } from '../../../features/reservations/reservation-permissions';
 import { NewReservationButton, useReservationPreview } from '../../../features/reservations/reservation-preview';
 import { useStaffPermissions } from '../../../lib/staff-permissions-context';
-import { allAccommodations, categoryFilters, daysInWeek, matchesCalendarGuest, weekBeginning } from '../calendar/availability-data';
+import { allAccommodations, categoryFilters, daysInWeek, matchesCalendarBooking, weekBeginning, type CalendarBookingFilter } from '../calendar/availability-data';
 import { WeeklyAvailability } from '../calendar/weekly-availability';
 import { useStaffPanelMotion } from '../use-staff-panel-motion';
 import { BookingRegister, type QueueAction } from './booking-register';
@@ -39,9 +39,9 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
   const weekStart = requestedWeek ?? weekBeginning(initialBooking && !isClosedBooking(initialBooking.status) ? initialBooking.arrival : propertyDate);
   const [accommodation, setAccommodation] = useState(allAccommodations.id);
   const [selectedReference, setSelectedReference] = useState<string | null>(initialReference ?? null);
-  const [calendarGuestReference, setCalendarGuestReference] = useState<string>();
-  const calendarGuest = canViewRegister && calendarGuestReference
-    ? reservations.find(({ reference }) => reference === calendarGuestReference)?.guest : undefined;
+  const [calendarFilter, setCalendarFilter] = useState<{ kind: CalendarBookingFilter['kind']; reference: string }>();
+  const filterBooking = canViewRegister && calendarFilter ? reservations.find(({ reference }) => reference === calendarFilter.reference) : undefined;
+  const bookingFilter = calendarFilter && filterBooking ? { kind: calendarFilter.kind, booking: filterBooking } : undefined;
   const [calendarTarget, setCalendarTarget] = useState<{ reference: string }>();
   const [editingReservation, setEditingReservation] = useState<Reservation>();
   const [operation, setOperation] = useState<Operation>();
@@ -74,12 +74,17 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
     if (focus) setCalendarTarget({ reference });
   }
 
-  function changeTab(tab: 'register' | 'calendar', focusBooking = false) {
+  function changeTab(tab: 'register' | 'calendar', showStayOnly = false) {
     if (tab === activeTab) return;
 
     if (tab === 'calendar' && selectedReservation && !isClosedBooking(selectedReservation.status)) {
-      if (calendarGuest && !matchesCalendarGuest(calendarGuest, selectedReservation.guest)) setCalendarGuestReference(undefined);
-      revealCalendarBooking(selectedReservation, focusBooking);
+      if (showStayOnly) {
+        setCalendarFilter({ kind: 'stay', reference: selectedReservation.reference });
+        setAccommodation(allAccommodations.id);
+      } else if (bookingFilter && !matchesCalendarBooking(bookingFilter, selectedReservation)) {
+        setCalendarFilter(undefined);
+      }
+      revealCalendarBooking(selectedReservation, showStayOnly);
     }
     if (tab === 'register' && selectedReservation) setCurrentPage(undefined);
 
@@ -154,14 +159,14 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
     prepareRegisterForCalendarSelection(reference);
     capturePanels();
     setSelectedReference(reference);
-    setCalendarGuestReference(reference);
+    setCalendarFilter({ kind: 'guest', reference });
     setAccommodation(allAccommodations.id);
     revealCalendarBooking(booking, true);
   }
 
-  function clearCalendarGuest() {
+  function clearCalendarBookingFilter() {
     capturePanels();
-    setCalendarGuestReference(undefined);
+    setCalendarFilter(undefined);
   }
 
   function closeDetails() {
@@ -220,7 +225,7 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
           onWeekChange={changeCalendarWeek} onAccommodationChange={changeAccommodation}
           selectedReference={selectedReservation?.reference ?? null} onSelect={canViewRegister ? selectCalendarReservation : undefined}
           onFindBooking={canViewRegister ? findCalendarBooking : undefined}
-          guestFilter={calendarGuest ? { guest: calendarGuest, onClear: clearCalendarGuest } : undefined} />
+          bookingFilter={bookingFilter} onClearBookingFilter={clearCalendarBookingFilter} />
       ) : (
         <BookingRegister entries={entries} showSamples={enabled} filters={filters} propertyDate={propertyDate}
           view={view} onViewChange={changeView} onFiltersChange={changeFilters} onQueueAction={openQueueOperation}

@@ -4,11 +4,11 @@ import { Button } from '@heroui/react/button';
 import { Card } from '@heroui/react/card';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useStore } from 'zustand';
-import { bookingLabels, compactAccommodationName, formatDate, type Guest } from '../../../features/reservations/preview-data';
+import { bookingLabels, compactAccommodationName, formatDate } from '../../../features/reservations/preview-data';
 import { useReservationPreview } from '../../../features/reservations/reservation-preview';
 import layout from '../staff-page.module.css';
 import { availableStaffPanelHeight } from '../staff-viewport';
-import { allAccommodations, categoryFilters, daysInWeek, weeklyAvailability, type BookingBar } from './availability-data';
+import { allAccommodations, categoryFilters, daysInWeek, weeklyAvailability, type BookingBar, type CalendarBookingFilter } from './availability-data';
 import { CalendarControls } from './calendar-controls';
 import styles from './calendar-layout.module.css';
 
@@ -55,7 +55,7 @@ function ReservationBar({ booking, accommodation, selected, onSelect }: {
   );
 }
 
-export function WeeklyAvailability({ propertyDate, weekStart, accommodation, onWeekChange, onAccommodationChange, selectedReference, onSelect, onFindBooking, guestFilter }: {
+export function WeeklyAvailability({ propertyDate, weekStart, accommodation, onWeekChange, onAccommodationChange, selectedReference, onSelect, onFindBooking, bookingFilter, onClearBookingFilter }: {
   propertyDate: string;
   weekStart: string;
   accommodation: string;
@@ -64,16 +64,17 @@ export function WeeklyAvailability({ propertyDate, weekStart, accommodation, onW
   selectedReference: string | null;
   onSelect?(reference: string, moveFocus: boolean): void;
   onFindBooking?(reference: string): void;
-  guestFilter?: { guest: Guest; onClear(): void };
+  bookingFilter?: CalendarBookingFilter;
+  onClearBookingFilter(): void;
 }) {
   const cardRef = useRef<HTMLDivElement>(null);
   const { enabled, workspace } = useReservationPreview();
   const reservations = useStore(workspace, (state) => state.reservations);
-  const guest = guestFilter?.guest;
-  const { dates, rows } = useMemo(() => weeklyAvailability(weekStart, reservations, guest), [weekStart, reservations, guest]);
+  const { dates, rows } = useMemo(() => weeklyAvailability(weekStart, reservations, bookingFilter), [weekStart, reservations, bookingFilter]);
   const category = categoryFilters.find(({ id }) => id === accommodation);
-  const visibleRows = rows.filter(({ type, bookings }) => (!guest || bookings.length > 0) &&
+  const visibleRows = rows.filter(({ type, bookings }) => (!bookingFilter || bookings.length > 0) &&
     (accommodation === allAccommodations.id || (category ? category.typeIds.has(type.id) : type.id === accommodation)));
+  const showingStay = bookingFilter?.kind === 'stay';
 
   useLayoutEffect(() => {
     const card = cardRef.current;
@@ -95,10 +96,12 @@ export function WeeklyAvailability({ propertyDate, weekStart, accommodation, onW
       <span className={layout.panelSurface} aria-hidden="true" />
       <div className={styles.toolbar}>
         <h2 id="weekly-availability-heading" tabIndex={-1}>Weekly availability</h2>
-        {guestFilter ? (
-          <div className={styles.guestFilter}>
-            <span role="status">Bookings for {guestFilter.guest.name}</span>
-            <Button size="sm" variant="ghost" aria-label="Clear guest filter" onPress={guestFilter.onClear}>Clear</Button>
+        {bookingFilter ? (
+          <div className={styles.bookingFilter}>
+            <span role="status">{showingStay
+              ? `${bookingFilter.booking.guest.name} · ${bookingFilter.booking.reference}`
+              : `Bookings for ${bookingFilter.booking.guest.name}`}</span>
+            <Button size="sm" variant="ghost" aria-label={showingStay ? 'Clear stay filter' : 'Clear guest filter'} onPress={onClearBookingFilter}>Clear</Button>
           </div>
         ) : null}
       </div>
@@ -154,7 +157,7 @@ export function WeeklyAvailability({ propertyDate, weekStart, accommodation, onW
                               selected={booking.reservation.reference === selectedReference} onSelect={onSelect} />
                           ))}
                         </div>
-                        {soldOut.length > 0 ? (
+                        {!showingStay && soldOut.length > 0 ? (
                           <div className={styles.soldOutBands} aria-hidden="true">
                             {soldOut.map(({ start, end }) => (
                               <span key={start} className={styles.soldOutBand}

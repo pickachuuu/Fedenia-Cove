@@ -40,6 +40,15 @@ export function matchesCalendarGuest(first: Guest, second: Guest) {
   return !contacts.length || contacts.some(([left, right]) => left === right);
 }
 
+export type CalendarBookingFilter = {
+  kind: 'guest' | 'stay';
+  booking: Pick<Reservation, 'reference' | 'guest'>;
+};
+
+export function matchesCalendarBooking(filter: CalendarBookingFilter, booking: Reservation) {
+  return filter.kind === 'stay' ? filter.booking.reference === booking.reference : matchesCalendarGuest(filter.booking.guest, booking.guest);
+}
+
 export type BookingBar = {
   reservation: Reservation;
   units: number;
@@ -61,7 +70,7 @@ function soldOutRanges(availability: number[]) {
   return ranges;
 }
 
-export function weeklyAvailability(weekStart: string, reservations: Reservation[], guestFilter?: Guest) {
+export function weeklyAvailability(weekStart: string, reservations: Reservation[], bookingFilter?: CalendarBookingFilter) {
   const weekEnd = addDays(weekStart, daysInWeek);
   const dates = Array.from({ length: daysInWeek }, (_, day) => addDays(weekStart, day));
   const stays = reservations
@@ -87,7 +96,7 @@ export function weeklyAvailability(weekStart: string, reservations: Reservation[
       const units = stay.reservation.wholeResort ? type.capacity : quantities[type.id] ?? 0;
       if (!units) continue;
       bookingsForType.push(stay.reservation);
-      if (guestFilter && !matchesCalendarGuest(guestFilter, stay.reservation.guest)) continue;
+      if (bookingFilter && !matchesCalendarBooking(bookingFilter, stay.reservation)) continue;
 
       // A booking can use a lane again on the previous booking's checkout date.
       const freeLane = laneCheckouts.findIndex((checkout) => checkout <= stay.firstNight);
