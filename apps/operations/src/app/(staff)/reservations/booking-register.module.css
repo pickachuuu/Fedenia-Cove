@@ -1,7 +1,6 @@
 .card {
   --tile-min-size: 0;
   --register-inset: clamp(1rem, 1.75vw, 1.625rem);
-  --register-rule: color-mix(in srgb, var(--foreground) 12%, var(--surface));
   --register-hover: color-mix(in srgb, var(--foreground) 2%, var(--surface));
   align-self: start;
   block-size: var(--register-height, auto);
@@ -19,11 +18,12 @@
   padding: var(--register-inset) var(--register-inset) 0.75rem;
 }
 
-.sampleLabel,
+.sampleLabel {
+  composes: secondary from "../staff-table.module.css";
+}
+
 .secondary {
-  color: var(--muted);
-  font-size: 0.75rem;
-  font-weight: 400;
+  composes: secondary from "../staff-table.module.css";
 }
 
 .views,
@@ -144,54 +144,20 @@
 }
 
 .table {
-  display: flex;
-  min-block-size: 0;
-  min-inline-size: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 0;
-  padding: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  overflow: visible;
+  composes: table from "../staff-table.module.css";
 }
 
 .scroll {
-  --register-heading-height: 2.25rem;
-  min-block-size: 0;
-  flex: 1;
-  border-radius: 0;
-  overflow: visible;
+  composes: scroll from "../staff-table.module.css";
   container: register-rows / size;
 }
 
 .tableContent {
-  inline-size: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-}
-
-.column,
-.cell {
-  padding-inline: 0.625rem;
-  border-radius: 0;
-  text-align: start;
-  overflow-wrap: anywhere;
+  composes: content from "../staff-table.module.css";
 }
 
 .column {
-  block-size: var(--register-heading-height);
-  padding-block: 0.25rem;
-  border-block-end: 1px solid var(--register-rule);
-  background: var(--santorini-blue);
-  color: var(--whitewashed);
-  font-size: 0.75rem;
-  font-weight: 550;
-}
-
-.column::after {
-  content: none;
+  composes: column from "../staff-table.module.css";
 }
 
 .column:is([aria-sort="ascending"], [aria-sort="descending"]) {
@@ -260,25 +226,17 @@
 }
 
 .cell {
-  padding-block: 0.6875rem;
-  border: 0;
-  color: var(--foreground);
-  font-size: 0.8125rem;
-  line-height: 1.45;
-  vertical-align: top;
+  composes: cell from "../staff-table.module.css";
 }
 
 .tableContent[data-queue] .cell {
   padding-block: 0.5625rem;
 }
 
-.row + .row .cell {
-  border-block-start: 1px solid var(--register-rule);
-}
-
 .row {
+  composes: row from "../staff-table.module.css";
   /* Divide the space below the column headings into a full page of row slots. */
-  block-size: max(0px, calc((100cqh - var(--register-heading-height) - 1px) / var(--register-page-size)));
+  block-size: max(0px, calc((100cqh - var(--staff-table-heading-height) - 1px) / var(--register-page-size)));
   cursor: pointer;
 }
 
@@ -294,7 +252,10 @@
   color: var(--accent);
 }
 
-.guestName,
+.guestName {
+  composes: primary from "../staff-table.module.css";
+}
+
 .date {
   display: block;
 }
@@ -308,7 +269,6 @@
   white-space: nowrap;
 }
 
-.guestName,
 .amount {
   font-weight: 550;
 }
@@ -332,7 +292,7 @@
   justify-content: space-between;
   gap: 0.5rem;
   padding: 0.625rem;
-  border-block-start: 1px solid var(--register-rule);
+  border-block-start: 1px solid var(--staff-table-rule);
 }
 
 .pagination {
@@ -340,16 +300,8 @@
 }
 
 .empty {
-  padding: 2rem var(--register-inset);
-  color: var(--muted);
-  font-size: 0.875rem;
-  text-align: center;
-}
-
-@container staff-page (min-width: 46rem) {
-  .cell {
-    vertical-align: middle;
-  }
+  composes: empty from "../staff-table.module.css";
+  --staff-table-empty-inset: var(--register-inset);
 }
 
 @container booking-register-table (width < 39rem) {
@@ -393,7 +345,7 @@
 }
 
 @container register-rows (height < 37rem) {
-  .cell,
+  .tableContent .cell,
   .tableContent[data-queue] .cell {
     padding-block: 0.125rem;
     line-height: 1.25;
@@ -436,7 +388,7 @@
 }
 
 @container register-rows (height < 27rem) {
-  .cell,
+  .tableContent .cell,
   .tableContent[data-queue] .cell {
     padding-block: 0;
   }

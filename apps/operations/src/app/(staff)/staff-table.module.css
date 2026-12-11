@@ -1,0 +1,87 @@
+.table {
+  --staff-table-heading-height: 2.25rem;
+  --staff-table-rule: color-mix(in srgb, var(--foreground) 12%, var(--surface));
+  display: flex;
+  min-block-size: 0;
+  min-inline-size: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.scroll {
+  min-block-size: 0;
+  flex: 1;
+  border-radius: 0;
+  overflow: visible;
+}
+
+.content {
+  inline-size: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.column,
+.cell {
+  padding-inline: 0.625rem;
+  border-radius: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.column {
+  block-size: var(--staff-table-heading-height);
+  padding-block: 0.25rem;
+  border-block-end: 1px solid var(--staff-table-rule);
+  background: var(--santorini-blue);
+  color: var(--whitewashed);
+  font-size: 0.75rem;
+  font-weight: 550;
+}
+
+.column::after {
+  content: none;
+}
+
+.cell {
+  padding-block: 0.6875rem;
+  border: 0;
+  color: var(--foreground);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  vertical-align: top;
+}
+
+.row + .row .cell {
+  border-block-start: 1px solid var(--staff-table-rule);
+}
+
+.primary {
+  display: block;
+  font-weight: 550;
+}
+
+.secondary {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.empty {
+  padding: 2rem var(--staff-table-empty-inset, 1rem);
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+@container staff-page (min-width: 46rem) {
+  .cell {
+    vertical-align: middle;
+  }
+}

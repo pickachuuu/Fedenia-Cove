@@ -1,0 +1,125 @@
+.toolbar,
+.filters {
+  display: flex;
+  min-inline-size: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.toolbar {
+  container: staff-table-filters / inline-size;
+}
+
+.search {
+  min-inline-size: 0;
+  flex: 1 1 14rem;
+}
+
+.searchControl,
+.filterButton,
+.clearFilters {
+  min-block-size: 2.75rem;
+  border-radius: var(--field-radius);
+}
+
+.searchControl,
+.filterButton {
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+.filter {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.filterButton {
+  inline-size: auto;
+  max-inline-size: 100%;
+  align-items: center;
+  gap: 0.5rem;
+  padding-inline: 0.75rem;
+  color: var(--foreground);
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.filterButton[data-filtered] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.filterValue {
+  min-inline-size: 0;
+  overflow: hidden;
+  font-size: inherit;
+  line-height: inherit;
+  text-overflow: ellipsis;
+}
+
+.filterIndicator {
+  position: static;
+  flex: none;
+  margin: 0;
+  translate: none;
+  transform: none;
+}
+
+.shortFilterLabel {
+  display: none;
+}
+
+.filterButton:is([data-hovered], [data-open]) {
+  background: var(--surface-secondary);
+}
+
+.searchControl:focus-within,
+.filterButton:is(:focus-visible, [data-focus-visible]) {
+  border-color: var(--focus);
+}
+
+.clearFilters {
+  padding-inline: 0.625rem;
+  color: var(--accent);
+}
+
+@container staff-table-filters (width < 31rem) {
+  .search {
+    flex-basis: 100%;
+  }
+
+  .filters {
+    inline-size: 100%;
+  }
+
+  .filter,
+  .filters > .filterButton {
+    flex: 1 1 auto;
+  }
+
+  .filterButton {
+    inline-size: 100%;
+    gap: 0.25rem;
+    padding-inline: 0.5rem;
+    font-size: 0.8125rem;
+  }
+
+  .filters > .filterButton {
+    inline-size: auto;
+  }
+
+  .filterIndicator {
+    inline-size: 0.8125rem;
+    block-size: 0.8125rem;
+  }
+
+  .filterLabel {
+    display: none;
+  }
+
+  .shortFilterLabel {
+    display: inline;
+  }
+}
