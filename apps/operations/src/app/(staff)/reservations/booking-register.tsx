@@ -2,7 +2,7 @@ import { Card } from '@heroui/react/card';
 import { Pagination } from '@heroui/react/pagination';
 import { Table } from '@heroui/react/table';
 import { Tabs } from '@heroui/react/tabs';
-import { useState, type ComponentProps } from 'react';
+import { useState, type ComponentProps, type CSSProperties } from 'react';
 import { formatDate, formatMoney, includesNight, type StayAction } from '../../../features/reservations/preview-data';
 import { inRegisterView, registerViews, type RegisterEntry, type RegisterView } from '../../../features/reservations/register-data';
 import { canPerformReservationAction } from '../../../features/reservations/reservation-permissions';
@@ -14,12 +14,13 @@ import { BookingStatusChip } from './booking-status-chip';
 import { ReservationActionButton } from './reservation-action-button';
 import { ReservationFilters, type ReservationFilterValues } from './reservation-filters';
 import board from './reservations-layout.module.css';
-import { useRegisterPagination } from './use-register-pagination';
+import { useRegisterHeight } from './use-register-height';
 
 type RegisterSort = NonNullable<ComponentProps<typeof Table.Content>['sortDescriptor']>;
 export type QueueAction = StayAction | 'payment';
 
 const emptyQueue = { arrivals: 'No arrivals due.', 'in-house': 'No guests are checked in.', departures: 'No departures due.' };
+const pageSize = 8;
 
 function Deposit({ due }: { due: number | null }) {
   if (due === null) return <><span aria-hidden="true">—</span><span className="sr-only">Not applicable</span></>;
@@ -55,7 +56,7 @@ export function BookingRegister({ entries, showSamples, filters, propertyDate, v
   onSelectionChange: (reference: string | null) => void;
 }) {
   const permissions = useStaffPermissions();
-  const { cardRef, scrollRef, pageSize } = useRegisterPagination(view);
+  const cardRef = useRegisterHeight();
   const [sort, setSort] = useState<RegisterSort>({ column: 'arrival', direction: 'ascending' });
   const query = filters.search.trim().toLocaleLowerCase('en-PH');
   const stayDate = filters.stayDate?.toString();
@@ -88,6 +89,7 @@ export function BookingRegister({ entries, showSamples, filters, propertyDate, v
 
   return (
     <Card ref={cardRef} className={`${layout.tile} ${board.raisedCard} ${styles.card}`}
+      style={{ '--register-page-size': pageSize } as CSSProperties}
       role="region" aria-labelledby="booking-register-heading">
       <Tabs selectedKey={view} onSelectionChange={(key) => {
         const next = registerViews.find(({ id }) => id === key);
@@ -113,7 +115,7 @@ export function BookingRegister({ entries, showSamples, filters, propertyDate, v
             <ReservationFilters propertyDate={propertyDate} filters={filters} onChange={onFiltersChange} queue={queue} />
           </div>
           <Table variant="secondary" className={styles.table}>
-            <Table.ScrollContainer ref={scrollRef} className={styles.scroll}>
+            <Table.ScrollContainer className={styles.scroll}>
               <Table.Content className={styles.tableContent} data-queue={queue || undefined} aria-labelledby="booking-register-heading" sortDescriptor={sort}
                 selectionMode="single" selectionBehavior="toggle" disallowEmptySelection selectedKeys={selectedReference ? [selectedReference] : []}
                 onSelectionChange={(keys) => {
@@ -155,6 +157,7 @@ export function BookingRegister({ entries, showSamples, filters, propertyDate, v
                     const secondDate = departureQueue ? entry.arrival : entry.departure;
                     const overdue = view === 'arrivals' && entry.arrival < propertyDate ? 'Overdue arrival'
                       : departureQueue && entry.departure < propertyDate ? 'Overdue departure' : null;
+                    const queueStatus = `${styles.queueStatus}${overdue ? ` ${styles.overdue}` : ''}`;
                     const queueButton = action ? (
                       <ReservationActionButton action={action === 'payment' && entry.depositDue ? 'deposit' : action}
                         guestName={entry.guestName} onPress={() => onQueueAction(entry.reference, action)} />
@@ -165,6 +168,9 @@ export function BookingRegister({ entries, showSamples, filters, propertyDate, v
                         <Table.Cell className={styles.cell}>
                           <span className={styles.guestName}>{entry.guestName}</span>
                           <span className={queue ? styles.queueAccommodation : styles.compactAccommodation}>{entry.accommodation}</span>
+                          <span className={styles.denseStatus}>
+                            {queue ? <span className={queueStatus}>{overdue ?? entry.stayStatus}</span> : <BookingStatusChip status={entry.status} />}
+                          </span>
                         </Table.Cell>
                         <Table.Cell className={styles.cell}>
                           <time className={styles.date} dateTime={firstDate}>{formatDate(firstDate)}</time>
@@ -172,7 +178,7 @@ export function BookingRegister({ entries, showSamples, filters, propertyDate, v
                             {departureQueue ? 'from' : 'to'} {formatDate(secondDate)}
                           </time>
                           {queue ? (
-                            <span className={`${styles.date} ${styles.queueStatus}${overdue ? ` ${styles.overdue}` : ''}`}>
+                            <span className={`${styles.date} ${queueStatus}`}>
                               {overdue ?? entry.stayStatus}
                             </span>
                           ) : null}

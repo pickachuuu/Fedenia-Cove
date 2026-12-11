@@ -158,11 +158,12 @@
 }
 
 .scroll {
-  --register-row-rem: 4.875;
+  --register-heading-height: 2.25rem;
   min-block-size: 0;
   flex: 1;
   border-radius: 0;
   overflow: visible;
+  container: register-rows / size;
 }
 
 .tableContent {
@@ -180,7 +181,8 @@
 }
 
 .column {
-  padding-block: 0.625rem;
+  block-size: var(--register-heading-height);
+  padding-block: 0.25rem;
   border-block-end: 1px solid var(--register-rule);
   background: var(--santorini-blue);
   color: var(--whitewashed);
@@ -275,7 +277,8 @@
 }
 
 .row {
-  block-size: calc(var(--register-row-rem) * 1rem);
+  /* Divide the space below the column headings into a full page of row slots. */
+  block-size: max(0px, calc((100cqh - var(--register-heading-height) - 1px) / var(--register-page-size)));
   cursor: pointer;
 }
 
@@ -316,7 +319,8 @@
 }
 
 .compactAccommodation,
-.compactDetails {
+.compactDetails,
+.denseStatus {
   display: none;
 }
 
@@ -349,10 +353,6 @@
 }
 
 @container booking-register-table (width < 39rem) {
-  .scroll {
-    --register-row-rem: 9.75;
-  }
-
   .wideColumn {
     display: none;
   }
@@ -374,8 +374,82 @@
   }
 }
 
-@container booking-register-table (width < 20rem) {
-  .scroll {
-    --register-row-rem: 11;
+@media (height < 65rem) {
+  .header {
+    padding-block: 0.75rem 0.375rem;
+  }
+
+  .viewTab {
+    min-block-size: 2.25rem;
+  }
+
+  .registerControls {
+    padding-block: 0.375rem;
+  }
+
+  .footer {
+    padding-block: 0.25rem;
+  }
+}
+
+@container register-rows (height < 37rem) {
+  .cell,
+  .tableContent[data-queue] .cell {
+    padding-block: 0.125rem;
+    line-height: 1.25;
+    vertical-align: middle;
+  }
+
+  .cell > .queueStatus {
+    margin-block-start: 0.125rem;
+  }
+}
+
+@container register-rows (height < 30rem) or ((width < 39rem) and (height < 54rem)) {
+  .cell > .queueStatus,
+  .compactAccommodation,
+  .queueAccommodation,
+  .compactDetails {
+    display: none;
+  }
+
+  .tableContent[data-queue] .denseStatus {
+    display: block;
+  }
+
+  .denseStatus > .queueStatus {
+    display: block;
+    margin-block-start: 0;
+  }
+}
+
+@container register-rows (width < 39rem) and (height < 54rem) {
+  .denseStatus {
+    display: block;
+  }
+
+  .denseStatus > [data-slot="chip"] {
+    block-size: auto;
+    min-block-size: 0;
+    line-height: inherit;
+  }
+}
+
+@container register-rows (height < 27rem) {
+  .cell,
+  .tableContent[data-queue] .cell {
+    padding-block: 0;
+  }
+
+  .cell button[aria-haspopup="dialog"] {
+    min-block-size: 1.75rem;
+  }
+}
+
+@container register-rows (height < 20rem) {
+  .denseStatus,
+  .tableContent[data-queue] .denseStatus,
+  .date.secondary {
+    display: none;
   }
 }
