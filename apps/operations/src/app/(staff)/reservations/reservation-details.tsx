@@ -113,7 +113,7 @@ function ReservationActionButtons({ reservation, propertyDate, onEdit, onStayAct
   );
 }
 
-function ReservationSummary({ reservation, onViewCalendar }: { reservation: Reservation; onViewCalendar?(): void }) {
+function ReservationSummary({ reservation }: { reservation: Reservation }) {
   const { guest, status, arrival, departure, expectedArrivalMinutes, partySize } = reservation;
   const { received, due } = depositSummary(reservation);
   const balance = remainingBalance(reservation);
@@ -129,11 +129,6 @@ function ReservationSummary({ reservation, onViewCalendar }: { reservation: Rese
         <div className={styles.detailsGroupHeader}>
           <h3>Stay</h3>
           <p className={styles.detailsMuted}>{stayLength}</p>
-          {onViewCalendar ? (
-            <Button size="sm" variant="ghost" className={styles.secondaryCardAction} onPress={onViewCalendar}>
-              View on calendar
-            </Button>
-          ) : null}
         </div>
         <dl className={styles.detailFields}>
           <div><dt>Check-in</dt><dd className={styles.stayDate}><time dateTime={arrival}>{formatDate(arrival)}</time></dd></div>
@@ -146,6 +141,8 @@ function ReservationSummary({ reservation, onViewCalendar }: { reservation: Rese
               <dt>Hold expires</dt><dd><time dateTime={reservation.holdUntil}>{formatStayEvent(reservation.holdUntil)}</time></dd>
             </div>
           ) : null}
+        </dl>
+        <dl className={styles.detailFields}>
           <div><dt>Booking status</dt><dd><BookingStatusChip status={status} /></dd></div>
           <div>
             <dt>Stay status</dt>
@@ -217,9 +214,19 @@ export function ReservationDetails({ reservation, propertyDate, panelRef, backHr
         <span className={layout.panelSurface} aria-hidden="true" />
         <Card.Header className={styles.detailsHeader}>
           <h2 id="reservation-details-heading">Reservation details</h2>
-          <CloseButton aria-label="Close reservation details" onPress={onClose} />
+          {onViewCalendar ? (
+            <Button size="sm" variant="outline" className={styles.calendarShortcut} onPress={onViewCalendar}>
+              <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="4" y="5" width="16" height="15" rx="2" />
+                <path d="M8 3v4m8-4v4M4 10h16m-12 4h8" />
+              </svg>
+              Show stay on calendar
+            </Button>
+          ) : null}
+          <CloseButton className={styles.detailsClose} aria-label="Close reservation details" onPress={onClose} />
         </Card.Header>
-        <ReservationSummary reservation={reservation} onViewCalendar={onViewCalendar} />
+        <ReservationSummary reservation={reservation} />
         <Card.Footer className={styles.detailsBack}>
           <Link href={backHref}>{backLabel}</Link>
         </Card.Footer>
