@@ -1,14 +1,22 @@
 import { Card } from '@heroui/react/card';
-import styles from './staff-page.module.css';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import styles from './dashboard-layout.module.css';
+import page from './staff-page.module.css';
 
-export function StaffTile({ label, className = '', compact = false }: {
+export function StaffTile({ label, className = '', children, action }: {
   label: string;
   className?: string;
-  compact?: boolean;
+  children: ReactNode;
+  action?: { href: string; label: string };
 }) {
   return (
-    <Card className={`${styles.tile} ${className}`} data-compact={compact || undefined}>
-      <h2>{label}</h2>
+    <Card className={`${page.tile} ${styles.panel} ${className}`}>
+      <div className={styles.header}>
+        <h2>{label}</h2>
+        {action && <Link className={styles.action} href={action.href}>{action.label}</Link>}
+      </div>
+      {children}
     </Card>
   );
 }

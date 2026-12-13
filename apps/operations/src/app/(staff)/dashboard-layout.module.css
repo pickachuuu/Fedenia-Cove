@@ -1,37 +1,173 @@
-@container staff-page (min-width: 17rem) {
-  .metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+.board {
+  --reservation-attention: #80520f;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: var(--staff-body-size);
+  font-variant-numeric: tabular-nums;
+}
+
+.header,
+.team dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.header > span,
+.entry small,
+.panel p {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.board .panel {
+  box-shadow: var(--staff-card-shadow);
+  gap: var(--section-gap);
+}
+
+.action {
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--field-radius);
+  color: var(--accent);
+  font-size: 0.8125rem;
+  font-weight: 550;
+}
+
+.action:hover,
+.entry:hover {
+  background: var(--surface-secondary);
+}
+
+.action:focus-visible,
+.entry:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.panel {
+  container: dashboard-panel / inline-size;
+}
+
+.list {
+  max-block-size: 13rem;
+  overflow-y: auto;
+}
+
+.arrivals .list {
+  max-block-size: 17rem;
+}
+
+.list:empty {
+  display: none;
+}
+
+.deposits li,
+.team dl > div {
+  border-block-start: 1px solid var(--border);
+}
+
+.entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.entry small {
+  display: block;
+  margin-block-start: 0.125rem;
+}
+
+.entry strong,
+.team dd {
+  font-weight: 550;
+}
+
+.amount {
+  color: var(--reservation-attention);
+}
+
+.team dl > div {
+  padding-block: 1rem;
+}
+
+.team dd {
+  font-size: 1.125rem;
+}
+
+
+.arrivals .entry {
+  grid-template-columns: 5rem minmax(0, 1fr) 7rem;
+}
+
+.arrivals time {
+  color: var(--accent);
+  font-weight: 550;
+}
+
+.guest {
+  position: relative;
+  padding-inline-start: 1.25rem;
+}
+
+.guest::before {
+  content: '';
+  position: absolute;
+  inset: -0.75rem auto -0.75rem 0.25rem;
+  border-inline-start: 1px solid var(--border);
+}
+
+.guest::after {
+  content: '';
+  position: absolute;
+  inset: 0.4rem auto auto 0;
+  inline-size: 0.5625rem;
+  block-size: 0.5625rem;
+  background: var(--accent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--surface);
+}
+
+@container dashboard-panel (width < 30rem) {
+  .arrivals .entry {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    column-gap: 0.5rem;
+  }
+
+  .arrivals .guest {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    align-self: stretch;
+    align-content: center;
+  }
+
+  .arrivals .entry > :last-child {
+    font-size: 0.6875rem;
   }
 }
 
-@container staff-page (min-width: 46rem) {
+@container dashboard-panel (width < 17rem) {
+  .deposits .entry {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container staff-page (min-width: 54rem) {
   .board {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    grid-template-rows: auto minmax(8rem, 1.2fr) minmax(8rem, 1fr);
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   }
 
-  .metrics {
+  .board > * {
     grid-column: 1 / -1;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  .arrivals {
-    grid-area: 2 / 1 / 3 / 9;
-  }
-
-  .availability {
-    grid-area: 2 / 9 / 4 / -1;
-  }
-
-  .deposits {
-    grid-area: 3 / 1 / 4 / 6;
-  }
-
-  .deposits:last-child {
-    grid-column-end: 9;
-  }
-
-  .team {
-    grid-area: 3 / 6 / 4 / 9;
+  .board:has(.team) .deposits,
+  .board:has(.deposits) .team {
+    grid-column: span 1;
   }
 }
