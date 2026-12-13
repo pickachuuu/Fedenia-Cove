@@ -1,9 +1,10 @@
+import { sampleRooms } from './room-inventory';
 import { createStore } from 'zustand/vanilla';
 import {
   reservationNotification, sampleReservationNotifications, type ReservationNotification, type ReservationNotificationEvent,
 } from '../notifications/reservation-notifications';
 import {
-  amountReceived, bookingStatusChange, depositSummary, formatArrivalTime, formatMoney, isClosedBooking, nextStayAction,
+  type AccommodationType, amountReceived, bookingStatusChange, depositSummary, formatArrivalTime, formatMoney, isClosedBooking, nextStayAction,
   offlineDepositMessage, offlinePaymentMessage, quoteStay, remainingBalance, reservationStayChanged,
   reservationExceptions, sampleReservations, stayActivityChanges, stayStatusLabel,
   type Activity, type ActivityChange, type Guest, type Quantities, type Reservation, type ReservationException, type Stay, type StayAction, type WholeResortTerms,
@@ -13,10 +14,10 @@ export type ReservationDraft = Stay & { guest: Guest; partySize: number; quantit
 export type CheckoutPayment = { amount: number; reference: string };
 export type WorkspaceState = {
   startDate: string;
+  rooms: AccommodationType[];
   reservations: Reservation[];
   notifications: ReservationNotification[];
   markNotificationsRead(id?: string): void;
-  loadExamples(): void;
   expireHolds(): void;
   createReservation(draft: ReservationDraft): { reference: string } | { error: string };
   updateReservation(reference: string, draft: ReservationDraft): string | undefined;
@@ -31,7 +32,7 @@ export type WorkspaceState = {
 
 const validArrivalTime = (minutes?: number) => minutes === undefined || (Number.isInteger(minutes) && minutes >= 0 && minutes < 24 * 60);
 
-export function createWorkspace(startDate: string, actor: string) {
+export function createWorkspace(startDate: string, actor: string, preview: boolean) {
   return createStore<WorkspaceState>()((set, get) => {
     const entry = (message: string, changes?: ActivityChange[]): Activity => ({ message, actor, at: new Date().toISOString(), changes });
 
@@ -156,19 +157,16 @@ export function createWorkspace(startDate: string, actor: string) {
       }), { kind: status, at: activity.at });
     }
 
+    const examples = preview ? sampleReservations(startDate) : [];
     return {
       startDate,
-      reservations: [],
-      notifications: [],
+      reservations: examples,
+      rooms: preview ? sampleRooms(startDate) : [],
+      notifications: preview ? sampleReservationNotifications(examples) : [],
       markNotificationsRead(id) {
         set(({ notifications }) => ({
           notifications: notifications.map((item) => !item.read && (id === undefined || item.id === id) ? { ...item, read: true } : item),
         }));
-      },
-      loadExamples() {
-        if (get().reservations.length > 0) return;
-        const reservations = sampleReservations(startDate);
-        set({ reservations, notifications: sampleReservationNotifications(reservations) });
       },
       expireHolds,
       createReservation({ guest, arrival, departure, partySize, quantities, expectedArrivalMinutes, wholeResort }) {
@@ -176,7 +174,7 @@ export function createWorkspace(startDate: string, actor: string) {
         const { reservations } = get();
         if (!guest.name) return { error: 'Enter the lead guest’s name.' };
         if (!validArrivalTime(expectedArrivalMinutes)) return { error: 'Enter a valid expected arrival time.' };
-        const quote = quoteStay({ arrival, departure }, partySize, quantities, reservations, undefined, wholeResort);
+        const quote = quoteStay({ arrival, departure }, partySize, quantities, reservations, undefined, wholeResort, get().rooms);
         if ('error' in quote) return { error: quote.error };
 
         const reference = `SAMPLE-${String(reservations.length + 1).padStart(3, '0')}`;
@@ -211,7 +209,7 @@ export function createWorkspace(startDate: string, actor: string) {
         let updated = reservation;
         let notification: ReservationNotificationEvent | undefined;
         if (stayChanged) {
-          const quote = quoteStay(draft, partySize, quantities, reservations, reservation, wholeResort);
+          const quote = quoteStay(draft, partySize, quantities, reservations, reservation, wholeResort, get().rooms);
           if ('error' in quote) return quote.error;
           const status = quote.wholeResort && reservation.status === 'pending' && amountReceived(reservation) >= quote.deposit ? 'confirmed' : reservation.status;
           updated = { ...reservation, ...quote, arrival, departure, partySize, status,

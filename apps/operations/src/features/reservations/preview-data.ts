@@ -22,7 +22,20 @@ export const accommodationTypes = [
     }))),
 ] as const;
 
-export type AccommodationType = (typeof accommodationTypes)[number];
+export type RoomBlock = Stay & {
+  id: string;
+  units: number;
+  kind: 'maintenance' | 'out';
+  reason: string;
+};
+export type AccommodationType = {
+  id: string;
+  name: string;
+  occupancy: number;
+  capacity: number;
+  nightlyPrice: number;
+  blocks?: RoomBlock[];
+};
 export type AccommodationId = AccommodationType['id'];
 export type Quantities = Partial<Record<AccommodationId, number>>;
 export type Stay = { arrival: string; departure: string };
@@ -42,7 +55,7 @@ export type WholeResortTerms = { total: number; deposit: number; holdUntil?: str
 type Quote = WholeResortTerms & { units: Unit[]; wholeResort?: true };
 
 export const wholeResortLabel = 'Entire resort';
-export const wholeResortCapacity = accommodationTypes.reduce((total, type) => total + type.occupancy * type.capacity, 0);
+export const resortCapacity = (rooms: readonly AccommodationType[]) => rooms.reduce((total, type) => total + type.occupancy * type.capacity, 0);
 
 export type Reservation = Stay & Quote & {
   reference: string;
@@ -168,10 +181,13 @@ export function compactAccommodationName(name: string) {
 }
 
 export function accommodationGroups(units: Unit[]) {
-  return accommodationTypes.flatMap((type) => {
-    const count = units.filter((unit) => unit.type === type.id).length;
-    return count ? [{ id: type.id, name: type.name, count }] : [];
-  });
+  const groups = new Map<string, { id: string; name: string; count: number }>();
+  for (const { type, name } of units) {
+    const group = groups.get(type);
+    if (group) group.count++;
+    else groups.set(type, { id: type, name, count: 1 });
+  }
+  return [...groups.values()];
 }
 
 export function accommodationSummary({ units, wholeResort }: Pick<Reservation, 'units' | 'wholeResort'>) {
@@ -208,7 +224,7 @@ export function reservationStayChanged(reservation: Reservation, stay: Stay, qua
   if (wholeResort) return wholeResort.total !== reservation.total || wholeResort.deposit !== reservation.deposit || wholeResort.holdUntil !== reservation.holdUntil;
 
   const previousQuantities = quantitiesForUnits(reservation.units);
-  return accommodationTypes.some(({ id }) => (previousQuantities[id] ?? 0) !== (quantities[id] ?? 0));
+  return [...Object.keys(previousQuantities), ...Object.keys(quantities)].some((id) => (previousQuantities[id] ?? 0) !== (quantities[id] ?? 0));
 }
 
 function overlapsBooking(reservation: Reservation, stay: Stay, editingReference?: string) {
@@ -226,13 +242,13 @@ export function wholeResortConflict(stay: Stay, reservations: Reservation[], edi
   return firstConflict;
 }
 
-export function availableUnits(type: AccommodationType, stay: Stay, reservations: Reservation[], editingReference?: string) {
+export function peakCommitments(type: AccommodationType, stay: Stay, reservations: Reservation[], editingReference?: string) {
   if (stay.arrival >= stay.departure) return 0;
 
   const changes = new Map<string, number>();
   for (const reservation of reservations) {
     if (!overlapsBooking(reservation, stay, editingReference)) continue;
-    if (reservation.wholeResort) return 0;
+    if (reservation.wholeResort) return type.capacity;
 
     const count = reservation.units.filter((unit) => unit.type === type.id).length;
     if (!count) continue;
@@ -243,24 +259,36 @@ export function availableUnits(type: AccommodationType, stay: Stay, reservations
     changes.set(checkout, (changes.get(checkout) ?? 0) - count);
   }
 
+  for (const block of type.blocks ?? []) {
+    if (block.departure <= stay.arrival || block.arrival >= stay.departure) continue;
+    const start = block.arrival < stay.arrival ? stay.arrival : block.arrival;
+    changes.set(start, (changes.get(start) ?? 0) + block.units);
+    changes.set(block.departure, (changes.get(block.departure) ?? 0) - block.units);
+  }
+
   let occupied = 0;
   let peak = 0;
   for (const date of [...changes.keys()].sort()) {
     occupied += changes.get(date) ?? 0;
     peak = Math.max(peak, occupied);
   }
-  return Math.max(0, type.capacity - peak);
+  return peak;
 }
 
-export function getNightAvailability(day: string, reservations: Reservation[]) {
+export function availableUnits(type: AccommodationType, stay: Stay, reservations: Reservation[], editingReference?: string) {
+  if (stay.arrival >= stay.departure) return 0;
+  return Math.max(0, type.capacity - peakCommitments(type, stay, reservations, editingReference));
+}
+
+export function getNightAvailability(day: string, reservations: Reservation[], rooms: readonly AccommodationType[] = accommodationTypes) {
   const night = { arrival: day, departure: addDays(day, 1) };
-  const byRoom = new Map(accommodationTypes.map((type) => [type.id, availableUnits(type, night, reservations)] as const));
+  const byRoom = new Map(rooms.map((type) => [type.id, availableUnits(type, night, reservations)] as const));
   const total = [...byRoom.values()].reduce((sum, available) => sum + available, 0);
   return { byRoom, total };
 }
 
 export function quoteStay(stay: Stay, partySize: number, quantities: Quantities, reservations: Reservation[], editing?: Reservation,
-  wholeResort?: WholeResortTerms): Quote | { error: string } {
+  wholeResort?: WholeResortTerms, rooms: readonly AccommodationType[] = accommodationTypes): Quote | { error: string } {
   if (!readDate(stay.arrival) || !readDate(stay.departure) || stay.arrival >= stay.departure) {
     return { error: 'Select an arrival date and a later departure date.' } as const;
   }
@@ -275,12 +303,16 @@ export function quoteStay(stay: Stay, partySize: number, quantities: Quantities,
     if (holdUntil && (!Number.isFinite(Date.parse(holdUntil)) || Date.parse(holdUntil) <= Date.now())) {
       return { error: 'Choose a hold expiry in the future.' };
     }
+    const wholeResortCapacity = resortCapacity(rooms);
+    if (rooms.some((room) => room.blocks?.some((block) => block.arrival < stay.departure && block.departure > stay.arrival))) {
+      return { error: 'The entire resort is unavailable during a room closure.' };
+    }
     if (partySize > wholeResortCapacity) return { error: `The entire resort sleeps up to ${wholeResortCapacity} guests.` };
 
     const conflict = wholeResortConflict(stay, reservations, editing?.reference);
     if (conflict) return { error: `The entire resort is unavailable on ${formatDate(conflict)}. Choose dates without another reservation or hold.` };
 
-    const units = accommodationTypes.flatMap(({ id, name, capacity, nightlyPrice }) =>
+    const units = rooms.flatMap(({ id, name, capacity, nightlyPrice }) =>
       Array.from({ length: capacity }, () => ({ type: id, name, nightlyPrice })));
     return { wholeResort: true, total, deposit, holdUntil, units };
   }
@@ -292,7 +324,7 @@ export function quoteStay(stay: Stay, partySize: number, quantities: Quantities,
 
   const units: Unit[] = [];
   let occupancy = 0;
-  for (const type of accommodationTypes) {
+  for (const type of rooms) {
     const count = quantities[type.id] ?? 0;
     const available = keepsStay ? editing.units.filter((unit) => unit.type === type.id).length
       : availableUnits(type, stay, reservations, editing?.reference);

@@ -18,7 +18,7 @@ const roomTypes = [
 ];
 
 function roomTypeOf(id: AccommodationId) {
-  if (id === 'villa') return 'villa';
+  if (id === 'villa' || id.startsWith('villa-')) return 'villa';
   return id.startsWith('cottage-') ? 'cottage' : 'room';
 }
 

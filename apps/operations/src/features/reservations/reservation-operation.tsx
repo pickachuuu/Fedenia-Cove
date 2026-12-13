@@ -1,3 +1,4 @@
+import { useStore } from 'zustand';
 import { useStaffPermissions } from '../../lib/staff-permissions-context';
 import type { Reservation } from './preview-data';
 import { ReservationDialog } from './reservation-dialog';
@@ -22,13 +23,14 @@ export function ReservationOperation({ action, reservation, reservations, proper
   commit(change: () => string | undefined, notice: string): string | undefined;
 }) {
   const { workspace } = useReservationPreview();
+  const rooms = useStore(workspace, (state) => state.rooms);
   const permissions = useStaffPermissions();
   if (!canPerformReservationAction(permissions, action)) return null;
   const { reference } = reservation;
 
   if (action === 'edit') {
     return (
-      <ReservationDialog reservation={reservation} propertyDate={propertyDate} reservations={reservations} onCancel={onClose}
+      <ReservationDialog rooms={rooms} reservation={reservation} propertyDate={propertyDate} reservations={reservations} onCancel={onClose}
         onSave={(draft) => commit(() => workspace.getState().updateReservation(reference, draft), 'Preview reservation updated')} />
     );
   }

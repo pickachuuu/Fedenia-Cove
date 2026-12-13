@@ -32,11 +32,7 @@ export function ReservationPreview({ children, enabled, propertyDate, actor }: {
   const canCreate = permissions.includes('reservations.view') && permissions.includes('reservations.create');
   const [isOpen, setOpen] = useState(false);
   const saveNotice = useRef<string>(undefined);
-  const [workspace] = useState(() => {
-    const store = createWorkspace(propertyDate, actor);
-    if (enabled) store.getState().loadExamples();
-    return store;
-  });
+  const [workspace] = useState(() => createWorkspace(propertyDate, actor, enabled));
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -108,9 +104,10 @@ export function ReservationPreview({ children, enabled, propertyDate, actor }: {
 
 function NewReservationDialog({ workspace, ...props }: {
   workspace: ReturnType<typeof createWorkspace>;
-} & Omit<React.ComponentProps<typeof ReservationDialog>, 'reservations' | 'reservation'>) {
+} & Omit<React.ComponentProps<typeof ReservationDialog>, 'rooms' | 'reservations' | 'reservation'>) {
   const reservations = useStore(workspace, (state) => state.reservations);
-  return <ReservationDialog {...props} reservations={reservations} />;
+  const rooms = useStore(workspace, (state) => state.rooms);
+  return <ReservationDialog {...props} rooms={rooms} reservations={reservations} />;
 }
 
 export function useReservationPreview() {

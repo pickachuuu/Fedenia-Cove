@@ -15,8 +15,8 @@ import { TextField } from '@heroui/react/textfield';
 import { TimeField } from '@heroui/react/time-field';
 import { parseDate, Time, type CalendarDate } from '@internationalized/date';
 import { useId, useState, type FormEvent } from 'react';
-import { accommodationTypes, amountReceived, availableUnits, compactAccommodationName, formatDate, formatMoney, isClosedBooking,
-  parseDepositAmount, quantitiesForUnits, quoteStay, wholeResortCapacity, wholeResortConflict, wholeResortLabel,
+import { type AccommodationType, amountReceived, availableUnits, compactAccommodationName, formatDate, formatMoney, isClosedBooking,
+  parseDepositAmount, quantitiesForUnits, quoteStay, resortCapacity, wholeResortConflict, wholeResortLabel,
   type AccommodationId, type Quantities, type Reservation, type Stay, type WholeResortTerms } from './preview-data';
 import { ReservationAccommodationPicker } from './reservation-accommodation-picker';
 import dialog from './reservation-dialog.module.css';
@@ -86,7 +86,8 @@ function StayDateRange({ minimumDate, isDisabled, value, onChange }: {
   );
 }
 
-export function ReservationDialog({ propertyDate, reservations, reservation, onCancel, onSave }: {
+export function ReservationDialog({ rooms, propertyDate, reservations, reservation, onCancel, onSave }: {
+  rooms: AccommodationType[];
   propertyDate: string;
   reservations: Reservation[];
   reservation?: Reservation;
@@ -95,6 +96,7 @@ export function ReservationDialog({ propertyDate, reservations, reservation, onC
 }) {
   const descriptionId = useId();
   const accommodationId = useId();
+  const wholeResortCapacity = resortCapacity(rooms);
   const [today] = useState(() => parseDate(propertyDate));
   const [dates, setDates] = useState<DateRange | null>(() => reservation
     ? { start: parseDate(reservation.arrival), end: parseDate(reservation.departure) }
@@ -116,7 +118,7 @@ export function ReservationDialog({ propertyDate, reservations, reservation, onC
   const canSetHold = !closed && reservation?.status !== 'confirmed' && depositAmount !== 0;
   const bookedTypes = new Set(reservation?.units.map(({ type }) => type));
   const stay = dates && dates.start.compare(dates.end) < 0 ? toStay(dates) : null;
-  const options = isWholeResort ? [] : accommodationTypes.map((type) => ({
+  const options = isWholeResort ? [] : rooms.map((type) => ({
     type,
     name: compactAccommodationName(type.name),
     quantity: quantities[type.id] ?? 0,
@@ -134,7 +136,7 @@ export function ReservationDialog({ propertyDate, reservations, reservation, onC
     ? { total: packageAmount, deposit: depositAmount, holdUntil: closed ? reservation.holdUntil : holdValue } : undefined;
   const conflict = isWholeResort && stay && !closed ? wholeResortConflict(stay, reservations, reservation?.reference) : undefined;
   const quote = !closed && stay && (isWholeResort ? terms !== undefined : roomCount > 0)
-    ? quoteStay(stay, Number(guestCount), quantities, reservations, reservation, terms) : null;
+    ? quoteStay(stay, Number(guestCount), quantities, reservations, reservation, terms, rooms) : null;
   const message = error || (!conflict && quote && 'error' in quote ? quote.error : '');
   const price = quote && 'total' in quote ? quote : null;
   const received = reservation ? amountReceived(reservation) : 0;
