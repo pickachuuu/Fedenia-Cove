@@ -85,3 +85,24 @@
     vertical-align: middle;
   }
 }
+
+.footer {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.625rem;
+  border-block-start: 1px solid var(--staff-table-rule);
+}
+
+.pagination {
+  inline-size: auto;
+}
+
+@media (height < 65rem) {
+  .footer {
+    padding-block: 0.25rem;
+  }
+}

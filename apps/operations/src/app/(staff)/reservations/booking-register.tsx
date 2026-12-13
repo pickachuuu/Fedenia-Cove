@@ -1,6 +1,6 @@
 import { Card } from '@heroui/react/card';
 import { Chip } from '@heroui/react/chip';
-import { Pagination } from '@heroui/react/pagination';
+import { StaffTableFooter } from '../staff-table-footer';
 import { Table } from '@heroui/react/table';
 import { Tabs } from '@heroui/react/tabs';
 import { useState, type ComponentProps, type CSSProperties } from 'react';
@@ -20,8 +20,9 @@ import { useRegisterHeight } from './use-register-height';
 type RegisterSort = NonNullable<ComponentProps<typeof Table.Content>['sortDescriptor']>;
 export type QueueAction = StayAction | 'payment';
 
-const emptyQueue = { arrivals: 'No arrivals due.', 'in-house': 'No guests are checked in.', departures: 'No departures due.' };
 const pageSize = 8;
+
+const emptyQueue = { arrivals: 'No arrivals due.', 'in-house': 'No guests are checked in.', departures: 'No departures due.' };
 
 function Deposit({ due }: { due: number | null }) {
   if (due === null) return <><span aria-hidden="true">—</span><span className="sr-only">Not applicable</span></>;
@@ -217,25 +218,8 @@ export function BookingRegister({ entries, showSamples, filters, propertyDate, v
                 </Table.Body>
               </Table.Content>
             </Table.ScrollContainer>
-            <Table.Footer className={styles.footer}>
-              <p className={styles.secondary} role="status">
-                {results.length ? `${start + 1}–${end} of ${results.length}` : '0'} {results.length === 1 ? 'reservation' : 'reservations'}
-              </p>
-              <Pagination size="sm" className={styles.pagination} aria-label="Booking register pages">
-                <Pagination.Content>
-                  <Pagination.Item>
-                    <Pagination.Previous aria-label="Previous page" isDisabled={visiblePage === 1} onPress={() => onPageChange(visiblePage - 1)}>
-                      <Pagination.PreviousIcon />
-                    </Pagination.Previous>
-                  </Pagination.Item>
-                  <Pagination.Item>
-                    <Pagination.Next aria-label="Next page" isDisabled={visiblePage === lastPage} onPress={() => onPageChange(visiblePage + 1)}>
-                      <Pagination.NextIcon />
-                    </Pagination.Next>
-                  </Pagination.Item>
-                </Pagination.Content>
-              </Pagination>
-            </Table.Footer>
+            <StaffTableFooter pageSize={pageSize} ariaLabel="Booking register pages" label="reservation" total={results.length}
+              page={visiblePage} onPageChange={onPageChange} />
           </Table>
         </Tabs.Panel>
       </Tabs>
