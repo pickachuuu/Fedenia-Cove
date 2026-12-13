@@ -10,6 +10,7 @@ import {
 import { useReservationPreview } from '../../features/reservations/reservation-preview';
 import { useStaffPermissions } from '../../lib/staff-permissions-context';
 import { shortDate, weekAvailability } from './accommodations/availability-week';
+import { OccupancyChart } from './occupancy-chart';
 import { BookingStatusChip } from './reservations/booking-status-chip';
 import styles from './dashboard-layout.module.css';
 import page from './staff-page.module.css';
@@ -88,6 +89,7 @@ export function DashboardLayout({ access }: { access: StaffAccess | null }) {
             {!upcoming.length && <p>No upcoming arrivals through {formatDate(addDays(today, 7))}.</p>}
           </StaffTile>
         )}
+        {week && <OccupancyChart days={week.days} />}
         {canViewReservations && enabled && (
           <StaffTile label="Deposit collection" className={styles.deposits}>
             {received + dueTotal > 0 && (

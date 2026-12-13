@@ -17,7 +17,8 @@
 
 .header > span,
 .entry small,
-.panel p {
+.panel p,
+.availability small {
   color: var(--muted);
   font-size: 0.8125rem;
 }
@@ -133,6 +134,105 @@
   box-shadow: 0 0 0 3px var(--surface);
 }
 
+.forecast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+
+.forecast strong {
+  font-size: 2rem;
+  font-weight: 550;
+  color: var(--accent);
+}
+
+.chart {
+  --plot-height: 9rem;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  min-inline-size: 0;
+  font-size: clamp(0.6875rem, 3cqi, 0.875rem);
+  text-align: center;
+}
+
+.chart svg {
+  position: absolute;
+  width: 100%;
+  height: var(--plot-height);
+  overflow: visible;
+  background: repeating-linear-gradient(to top, var(--border) 0 1px, transparent 1px 25%);
+}
+
+.trend {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .trend {
+    stroke-dasharray: 1;
+    animation: drawTrend 650ms ease-out;
+  }
+
+  @keyframes drawTrend {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+  }
+}
+
+.chart label {
+  position: relative;
+  display: grid;
+  cursor: pointer;
+  color: var(--muted);
+  border-radius: var(--field-radius);
+}
+
+.chart input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.chart label:focus-within {
+  outline: 2px solid var(--focus);
+}
+
+.chart label[data-active] {
+  color: var(--accent);
+  font-weight: 550;
+}
+
+.plot {
+  position: relative;
+  height: var(--plot-height);
+  margin-bottom: 0.75rem;
+  pointer-events: none;
+}
+
+.dot {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, 50%);
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: var(--surface);
+}
+
+[data-active] .dot {
+  background: var(--accent);
+  box-shadow: 0 0 0 5px rgb(18 86 160 / 16%);
+}
+
 @container dashboard-panel (width < 30rem) {
   .arrivals .entry {
     grid-template-columns: 4.5rem minmax(0, 1fr);
@@ -155,6 +255,15 @@
   .deposits .entry {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .chart {
+    font-size: 0.625rem;
+  }
+
+  .chart time {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
 @container staff-page (min-width: 54rem) {
@@ -166,8 +275,10 @@
     grid-column: 1 / -1;
   }
 
+  .board:has(.availability) .arrivals,
+  .board:has(.arrivals, .team) .availability,
   .board:has(.team) .deposits,
-  .board:has(.deposits) .team {
+  .board:has(.availability, .deposits) .team {
     grid-column: span 1;
   }
 }
