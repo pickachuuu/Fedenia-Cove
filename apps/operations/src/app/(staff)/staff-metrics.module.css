@@ -1,0 +1,59 @@
+.metrics {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: var(--staff-body-size);
+  font-variant-numeric: tabular-nums;
+  background: var(--santorini-blue);
+  color: var(--whitewashed);
+  border-radius: 0.75rem;
+  gap: 1px;
+  overflow: hidden;
+}
+
+.metric {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  gap: 0.25rem;
+  padding: 1rem var(--panel-inset);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 24%);
+}
+
+.metric span {
+  color: var(--sea-mist);
+  font-size: 0.8125rem;
+}
+
+.metric h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.metric svg {
+  flex: none;
+}
+
+.metric strong {
+  margin-block-start: auto;
+  font-size: 1.875rem;
+  line-height: 1.2;
+  font-weight: 550;
+}
+
+@container staff-page (min-width: 22rem) {
+  .metrics {
+    grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  }
+
+  .metrics:has(> :nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container staff-page (min-width: 48rem) {
+  .metrics:has(> :nth-child(4)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

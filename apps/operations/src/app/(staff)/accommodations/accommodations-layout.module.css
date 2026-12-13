@@ -3,7 +3,7 @@
   grid-template-areas: "metrics" "types" "availability" "maintenance";
 }
 .lists { display: contents; }
-.metrics { grid-area: metrics; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.metrics { grid-area: metrics; }
 .roomTypes {
   grid-area: types;
   container: room-types / inline-size;
@@ -16,34 +16,21 @@
   grid-auto-rows: 1fr;
 }
 
-.panel, .metric {
+.board .panel {
   display: flex;
   flex-direction: column;
   gap: var(--section-gap);
   box-shadow: var(--staff-card-shadow);
   overflow: visible;
 }
-.metric {
-  justify-content: space-between;
-  gap: .5rem;
-  padding-block: 1rem;
-}
-.metric h2, .line, .legend, .legend span {
+.line, .legend, .legend span {
   display: flex;
   align-items: center;
   gap: .5rem;
 }
-.metric h2 { font-size: .875rem; color: var(--muted); }
-.metric svg { flex: none; color: var(--accent); }
-.metric strong {
-  font-size: 1.875rem;
-  font-weight: 550;
-  letter-spacing: -.035em;
-  line-height: 1.1;
-}
-[data-kind="service"].metric svg, .free { color: #11745e; }
-[data-kind="maintenance"].metric svg, .block [data-kind="maintenance"] { color: #915510; }
-[data-kind="out"].metric svg, .block [data-kind="out"] { color: #a43737; }
+.free { color: #11745e; }
+.block [data-kind="maintenance"] { color: #915510; }
+.block [data-kind="out"] { color: #a43737; }
 .line { justify-content: space-between; flex-wrap: wrap; }
 .panel { font-size: var(--staff-body-size); }
 .panel strong { font-weight: 550; }
@@ -100,9 +87,6 @@
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); gap: 1rem; }
 .pair > * { display: grid; min-width: 0; gap: .375rem; font-size: .875rem; }
 
-@container staff-page (min-width: 43rem) {
-  .metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
 @container staff-page (min-width: 62rem) {
   .board {
     grid-template-columns: minmax(0, 2fr) minmax(20rem, 1fr);
@@ -127,8 +111,6 @@
   }
 }
 @media (height < 46rem) {
-  .panel, .metric { padding-block: .75rem; gap: .625rem; }
-  .metric strong { font-size: 1.5rem; }
   .block, .days li { padding-block: .5rem; }
 }
 @container room-types (width < 43rem) {
@@ -146,8 +128,7 @@
   .roomTypes :is(th, td):nth-child(2), .roomTypes :is(th, td):nth-child(3) { display: none; }
 }
 @container staff-page (max-width: 35rem) {
-  .metric, .panel { padding: .75rem; }
-  .metric h2 { flex-wrap: wrap; }
+  .board .panel { padding: .75rem; }
   .block { grid-template-columns: 1fr auto; }
   .block > div:nth-child(2) { grid-column: 1; }
   .block button { grid-column: 2; grid-row: 1 / 3; }

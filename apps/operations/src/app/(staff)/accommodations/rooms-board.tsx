@@ -10,6 +10,8 @@ import {
   type AccommodationType, type Reservation,
 } from '../../../features/reservations/preview-data';
 import { useReservationPreview } from '../../../features/reservations/reservation-preview';
+import { StaffIcon } from '../staff-icon';
+import { Metric, StaffMetrics } from '../staff-metrics';
 import page from '../staff-page.module.css';
 import { StaffTableFilters, StaffTableFilterSelect } from '../staff-table-filters';
 import { StaffTableFooter } from '../staff-table-footer';
@@ -19,20 +21,6 @@ import { RoomDialog, type Editor } from './room-dialog';
 import styles from './accommodations-layout.module.css';
 
 const pageSize = 5;
-
-const icons = {
-  rooms: 'M2 19V6m20 13v-6a3 3 0 0 0-3-3h-8v6M2 16h20M8 11a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
-  service: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M7.5 12l3 3 6-6',
-  maintenance: 'M21 6a6 6 0 0 1-7.5 7.5L6 21a2.1 2.1 0 0 1-3-3l7.5-7.5A6 6 0 0 1 18 3l-4 4 3 3z',
-  out: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M5 5l14 14',
-  edit: 'M15 5l4 4M4 16 17 3a2.8 2.8 0 0 1 4 4L8 20l-5 1z',
-  back: 'm15 6-6 6 6 6',
-  next: 'm9 6 6 6-6 6',
-};
-function Icon({ name }: { name: keyof typeof icons }) {
-  return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-    strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={icons[name]} /></svg>;
-}
 
 function Availability({ rooms, reservations, today }: {
   rooms: AccommodationType[]; reservations: Reservation[]; today: string;
@@ -47,9 +35,9 @@ function Availability({ rooms, reservations, today }: {
       </div>
       <div className={styles.line}>
         <Button size="sm" variant="outline" isIconOnly aria-label="Previous week" isDisabled={start === today}
-          onPress={() => setStart(addDays(start, -7))}><Icon name="back" /></Button>
+          onPress={() => setStart(addDays(start, -7))}><StaffIcon name="back" /></Button>
         <strong aria-live="polite">{shortDate.format(new Date(start))} – {formatDate(end)}</strong>
-        <Button size="sm" variant="outline" isIconOnly aria-label="Next week" onPress={() => setStart(addDays(start, 7))}><Icon name="next" /></Button>
+        <Button size="sm" variant="outline" isIconOnly aria-label="Next week" onPress={() => setStart(addDays(start, 7))}><StaffIcon name="next" /></Button>
       </div>
       <AvailabilityWeek rooms={rooms} reservations={reservations} today={today} start={start} />
     </Card>
@@ -75,10 +63,8 @@ export function RoomsBoard({ canManage }: { canManage: boolean }) {
   const count = (kind: string) => active.reduce((sum, { block }) => sum + (block.kind === kind ? block.units : 0), 0);
   const maintenance = count('maintenance');
   const out = count('out');
-  const stats = [
-    ['Total rooms', total, 'rooms'], ['In service', total - maintenance - out, 'service'],
-    ['Under maintenance', maintenance, 'maintenance'], ['Out of service', out, 'out'],
-  ] as const;
+  const inService = total - maintenance - out;
+  const roomShare = (units: number) => total ? `${Math.round(100 * units / total)}% of rooms` : undefined;
   const query = search.trim().toLowerCase();
   const matches = rooms.map((room) => ({
     room, available: availableUnits(room, { arrival: today, departure: addDays(today, 1) }, reservations),
@@ -96,18 +82,18 @@ export function RoomsBoard({ canManage }: { canManage: boolean }) {
       <span className={styles.preview}>Sample inventory · Changes reset on reload</span>
     </div>
     <div className={`${page.grid} ${styles.board}`}>
-      <section className={`${page.grid} ${styles.metrics}`} aria-label="Room stats today">
-        {stats.map(([label, value, icon]) => (
-          <Card key={label} className={`${page.tile} ${styles.metric}`} data-compact data-kind={icon}>
-            <h2><Icon name={icon} />{label}</h2><strong>{value}</strong>
-          </Card>
-        ))}
-      </section>
+      <StaffMetrics className={styles.metrics} label="Room stats today">
+        <Metric label="Total rooms" icon="rooms" value={total}
+          detail={`${rooms.length} room ${rooms.length === 1 ? 'type' : 'types'}`} />
+        <Metric label="In service" icon="service" value={inService} detail={roomShare(inService)} />
+        <Metric label="Under maintenance" icon="maintenance" value={maintenance} detail={roomShare(maintenance)} />
+        <Metric label="Out of service" icon="out" value={out} detail={roomShare(out)} />
+      </StaffMetrics>
       <div className={styles.lists}>
         <Card className={`${page.tile} ${styles.panel} ${styles.roomTypes}`}>
           <div className={styles.line}>
             <h2>Room types <span className={styles.count}>{rooms.length}</span></h2>
-            {canManage && <Button aria-haspopup="dialog" onPress={() => setEditor({ kind: 'room' })}><Icon name="rooms" />Add room type</Button>}
+            {canManage && <Button aria-haspopup="dialog" onPress={() => setEditor({ kind: 'room' })}><StaffIcon name="rooms" />Add room type</Button>}
           </div>
           <StaffTableFilters searchLabel="Search room types" placeholder="Search room types" search={search}
             onSearchChange={(value) => { setSearch(value); setOffset(0); }} onClear={search || filter !== 'all' ? clear : undefined}>
@@ -138,7 +124,7 @@ export function RoomsBoard({ canManage }: { canManage: boolean }) {
                       <Table.Cell className={table.cell}>{formatMoney(room.nightlyPrice)}</Table.Cell>
                       <Table.Cell className={table.cell}><span className={available ? styles.free : table.secondary}>{available} / {room.capacity}</span></Table.Cell>
                       {canManage ? <Table.Cell className={table.cell}><Button className={styles.edit} aria-haspopup="dialog" size="sm" variant="outline"
-                        aria-label={`Edit ${compactAccommodationName(room.name)}`} onPress={() => setEditor({ kind: 'room', room })}><Icon name="edit" /><span>Edit</span></Button></Table.Cell> : null}
+                        aria-label={`Edit ${compactAccommodationName(room.name)}`} onPress={() => setEditor({ kind: 'room', room })}><StaffIcon name="edit" /><span>Edit</span></Button></Table.Cell> : null}
                     </Table.Row>
                   ))}
                 </Table.Body>
@@ -151,7 +137,7 @@ export function RoomsBoard({ canManage }: { canManage: boolean }) {
         <Card className={`${page.tile} ${styles.panel} ${styles.maintenance}`}>
           <div className={styles.line}>
             <h2>Maintenance</h2>
-            {canManage && <Button aria-haspopup="dialog" size="sm" variant="outline" onPress={() => setEditor({ kind: 'block' })}><Icon name="maintenance" />Block rooms</Button>}
+            {canManage && <Button aria-haspopup="dialog" size="sm" variant="outline" onPress={() => setEditor({ kind: 'block' })}><StaffIcon name="maintenance" />Block rooms</Button>}
           </div>
           {!blocks.length && <p className={table.secondary}>No active or upcoming room blocks.</p>}
           <ul>{blocks.slice((currentBlockPage - 1) * pageSize, currentBlockPage * pageSize).map(({ room, block }) => (
