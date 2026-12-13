@@ -18,6 +18,7 @@
 }
 
 .dialog .fields {
+  container: guest-fields / inline-size;
   gap: 0.75rem;
 }
 
@@ -32,7 +33,17 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: 0.75rem;
+  gap: 0.75rem 1rem;
+}
+
+.stayFields > *,
+.stayFields .stayControl {
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+
+.stayControl {
+  min-block-size: 2.375rem;
 }
 
 .optionMeta,
@@ -253,9 +264,23 @@
   font-size: 0.75rem;
 }
 
-@media (min-width: 24rem) {
+@container guest-fields (min-width: 21rem) {
   .stayFields:not([data-cancelled]) {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-columns: minmax(7rem, 1fr) minmax(13rem, 2fr);
+    row-gap: 0.25rem;
+  }
+
+  /* Share label, control and validation rows even when a label wraps. */
+  .stayFields:not([data-cancelled]) > * {
+    display: grid;
+    grid-row: span 3;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: subgrid;
+    align-self: stretch;
+  }
+
+  .stayControl {
+    grid-row: 2;
   }
 }
 

@@ -206,13 +206,13 @@ export function ReservationDialog({ rooms, propertyDate, reservations, reservati
                       setError('');
                     }}>
                       <Label>Guests</Label>
-                      <Input min={1} />
+                      <Input className={styles.stayControl} min={1} />
                       <FieldError />
                     </TextField>
                     {!closed ? (
                       <TimeField value={arrivalTime} onChange={setArrivalTime} hourCycle={12} granularity="minute" fullWidth>
                         <Label>Expected arrival <span className={dialog.optional}>(optional)</span></Label>
-                        <TimeField.Group fullWidth>
+                        <TimeField.Group className={styles.stayControl} fullWidth>
                           <TimeField.Input>
                             {(segment) => <TimeField.Segment segment={segment} />}
                           </TimeField.Input>
