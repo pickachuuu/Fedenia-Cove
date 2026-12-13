@@ -68,7 +68,7 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
 
     const category = categoryFilters.find(({ id }) => id === accommodation);
     if (!wholeResort && accommodation !== allAccommodations.id &&
-      !units.every(({ type }) => category ? category.typeIds.has(type) : type === accommodation)) {
+      !units.every(({ type }) => category ? category.matches(type) : type === accommodation)) {
       setAccommodation(allAccommodations.id);
     }
     if (focus) setCalendarTarget({ reference });

@@ -10,6 +10,8 @@ import { Popover } from '@heroui/react/popover';
 import { useFilter } from '@heroui/react/rac';
 import { SearchField } from '@heroui/react/search-field';
 import { parseDate } from '@internationalized/date';
+import { useStore } from 'zustand';
+import { useReservationPreview } from '../../../features/reservations/reservation-preview';
 import { useState } from 'react';
 import { addDays, formatDate, isClosedBooking, type Reservation } from '../../../features/reservations/preview-data';
 import { accommodationFilters, allAccommodations, categoryFilters, daysInWeek, weekBeginning } from './availability-data';
@@ -73,6 +75,8 @@ function WeekPicker({ weekStart, onWeekChange }: { weekStart: string; onWeekChan
 }
 
 function AccommodationFilter({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const { workspace } = useReservationPreview();
+  const rooms = useStore(workspace, (state) => state.rooms);
   const { contains } = useFilter({ sensitivity: 'base' });
 
   return (
@@ -108,7 +112,7 @@ function AccommodationFilter({ value, onChange }: { value: string; onChange: (va
             </ListBox.Section>
             <ListBox.Section>
               <Header>Accommodations</Header>
-              {accommodationFilters.map(({ id, label }) => (
+              {accommodationFilters(rooms).map(({ id, label }) => (
                 <ListBox.Item key={id} id={id} textValue={label}>
                   {label}
                   <ListBox.ItemIndicator />

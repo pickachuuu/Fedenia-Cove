@@ -70,10 +70,11 @@ export function WeeklyAvailability({ propertyDate, weekStart, accommodation, onW
   const cardRef = useRef<HTMLDivElement>(null);
   const { enabled, workspace } = useReservationPreview();
   const reservations = useStore(workspace, (state) => state.reservations);
-  const { dates, rows } = useMemo(() => weeklyAvailability(weekStart, reservations, bookingFilter), [weekStart, reservations, bookingFilter]);
+  const rooms = useStore(workspace, (state) => state.rooms);
+  const { dates, rows } = useMemo(() => weeklyAvailability(weekStart, reservations, bookingFilter, rooms), [weekStart, reservations, bookingFilter, rooms]);
   const category = categoryFilters.find(({ id }) => id === accommodation);
   const visibleRows = rows.filter(({ type, bookings }) => (!bookingFilter || bookings.length > 0) &&
-    (accommodation === allAccommodations.id || (category ? category.typeIds.has(type.id) : type.id === accommodation)));
+    (accommodation === allAccommodations.id || (category ? category.matches(type.id) : type.id === accommodation)));
   const showingStay = bookingFilter?.kind === 'stay';
 
   useLayoutEffect(() => {
@@ -131,7 +132,7 @@ export function WeeklyAvailability({ propertyDate, weekStart, accommodation, onW
                 {visibleRows.length === 0 ? (
                   <tr><td colSpan={daysInWeek + 1}><p className={styles.emptyWeek} role="status">No matching bookings this week.</p></td></tr>
                 ) : null}
-                {visibleRows.map(({ type, bookings, availability, soldOut }) => {
+                {visibleRows.map(({ type, bookings, availability, soldOut, closures }) => {
                   const accommodation = compactAccommodationName(type.name);
                   return (
                     <tr key={type.id}>
@@ -143,7 +144,8 @@ export function WeeklyAvailability({ propertyDate, weekStart, accommodation, onW
                         <ul className={styles.nightGuides} role="list" aria-label={`${accommodation} nightly availability`}>
                           {dates.map((date, index) => {
                             const units = availability[index];
-                            const label = `${formatDate(date)} · ${units === 0 ? 'Sold out' : `${units} available`}`;
+                            const closure = closures.find((item) => item.index === index);
+                            const label = closure?.blocked === type.capacity ? formatDate(date) + ' - Closed' : `${formatDate(date)} · ${units === 0 ? 'Sold out' : `${units} available`}`;
                             return (
                               <li key={date} title={label}>
                                 <span className={styles.visuallyHidden}>{label}</span>
@@ -157,6 +159,15 @@ export function WeeklyAvailability({ propertyDate, weekStart, accommodation, onW
                               selected={booking.reservation.reference === selectedReference} onSelect={onSelect} />
                           ))}
                         </div>
+                        {!bookingFilter && closures.length > 0 ? (
+                          <div className={styles.soldOutBands}>
+                            {closures.map(({ index, blocked }) => (
+                              <span key={index} className={styles.soldOutBand} style={{ gridColumn: index + 1 }}>
+                                {blocked === type.capacity ? 'Closed' : blocked + ' blocked'}
+                              </span>
+                            ))}
+                          </div>
+                        ) : null}
                         {!showingStay && soldOut.length > 0 ? (
                           <div className={styles.soldOutBands} aria-hidden="true">
                             {soldOut.map(({ start, end }) => (

@@ -1,5 +1,5 @@
 import {
-  accommodationTypes, addDays, availableUnits, compactAccommodationName, isClosedBooking, nights, quantitiesForUnits,
+  type AccommodationType, accommodationTypes, addDays, availableUnits, compactAccommodationName, isClosedBooking, nights, quantitiesForUnits,
   type Guest, type Reservation,
 } from '../../../features/reservations/preview-data';
 
@@ -17,10 +17,10 @@ export const allAccommodations = { id: 'all', label: 'All accommodations' };
 export const categoryFilters = accommodationCategories.map(({ prefix, label }) => ({
   id: `category:${prefix}`,
   label,
-  typeIds: new Set(accommodationTypes.map(({ id }) => id).filter((id) => id === prefix || id.startsWith(`${prefix}-`))),
+  matches: (id: string) => id === prefix || id.startsWith(prefix + '-'),
 }));
 
-export const accommodationFilters = accommodationTypes.map(({ id, name }) => ({ id, label: compactAccommodationName(name) }));
+export const accommodationFilters = (rooms: AccommodationType[]) => rooms.map(({ id, name }) => ({ id, label: compactAccommodationName(name) }));
 
 export function weekBeginning(date: string) {
   const weekday = new Date(date).getUTCDay();
@@ -70,7 +70,7 @@ function soldOutRanges(availability: number[]) {
   return ranges;
 }
 
-export function weeklyAvailability(weekStart: string, reservations: Reservation[], bookingFilter?: CalendarBookingFilter) {
+export function weeklyAvailability(weekStart: string, reservations: Reservation[], bookingFilter?: CalendarBookingFilter, rooms: readonly AccommodationType[] = accommodationTypes) {
   const weekEnd = addDays(weekStart, daysInWeek);
   const dates = Array.from({ length: daysInWeek }, (_, day) => addDays(weekStart, day));
   const stays = reservations
@@ -88,7 +88,7 @@ export function weeklyAvailability(weekStart: string, reservations: Reservation[
     })
     .sort((a, b) => a.firstNight - b.firstNight || b.checkout - a.checkout);
 
-  const rows = accommodationTypes.map((type) => {
+  const rows = rooms.map((type) => {
     const laneCheckouts: number[] = [];
     const bookings: BookingBar[] = [];
     const bookingsForType: Reservation[] = [];
@@ -107,11 +107,14 @@ export function weeklyAvailability(weekStart: string, reservations: Reservation[
 
     const availability = dates.map((arrival, index) =>
       availableUnits(type, { arrival, departure: dates[index + 1] ?? weekEnd }, bookingsForType));
+    const blocked = dates.map((day) => type.blocks?.reduce((sum, block) =>
+      block.arrival <= day && day < block.departure ? sum + block.units : sum, 0) ?? 0);
     return {
       type,
       bookings,
       availability,
-      soldOut: type.capacity > 1 ? soldOutRanges(availability) : [],
+      soldOut: type.capacity > 1 ? soldOutRanges(availability.map((count, i) => count + blocked[i])) : [],
+      closures: blocked.flatMap((units, index) => units ? [{ index, blocked: units }] : []),
     };
   });
 
