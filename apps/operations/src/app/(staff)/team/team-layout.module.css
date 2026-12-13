@@ -3,11 +3,17 @@
 }
 
 .board > :is(.employees, .invite, .invitations) {
+  gap: var(--section-gap);
   box-shadow: var(--staff-card-shadow);
 }
 
 .employees {
   --tile-min-size: 16rem;
+}
+
+.employees td {
+  block-size: var(--table-row-height);
+  font-size: var(--staff-body-size);
 }
 
 .employeeColumn {
