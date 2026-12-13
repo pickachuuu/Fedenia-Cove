@@ -14,6 +14,7 @@ import page from '../staff-page.module.css';
 import { StaffTableFilters, StaffTableFilterSelect } from '../staff-table-filters';
 import { StaffTableFooter } from '../staff-table-footer';
 import table from '../staff-table.module.css';
+import { AvailabilityWeek, shortDate } from './availability-week';
 import { RoomDialog, type Editor } from './room-dialog';
 import styles from './accommodations-layout.module.css';
 
@@ -33,22 +34,11 @@ function Icon({ name }: { name: keyof typeof icons }) {
     strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={icons[name]} /></svg>;
 }
 
-const shortDate = new Intl.DateTimeFormat('en-PH', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-const weekday = new Intl.DateTimeFormat('en-PH', { weekday: 'short', timeZone: 'UTC' });
-
 function Availability({ rooms, reservations, today }: {
   rooms: AccommodationType[]; reservations: Reservation[]; today: string;
 }) {
   const [start, setStart] = useState(today);
   const end = addDays(start, 6);
-  const total = rooms.reduce((sum, room) => sum + room.capacity, 0);
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const arrival = addDays(start, i);
-    const stay = { arrival, departure: addDays(arrival, 1) };
-    const available = rooms.reduce((sum, room) => sum + availableUnits(room, stay, reservations), 0);
-    const blocked = rooms.reduce((sum, room) => sum + room.capacity - availableUnits(room, stay, []), 0);
-    return { arrival, available, blocked, booked: total - available - blocked };
-  });
   return (
     <Card className={`${page.tile} ${styles.panel} ${styles.availability}`}>
       <div className={styles.line}>
@@ -61,21 +51,7 @@ function Availability({ rooms, reservations, today }: {
         <strong aria-live="polite">{shortDate.format(new Date(start))} – {formatDate(end)}</strong>
         <Button size="sm" variant="outline" isIconOnly aria-label="Next week" onPress={() => setStart(addDays(start, 7))}><Icon name="next" /></Button>
       </div>
-      <div className={styles.legend}><span>Available</span><span>Booked or held</span><span>Blocked</span></div>
-      <ul className={styles.days}>
-        {days.map(({ arrival, available, booked, blocked }) => (
-          <li key={arrival} data-today={arrival === today || undefined}>
-            <div className={styles.line}>
-              <span>{arrival === today ? 'Today' : weekday.format(new Date(arrival))}, {shortDate.format(new Date(arrival))}</span>
-              <strong>{available} of {total} available</strong>
-            </div>
-            <div aria-hidden="true" className={styles.bar}>
-              <span style={{ flex: available }} /><span style={{ flex: booked }} /><span style={{ flex: blocked }} />
-            </div>
-            <small>{booked} booked or held · {blocked} blocked</small>
-          </li>
-        ))}
-      </ul>
+      <AvailabilityWeek rooms={rooms} reservations={reservations} today={today} start={start} />
     </Card>
   );
 }
