@@ -9,6 +9,21 @@
   container: booking-register / inline-size;
 }
 
+@container staff-page (min-width: 52rem) {
+  .card {
+    --tile-min-size: var(--register-height, 0px);
+    position: relative;
+    align-self: stretch;
+    block-size: auto;
+  }
+
+  /* Give the row sizing container the full height of the stretched card. */
+  .card > .views {
+    position: absolute;
+    inset: 0;
+  }
+}
+
 .header {
   display: flex;
   flex-flow: row wrap;
