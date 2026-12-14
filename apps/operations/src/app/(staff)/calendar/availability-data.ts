@@ -70,6 +70,20 @@ function soldOutRanges(availability: number[]) {
   return ranges;
 }
 
+function closureRanges(blocked: number[], capacity: number) {
+  const ranges: { start: number; end: number; blocked: number }[] = [];
+  blocked.forEach((units, index) => {
+    if (!units) return;
+    const previous = ranges.at(-1);
+    if (units === capacity && previous?.end === index && previous.blocked === capacity) {
+      previous.end = index + 1;
+    } else {
+      ranges.push({ start: index, end: index + 1, blocked: units });
+    }
+  });
+  return ranges;
+}
+
 export function weeklyAvailability(weekStart: string, reservations: Reservation[], bookingFilter?: CalendarBookingFilter, rooms: readonly AccommodationType[] = accommodationTypes) {
   const weekEnd = addDays(weekStart, daysInWeek);
   const dates = Array.from({ length: daysInWeek }, (_, day) => addDays(weekStart, day));
@@ -114,7 +128,7 @@ export function weeklyAvailability(weekStart: string, reservations: Reservation[
       bookings,
       availability,
       soldOut: type.capacity > 1 ? soldOutRanges(availability.map((count, i) => count + blocked[i])) : [],
-      closures: blocked.flatMap((units, index) => units ? [{ index, blocked: units }] : []),
+      closures: closureRanges(blocked, type.capacity),
     };
   });
 

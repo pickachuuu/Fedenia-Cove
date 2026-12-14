@@ -99,10 +99,6 @@
 
 .availability {
   --calendar-line: #e4ebf2;
-  --confirmed-fill: #e2effd;
-  --confirmed-edge: var(--accent);
-  --pending-fill: #fff5e4;
-  --pending-edge: #9a6517;
   position: relative;
   isolation: isolate;
   min-block-size: max(16rem, var(--calendar-min-height, 0px));
@@ -298,35 +294,43 @@
   pointer-events: none;
 }
 
+.closureBand,
 .soldOutBand {
   margin-inline: 0.1875rem;
   padding: 0.125rem 0.0625rem;
-  border: 1px solid #dba2a2;
+  border: 1px solid transparent;
   border-radius: 0.25rem;
-  background: #fceceb;
-  color: #852c2c;
+  color: var(--whitewashed);
   font-size: 0.6875rem;
   font-weight: 650;
   line-height: 1.25;
   white-space: nowrap;
 }
 
+.closureBand {
+  background: #b64c43;
+}
+
+.soldOutBand {
+  background: #53677d;
+}
+
 .booking,
 .legendBooking {
-  --booking-fill: var(--confirmed-fill);
-  --booking-edge: var(--confirmed-edge);
+  --booking-fill: #087978;
+  --booking-ink: var(--whitewashed);
 }
 
 .booking[data-status='pending'],
 .legend [data-status='pending'] {
-  --booking-fill: var(--pending-fill);
-  --booking-edge: var(--pending-edge);
+  --booking-fill: #f5c366;
+  --booking-ink: var(--foreground);
 }
 
 .booking {
   scroll-margin-block: 5rem 1rem;
-  --button-bg-hover: color-mix(in srgb, var(--booking-edge) 12%, var(--booking-fill));
-  --button-bg-pressed: var(--button-bg-hover);
+  --button-bg-hover: color-mix(in srgb, var(--booking-fill) 88%, black);
+  --button-bg-pressed: color-mix(in srgb, var(--booking-fill) 76%, black);
   inline-size: auto;
   min-inline-size: 0;
   block-size: 1.8125rem;
@@ -336,10 +340,9 @@
   margin-inline: 0.1875rem;
   padding-inline: 0.4375rem;
   overflow: hidden;
-  border-inline-start: 3px solid var(--booking-edge);
   border-radius: 0.25rem;
   background: var(--booking-fill);
-  color: var(--foreground);
+  color: var(--booking-ink);
   font-size: 0.75rem;
   font-weight: 600;
   pointer-events: auto;
@@ -367,15 +370,15 @@
   background: var(--button-bg-hover);
 }
 
+.booking[data-pressed],
 .booking[aria-expanded='true'] {
-  box-shadow: inset 0 0 0 1px var(--booking-edge);
-  background: var(--button-bg-hover);
+  background: var(--button-bg-pressed);
 }
 
 .booking[data-focus-visible] {
   z-index: 1;
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
 }
 
 .guest {
@@ -392,7 +395,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .booking {
-    transition: background-color 160ms ease-out, box-shadow 160ms ease-out;
+    transition: background-color 160ms ease-out;
   }
 }
 
@@ -418,7 +421,6 @@
 .legendBooking {
   inline-size: 0.875rem;
   block-size: 0.625rem;
-  border-inline-start: 2px solid var(--booking-edge);
   border-radius: 0.125rem;
   background: var(--booking-fill);
 }
@@ -449,8 +451,13 @@
 }
 
 @media (forced-colors: active) {
+  .booking,
+  .legendBooking {
+    border: 1px solid ButtonText;
+  }
+
   .booking[data-status='pending'],
   .legend [data-status='pending'] {
-    border-inline-start-style: dashed;
+    border-style: dashed;
   }
 }

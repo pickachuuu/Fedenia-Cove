@@ -144,7 +144,7 @@ export function WeeklyAvailability({ propertyDate, weekStart, accommodation, onW
                         <ul className={styles.nightGuides} role="list" aria-label={`${accommodation} nightly availability`}>
                           {dates.map((date, index) => {
                             const units = availability[index];
-                            const closure = closures.find((item) => item.index === index);
+                            const closure = closures.find(({ start, end }) => start <= index && index < end);
                             const label = closure?.blocked === type.capacity ? formatDate(date) + ' - Closed' : `${formatDate(date)} · ${units === 0 ? 'Sold out' : `${units} available`}`;
                             return (
                               <li key={date} title={label}>
@@ -161,8 +161,9 @@ export function WeeklyAvailability({ propertyDate, weekStart, accommodation, onW
                         </div>
                         {!bookingFilter && closures.length > 0 ? (
                           <div className={styles.soldOutBands}>
-                            {closures.map(({ index, blocked }) => (
-                              <span key={index} className={styles.soldOutBand} style={{ gridColumn: index + 1 }}>
+                            {closures.map(({ start, end, blocked }) => (
+                              <span key={start} className={styles.closureBand}
+                                style={{ gridColumn: `${start + 1} / ${end + 1}` }}>
                                 {blocked === type.capacity ? 'Closed' : blocked + ' blocked'}
                               </span>
                             ))}
