@@ -10,9 +10,18 @@ export class TeamError extends Error {
   }
 }
 
-type TeamContext = { admin: SupabaseClient; propertyId: string; actorId: string; permissions: readonly StaffPermission[] };
+type TeamContext = { actor: string; role: StaffRole; admin: SupabaseClient; propertyId: string; actorId: string; permissions: readonly StaffPermission[] };
 
-export function teamEndpoint(handler: (request: Request, context: TeamContext) => Promise<object>) {
+type StaffHandler = (request: Request, context: TeamContext) => Promise<object>;
+
+export function teamEndpoint(handler: StaffHandler) {
+  return staffEndpoint(async (request, context) => {
+    if (!context.permissions.includes('team.view')) throw new TeamError(403, 'You don’t have permission to view Team.');
+    return handler(request, context);
+  });
+}
+
+export function staffEndpoint(handler: StaffHandler) {
   return async (request: Request) => {
     const headers = { 'Cache-Control': 'no-store' };
     try {
@@ -20,20 +29,20 @@ export function teamEndpoint(handler: (request: Request, context: TeamContext) =
         return Response.json({ error: 'Method not allowed.' }, { status: 405, headers: { ...headers, Allow: 'POST' } });
       }
       const token = request.headers.get('Authorization')?.match(/^Bearer (\S+)$/i)?.[1];
-      if (!token) throw new TeamError(401, 'Sign in to access Team.');
+      if (!token) throw new TeamError(401, 'Sign in to access Operations.');
 
       const url = Deno.env.get('SUPABASE_URL');
       const keys: { default?: string } = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}');
       const key = keys.default ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
       const propertyId = Deno.env.get('OPERATIONS_PROPERTY_ID')?.trim();
       if (!url || !key || !propertyId || !uuidPattern.test(propertyId)) {
-        throw new Error('Team Edge Function configuration is missing.');
+        throw new Error('Staff Edge Function configuration is missing.');
       }
       const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
       const { data: { user }, error: authError } = await admin.auth.getUser(token);
       if (authError || !user) {
         if (authError && (!authError.status || authError.status >= 500)) throw authError;
-        throw new TeamError(401, 'Sign in to access Team.');
+        throw new TeamError(401, 'Sign in to access Operations.');
       }
       if (user.is_anonymous || !user.email_confirmed_at) {
         throw new TeamError(403, 'A confirmed staff account is required.');
@@ -42,19 +51,18 @@ export function teamEndpoint(handler: (request: Request, context: TeamContext) =
       const { data: membership, error } = await admin.rpc('staff_role_for_member', {
         p_property_id: propertyId,
         p_user_id: user.id,
-      }).maybeSingle<{ permissions: StaffPermission[] }>();
+      }).maybeSingle<{ role: StaffRole; permissions: StaffPermission[] }>();
       if (error) throw error;
       if (!membership) throw new TeamError(403, 'Active staff access is required.');
       const { permissions } = membership;
-      if (!permissions.includes('team.view')) throw new TeamError(403, 'You don’t have permission to view Team.');
 
-      return Response.json(await handler(request, { admin, propertyId, actorId: user.id, permissions }), { headers });
+      return Response.json(await handler(request, { admin, propertyId, actorId: user.id, role: membership.role, actor: user.email ?? user.id, permissions }), { headers });
     } catch (error) {
       if (error instanceof TeamError) {
         return Response.json({ error: error.message }, { status: error.status, headers });
       }
-      console.error('Team request failed', error instanceof Error ? error.name : 'database error');
-      return Response.json({ error: 'Team is temporarily unavailable. Try again.' }, { status: 500, headers });
+      console.error('Staff request failed', error instanceof Error ? error.name : 'database error');
+      return Response.json({ error: 'Staff data is temporarily unavailable. Try again.' }, { status: 500, headers });
     }
   };
 }
