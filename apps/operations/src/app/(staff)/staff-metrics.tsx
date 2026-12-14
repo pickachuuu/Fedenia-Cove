@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { ComponentProps, ReactNode } from 'react';
 import { StaffIcon } from './staff-icon';
 import styles from './staff-metrics.module.css';
@@ -14,17 +15,19 @@ export function StaffMetrics({ label, children, className = '' }: {
   );
 }
 
-export function Metric({ label, icon, value, detail }: {
-  label: string; icon: ComponentProps<typeof StaffIcon>['name']; value: number; detail?: string;
+export function Metric({ label, icon, value, detail, href }: {
+  label: string; icon: ComponentProps<typeof StaffIcon>['name']; value: number; detail?: string; href?: string;
 }) {
-  return (
-    <div className={styles.metric}>
+  const content = (
+    <>
       <h2>
         <StaffIcon name={icon} />
         {label}
       </h2>
       <strong>{value}</strong>
       {detail && <span>{detail}</span>}
-    </div>
+    </>
   );
+  return href ? <Link className={styles.metric} href={href}>{content}</Link>
+    : <div className={styles.metric}>{content}</div>;
 }

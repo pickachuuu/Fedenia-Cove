@@ -54,6 +54,7 @@ export function DashboardLayout({ access }: { access: StaffAccess | null }) {
   const { rooms, reservations, startDate: today } = useStore(workspace);
   const canViewReservations = permissions.includes('reservations.view');
   const canViewCalendar = permissions.includes('calendar.view');
+  const canViewRooms = permissions.includes('accommodations.view');
   const canViewTeam = permissions.includes('team.view');
   const showBookings = canViewReservations || canViewCalendar;
   const bookings = canViewReservations ? reservations.filter((item) => !isClosedBooking(item.status)) : [];
@@ -80,18 +81,18 @@ export function DashboardLayout({ access }: { access: StaffAccess | null }) {
           <StaffMetrics label="Daily summary">
             {canViewReservations && (
               <>
-                <Metric label="Arrivals today" icon="arrival" value={arrivals.length}
+                <Metric href="/reservations?filter=arrival" label="Arrivals today" icon="arrival" value={arrivals.length}
                   detail={`${arrivals.filter((item) => item.checkedInAt).length} checked in`} />
-                <Metric label="Departures today" icon="departure" value={departures.length}
+                <Metric href="/reservations?filter=departure" label="Departures today" icon="departure" value={departures.length}
                   detail={`${departures.filter((item) => item.checkedOutAt).length} checked out`} />
               </>
             )}
             {week && (
-              <Metric label="Available tonight" icon="rooms" value={week.days[0].available}
+              <Metric href={canViewRooms ? '/accommodations?available=today' : '/reservations?view=calendar'} label="Available tonight" icon="rooms" value={week.days[0].available}
                 detail={`Of ${week.total} rooms`} />
             )}
             {canViewReservations && (
-              <Metric label="Deposits due" icon="deposits" value={deposits.length} detail={formatMoney(dueTotal)} />
+              <Metric href="/reservations?filter=deposits" label="Deposits due" icon="deposits" value={deposits.length} detail={formatMoney(dueTotal)} />
             )}
           </StaffMetrics>
         )}
