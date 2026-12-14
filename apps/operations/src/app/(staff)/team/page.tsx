@@ -1,3 +1,4 @@
+import { Metric, StaffMetrics } from '../staff-metrics';
 import type { Metadata } from 'next';
 import { invokeTeam } from '../../../features/team/team-api';
 import type { Team } from '../../../features/team/types';
@@ -20,12 +21,23 @@ export default async function TeamPage() {
   const result = await invokeTeam<Team>('team-list');
   const team = 'data' in result ? result.data : null;
   const error = 'error' in result ? result.error : undefined;
+  const active = team?.members.filter((member) => member.isActive).length ?? 0;
   const roles = team?.roles;
   const inviteRoles = roles ?? Object.entries(staffRoleLabels).map(([role, label]) => ({ role, label }));
 
   return (
     <section className={page.page} aria-labelledby="team-heading">
-      <h1 id="team-heading" className={page.title}>Team</h1>
+      <div className={styles.summary}>
+        <h1 id="team-heading" className={page.title}>Team</h1>
+        {team && (
+          <StaffMetrics label="Staff access">
+            <Metric label="Staff accounts" icon="staff" value={team.members.length} />
+            <Metric label="Active staff" icon="service" value={active} />
+            <Metric label="Inactive staff" icon="out" value={team.members.length - active} />
+            <Metric label="Pending invitations" icon="clock" value={team.invitations.length} />
+          </StaffMetrics>
+        )}
+      </div>
 
       <div className={`${page.grid} ${styles.board}`} data-has-invite={showInviteTile || undefined}>
         <EmployeesTable members={team?.members ?? []} roles={inviteRoles} error={error} />

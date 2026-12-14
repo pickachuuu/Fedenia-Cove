@@ -1,4 +1,6 @@
 const icons = {
+  staff: 'M15 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M16 4a4 4 0 0 1 0 7m2 4a4 4 0 0 1 3 4v2',
+  clock: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
   arrival: 'M14 3h6v18h-6M3 12h12m-5-5 5 5-5 5',
   departure: 'M10 3H4v18h6m-1-9h12m-5-5 5 5-5 5',
   deposits: 'M2 6h20v13H2zM2 10h20M6 15h4',
