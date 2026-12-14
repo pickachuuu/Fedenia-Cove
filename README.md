@@ -45,7 +45,7 @@ npm run dev:operations
 
 Copy `apps/operations/.env.example` to `apps/operations/.env.local` and fill in the Supabase URL and publishable key. `OPERATIONS_PROPERTY_ID` identifies the Fedenia Cove property seeded by the staff access migration.
 
-The booking register displays sample reservations in development. For a local or staging production build, set `OPERATIONS_PREVIEW_RESERVATIONS=true` in its runtime environment to see the same sample data.
+Operations uses a shared database demo in development. For a local or staging production build, set `OPERATIONS_PREVIEW_RESERVATIONS=true`. Apply the Operations migrations through `20261214040346_operations_demo.sql` and deploy the `operations-demo` Edge Function with the same `OPERATIONS_PROPERTY_ID` as the Team functions. The first authorized visit seeds the private `operations_demo` schema once per property. Room changes, bookings, payment examples and closures persist across reloads. Use fictional guest details and payment references.
 
 ### Staff access setup
 
