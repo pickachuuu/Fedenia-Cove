@@ -202,6 +202,18 @@
   box-shadow: 0 0 0 3px var(--surface);
 }
 
+.axis {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.chart[data-long] .dot { width: 0.45rem; height: 0.45rem; }
+.chart[data-long] .plot { margin-bottom: 0; }
+
+.period { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
 .forecast {
   display: flex;
   flex-wrap: wrap;
@@ -219,7 +231,6 @@
   --plot-height: 9rem;
   position: relative;
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
   min-inline-size: 0;
   font-size: clamp(0.6875rem, 3cqi, 0.875rem);
   text-align: center;

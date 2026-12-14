@@ -4,9 +4,9 @@ import styles from './accommodations-layout.module.css';
 export const shortDate = new Intl.DateTimeFormat('en-PH', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const weekday = new Intl.DateTimeFormat('en-PH', { weekday: 'short', timeZone: 'UTC' });
 
-export function weekAvailability(start: string, rooms: AccommodationType[], reservations: Reservation[]) {
+export function weekAvailability(start: string, rooms: AccommodationType[], reservations: Reservation[], length = 7) {
   const total = rooms.reduce((sum, room) => sum + room.capacity, 0);
-  const days = Array.from({ length: 7 }, (_, i) => {
+  const days = Array.from({ length }, (_, i) => {
     const arrival = addDays(start, i);
     const stay = { arrival, departure: addDays(arrival, 1) };
     const available = rooms.reduce((sum, room) => sum + availableUnits(room, stay, reservations), 0);

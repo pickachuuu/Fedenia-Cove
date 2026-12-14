@@ -1,6 +1,7 @@
 'use client';
 
 import { ProgressBar } from '@heroui/react/progress-bar';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useStore } from 'zustand';
 import {
@@ -49,6 +50,7 @@ function AccessSummary({ active, inactive, pending }: StaffAccess) {
 }
 
 export function DashboardLayout({ access }: { access: StaffAccess | null }) {
+  const [range, setRange] = useState(7);
   const permissions = useStaffPermissions();
   const { enabled, workspace } = useReservationPreview();
   const { rooms, reservations, startDate: today } = useStore(workspace);
@@ -67,7 +69,8 @@ export function DashboardLayout({ access }: { access: StaffAccess | null }) {
     .sort((a, b) => a.booking.arrival.localeCompare(b.booking.arrival));
   const dueTotal = deposits.reduce((sum, item) => sum + item.due, 0);
   const received = bookings.reduce((sum, item) => sum + depositSummary(item).received, 0);
-  const week = canViewCalendar && enabled ? weekAvailability(today, rooms, reservations) : null;
+  const week = useMemo(() => canViewCalendar && enabled ? weekAvailability(today, rooms, reservations, range) : null,
+    [canViewCalendar, enabled, today, rooms, reservations, range]);
   const arrivalDate = (date: string) => date === today ? 'Today' : shortDate.format(new Date(date));
 
   return (
@@ -119,7 +122,7 @@ export function DashboardLayout({ access }: { access: StaffAccess | null }) {
             {!upcoming.length && <p>No upcoming arrivals through {formatDate(addDays(today, 7))}.</p>}
           </StaffTile>
         )}
-        {week && <OccupancyChart days={week.days} />}
+        {week && <OccupancyChart days={week.days} onRangeChange={setRange} />}
         {canViewReservations && enabled && (
           <StaffTile label="Deposit collection" className={styles.deposits}>
             {received + dueTotal > 0 && (

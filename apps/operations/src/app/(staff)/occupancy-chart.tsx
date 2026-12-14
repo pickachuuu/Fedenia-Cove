@@ -1,13 +1,14 @@
+import { Button } from '@heroui/react/button';
 import { useId, useState } from 'react';
 import { formatDate } from '../../features/reservations/preview-data';
-import type { weekAvailability } from './accommodations/availability-week';
+import { shortDate, type weekAvailability } from './accommodations/availability-week';
 import styles from './dashboard-layout.module.css';
 import { sparklinePaths } from './sparkline-geometry';
 import { StaffTile } from './staff-tile';
 
 const weekday = new Intl.DateTimeFormat('en-PH', { weekday: 'short', timeZone: 'UTC' });
 
-export function OccupancyChart({ days }: { days: ReturnType<typeof weekAvailability>['days'] }) {
+export function OccupancyChart({ days, onRangeChange }: { onRangeChange: (range: number) => void; days: ReturnType<typeof weekAvailability>['days'] }) {
   const id = useId();
   const [selected, setSelected] = useState(0);
   const [hovered, setHovered] = useState<number>();
@@ -24,13 +25,24 @@ export function OccupancyChart({ days }: { days: ReturnType<typeof weekAvailabil
   const { linePath, areaPath } = sparklinePaths(nights.map((item) => item.percent));
 
   return (
-    <StaffTile label="7-night occupancy" className={styles.availability}
+    <StaffTile label="Occupancy forecast" className={styles.availability}
       action={{ href: '/reservations?view=calendar', label: 'Calendar' }}>
+      <div role="group" aria-label="Forecast period" className={styles.period}>
+        {[7, 14, 30].map((range) => (
+          <Button key={range} size="sm" variant={days.length === range ? 'primary' : 'outline'}
+            aria-pressed={days.length === range} onPress={() => {
+              setSelected(0);
+              setHovered(undefined);
+              onRangeChange(range);
+            }}>{range} nights</Button>
+        ))}
+      </div>
       <div className={styles.forecast}>
         <strong>{capacity ? Math.round(100 * bookedNights / capacity) + '%' : '—'}</strong>
         <span>{bookedNights} of {capacity} room nights booked or held</span>
       </div>
-      <fieldset className={styles.chart} onPointerLeave={() => setHovered(undefined)}>
+      <fieldset className={styles.chart} data-long={days.length > 7 || undefined}
+        style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }} onPointerLeave={() => setHovered(undefined)}>
         <legend className="sr-only">Select a night for room counts</legend>
         <svg viewBox="0 0 700 100" preserveAspectRatio="none" aria-hidden="true">
           <defs>
@@ -53,12 +65,17 @@ export function OccupancyChart({ days }: { days: ReturnType<typeof weekAvailabil
             <span className={styles.plot}>
               {percent != null && <span className={styles.dot} style={{ bottom: `${percent}%` }} />}
             </span>
-            <strong>{percent == null ? '—' : `${percent}%`}</strong>
-            <time dateTime={arrival}>{index === 0 ? 'Today' : weekday.format(new Date(arrival))}</time>
+            {days.length === 7 && <><strong>{percent == null ? '—' : `${percent}%`}</strong>
+            <time dateTime={arrival}>{index === 0 ? 'Today' : weekday.format(new Date(arrival))}</time></>}
           </label>
         ))}
       </fieldset>
-      <small>{formatDate(night.arrival)} · {night.booked} of {night.capacity} rooms booked or held</small>
+      {days.length > 7 && <div className={styles.axis}>
+        {[0, Math.floor(days.length / 2), days.length - 1].map((i) => (
+          <span key={i}>{shortDate.format(new Date(days[i].arrival))}</span>
+        ))}
+      </div>}
+      <small>{formatDate(night.arrival)} · {night.percent == null ? 'Closed' : night.percent + '%'} · {night.booked} of {night.capacity} rooms booked or held</small>
     </StaffTile>
   );
 }
