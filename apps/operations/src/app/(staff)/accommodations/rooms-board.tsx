@@ -44,13 +44,13 @@ function Availability({ rooms, reservations, today }: {
   );
 }
 
-export function RoomsBoard({ canManage }: { canManage: boolean }) {
+export function RoomsBoard({ canManage, availableToday }: { canManage: boolean; availableToday: boolean }) {
   const { enabled, workspace } = useReservationPreview();
   const rooms = useStore(workspace, (state) => state.rooms);
   const reservations = useStore(workspace, (state) => state.reservations);
   const today = useStore(workspace, (state) => state.startDate);
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState(availableToday ? 'open' : 'all');
   const [blockPage, setBlockPage] = useState(1);
   const [offset, setOffset] = useState(0);
   const [editor, setEditor] = useState<Editor>();
@@ -136,7 +136,7 @@ export function RoomsBoard({ canManage }: { canManage: boolean }) {
         </Card>
         <Card className={`${page.tile} ${styles.panel} ${styles.maintenance}`}>
           <div className={styles.line}>
-            <h2>Maintenance</h2>
+            <h2 id="maintenance" className="scroll-mt-20">Maintenance</h2>
             {canManage && <Button aria-haspopup="dialog" onPress={() => setEditor({ kind: 'block' })}><StaffIcon name="maintenance" />Block rooms</Button>}
           </div>
           {!blocks.length && <p className={table.secondary}>No active or upcoming room blocks.</p>}

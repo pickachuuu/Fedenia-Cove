@@ -5,12 +5,13 @@ import { RoomsBoard } from './rooms-board';
 
 export const metadata: Metadata = { title: 'Rooms' };
 
-export default async function AccommodationsPage() {
+export default async function AccommodationsPage({ searchParams }: { searchParams: Promise<{ available?: string }> }) {
+  const available = (await searchParams).available === 'today';
   const session = await requireStaffPage('/accommodations');
 
   return (
     <section className={page.page} aria-labelledby="rooms-heading">
-      <RoomsBoard canManage={session.role === 'resort_admin'} />
+      <RoomsBoard key={String(available)} availableToday={available} canManage={session.role === 'resort_admin'} />
     </section>
   );
 }
