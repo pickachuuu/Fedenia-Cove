@@ -79,7 +79,7 @@ export function RoomsBoard({ canManage }: { canManage: boolean }) {
   return <>
     <div className={styles.line}>
       <h1 id="rooms-heading" className={page.title}>Rooms</h1>
-      <span className={styles.preview}>Sample inventory · Changes reset on reload</span>
+      <span className={styles.preview}>Demo inventory · Shared with staff</span>
     </div>
     <div className={`${page.grid} ${styles.board}`}>
       <StaffMetrics className={styles.metrics} label="Room stats today">

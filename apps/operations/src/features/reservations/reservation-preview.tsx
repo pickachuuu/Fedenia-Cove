@@ -4,27 +4,35 @@ import { Button } from '@heroui/react/button';
 import { toast } from '@heroui/react/toast';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { QueryClient, useQuery } from '@tanstack/react-query';
 import { useStore } from 'zustand';
+import { createStore } from 'zustand/vanilla';
+import type { DemoChange, DemoSnapshot } from '../../../../../supabase/functions/_shared/demo/commands';
+import { requestDemo } from './demo-api';
 import { useStaffPermissions } from '../../lib/staff-permissions-context';
 import { ReservationDialog } from './reservation-dialog';
-import { createWorkspace, type ReservationDraft } from './workspace';
+import type { ReservationDraft } from './workspace';
+
+function createDemoStore(startDate: string) {
+  return createStore<DemoSnapshot>(() => ({ startDate, version: 0, rooms: [], reservations: [], notifications: [] }));
+}
 
 type ReservationPreviewValue = {
+  save(change: DemoChange): Promise<string | undefined>;
   enabled: boolean;
   canCreate: boolean;
   openCreation(): void;
   dismissSaveNotice(): void;
   showSaveNotice(message: string): void;
-  workspace: ReturnType<typeof createWorkspace>;
+  workspace: ReturnType<typeof createDemoStore>;
 };
 
 const ReservationPreviewContext = createContext<ReservationPreviewValue | null>(null);
 
-export function ReservationPreview({ children, enabled, propertyDate, actor }: {
+export function ReservationPreview({ children, enabled, propertyDate }: {
   children: ReactNode;
   enabled: boolean;
   propertyDate: string;
-  actor: string;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -32,28 +40,59 @@ export function ReservationPreview({ children, enabled, propertyDate, actor }: {
   const canCreate = permissions.includes('reservations.view') && permissions.includes('reservations.create');
   const [isOpen, setOpen] = useState(false);
   const saveNotice = useRef<string>(undefined);
-  const [workspace] = useState(() => createWorkspace(propertyDate, actor, enabled));
+  const [workspace] = useState(() => createDemoStore(propertyDate));
+  const [client] = useState(() => new QueryClient());
+  const saving = useRef(false);
+  const version = useStore(workspace, (state) => state.version);
+  const reservations = useStore(workspace, (state) => state.reservations);
+  const shared = enabled && (permissions.includes('reservations.view') ||
+    permissions.includes('calendar.view') || permissions.includes('accommodations.view'));
+
+  const ready = shared && version > 0;
+  const load = useQuery({
+    queryKey: ['operations-demo'],
+    enabled: shared,
+    retry: 1,
+    refetchInterval: 60000,
+    queryFn: async ({ signal }) => {
+      const result = await requestDemo({ kind: 'load' });
+      if ('error' in result) throw new Error(result.error);
+      if (!signal.aborted && result.snapshot.version >= workspace.getState().version) {
+        workspace.setState(result.snapshot);
+      }
+      return result.snapshot.version;
+    },
+  }, client);
+
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    const expiries = reservations.flatMap((item) =>
+      item.status === 'pending' && item.holdUntil ? [Date.parse(item.holdUntil)] : []);
+    if (!expiries.length) return;
+    const delay = Math.min(2_147_483_647, Math.max(1000, Math.min(...expiries) - Date.now()));
+    const timer = setTimeout(() => void client.invalidateQueries(), delay);
+    return () => clearTimeout(timer);
+  }, [client, reservations]);
 
-    function scheduleExpiry() {
-      clearTimeout(timer);
-      let next = Infinity;
-      for (const { status, holdUntil } of workspace.getState().reservations) {
-        if (status === 'pending' && holdUntil) next = Math.min(next, Date.parse(holdUntil));
+  const save = useCallback(async (change: DemoChange) => {
+    if (saving.current) return 'A change is already being saved.';
+    if (!shared || !version) return 'Shared demo data is unavailable.';
+    saving.current = true;
+    try {
+      await client.cancelQueries();
+      const result = await requestDemo({ version, change });
+      if ('error' in result) {
+        if (result.stale) void client.invalidateQueries();
+        return result.error;
       }
-      if (Number.isFinite(next)) {
-        timer = setTimeout(() => {
-          workspace.getState().expireHolds();
-          scheduleExpiry();
-        }, Math.max(0, Math.min(2_147_483_647, next - Date.now())));
-      }
+      if (result.snapshot.version >= workspace.getState().version) workspace.setState(result.snapshot);
+    } catch {
+      void client.invalidateQueries();
+      return 'Could not confirm the save. Reload and check the record before retrying.';
+    } finally {
+      saving.current = false;
     }
+  }, [client, shared, version, workspace]);
 
-    const unsubscribe = workspace.subscribe(scheduleExpiry);
-    scheduleExpiry();
-    return () => { unsubscribe(); clearTimeout(timer); };
-  }, [workspace]);
   const dismissSaveNotice = useCallback(() => {
     if (saveNotice.current) toast.close(saveNotice.current);
     saveNotice.current = undefined;
@@ -65,32 +104,40 @@ export function ReservationPreview({ children, enabled, propertyDate, actor }: {
   }, [dismissSaveNotice]);
 
   const preview = useMemo(() => ({
-    enabled,
+    enabled: ready,
+    save,
     canCreate,
     workspace,
     dismissSaveNotice,
     showSaveNotice,
     openCreation() {
-      if (!enabled || !canCreate) return;
+      if (!ready || !canCreate) return;
       dismissSaveNotice();
       setOpen(true);
     },
-  }), [enabled, canCreate, workspace, dismissSaveNotice, showSaveNotice]);
+  }), [ready, save, canCreate, workspace, dismissSaveNotice, showSaveNotice]);
 
   async function saveNewReservation(draft: ReservationDraft) {
     if (!enabled || !canCreate) return 'You don’t have permission to create reservations.';
-    const result = workspace.getState().createReservation(draft);
-    if ('error' in result) return result.error;
+    const error = await save({ kind: 'create', draft });
+    if (error) return error;
 
     setOpen(false);
     if (pathname !== '/reservations') router.push('/reservations');
     showSaveNotice('Preview reservation created');
   }
 
+  const status = load.isError ? (
+    <div className="p-6" role="alert">
+      <p>Shared demo data could not be loaded.</p>
+      <Button className="mt-3" variant="outline" onPress={() => void load.refetch()}>Retry</Button>
+    </div>
+  ) : <p className="p-6" role="status">Loading shared demo…</p>;
+
   return (
     <ReservationPreviewContext.Provider value={preview}>
-      {children}
-      {enabled && canCreate && isOpen ? (
+      {shared && !ready && pathname !== '/team' ? status : children}
+      {ready && canCreate && isOpen ? (
         <NewReservationDialog
           propertyDate={propertyDate}
           workspace={workspace}
@@ -103,11 +150,13 @@ export function ReservationPreview({ children, enabled, propertyDate, actor }: {
 }
 
 function NewReservationDialog({ workspace, ...props }: {
-  workspace: ReturnType<typeof createWorkspace>;
+  workspace: ReturnType<typeof createDemoStore>;
 } & Omit<React.ComponentProps<typeof ReservationDialog>, 'rooms' | 'reservations' | 'reservation'>) {
   const reservations = useStore(workspace, (state) => state.reservations);
   const rooms = useStore(workspace, (state) => state.rooms);
-  return <ReservationDialog {...props} rooms={rooms} reservations={reservations} />;
+  // Keep the revision that supplied the displayed quote until the dialog closes.
+  const [onSave] = useState(() => props.onSave);
+  return <ReservationDialog {...props} onSave={onSave} rooms={rooms} reservations={reservations} />;
 }
 
 export function useReservationPreview() {

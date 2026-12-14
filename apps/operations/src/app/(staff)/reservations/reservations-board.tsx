@@ -198,7 +198,7 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
     setOperation({ action, reference, fromQueue: true });
   }
 
-  async function saveOperation(change: () => string | undefined, notice: string, onSuccess: () => void) {
+  async function saveOperation(change: () => Promise<string | undefined>, notice: string, onSuccess: () => void) {
     const discardMotion = capturePanels();
     const problem = await change();
     if (problem) {

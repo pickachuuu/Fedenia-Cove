@@ -2,6 +2,7 @@
 
 import { Button } from '@heroui/react/button';
 import { Popover } from '@heroui/react/popover';
+import { toast } from '@heroui/react/toast';
 import { Tabs } from '@heroui/react/tabs';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -12,9 +13,12 @@ import type { ReservationNotification } from './reservation-notifications';
 import styles from './notification-inbox.module.css';
 
 export function NotificationInbox({ triggerClassName }: { triggerClassName: string }) {
-  const { enabled, workspace } = useReservationPreview();
+  const { enabled, workspace, save } = useReservationPreview();
   const notifications = useStore(workspace, (state) => state.notifications);
-  const markRead = useStore(workspace, (state) => state.markNotificationsRead);
+  async function markRead(id?: string) {
+    const error = await save({ kind: 'read-notifications', id });
+    if (error) toast.danger(error);
+  }
   const [open, setOpen] = useState(false);
   const unread = notifications.filter(({ read }) => !read);
 

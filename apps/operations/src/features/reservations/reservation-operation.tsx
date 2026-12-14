@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useStore } from 'zustand';
 import { useStaffPermissions } from '../../lib/staff-permissions-context';
 import type { Reservation } from './preview-data';
@@ -20,9 +21,10 @@ export function ReservationOperation({ action, reservation, reservations, proper
   reservations: Reservation[];
   propertyDate: string;
   onClose(): void;
-  commit(change: () => string | undefined, notice: string): Promise<string | undefined>;
+  commit(change: () => Promise<string | undefined>, notice: string): Promise<string | undefined>;
 }) {
-  const { workspace } = useReservationPreview();
+  const { workspace, save: send } = useReservationPreview();
+  const [save] = useState(() => send);
   const rooms = useStore(workspace, (state) => state.rooms);
   const permissions = useStaffPermissions();
   if (!canPerformReservationAction(permissions, action)) return null;
@@ -31,7 +33,7 @@ export function ReservationOperation({ action, reservation, reservations, proper
   if (action === 'edit') {
     return (
       <ReservationDialog rooms={rooms} reservation={reservation} propertyDate={propertyDate} reservations={reservations} onCancel={onClose}
-        onSave={(draft) => commit(() => workspace.getState().updateReservation(reference, draft), 'Preview reservation updated')} />
+        onSave={(draft) => commit(() => save({ kind: 'edit', reference, draft }), 'Preview reservation updated')} />
     );
   }
 
@@ -39,7 +41,7 @@ export function ReservationOperation({ action, reservation, reservations, proper
     return (
       <PaymentDialog reservation={reservation} onClose={onClose}
         onSave={(amount, paymentReference) => commit(
-          () => workspace.getState().recordPayment(reference, amount, paymentReference), 'Preview payment recorded',
+          () => save({ kind: 'payment', reference, payment: { amount, reference: paymentReference } }), 'Preview payment recorded',
         )} />
     );
   }
@@ -51,7 +53,7 @@ export function ReservationOperation({ action, reservation, reservations, proper
         onConfirm={async (payment) => {
           if (payment && !canRecordPayment) return 'You don’t have permission to record payments.';
           return commit(
-            () => workspace.getState().recordStayAction(reference, action, payment),
+            () => save({ kind: action, reference, payment }),
             action === 'check-in' ? 'Preview check-in recorded' : 'Preview checkout recorded',
           );
         }} />
@@ -60,6 +62,6 @@ export function ReservationOperation({ action, reservation, reservations, proper
 
   return (
     <ReservationExceptionDialog reservation={reservation} action={action} onClose={onClose}
-      onConfirm={() => commit(() => workspace.getState().recordException(reference, action), exceptionNotices[action])} />
+      onConfirm={() => commit(() => save({ kind: action, reference }), exceptionNotices[action])} />
   );
 }

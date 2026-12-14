@@ -188,7 +188,7 @@ export function ReservationDialog({ rooms, propertyDate, reservations, reservati
             <Modal.Header className={dialog.header}>
               <Modal.Heading>{reservation ? 'Edit reservation' : 'New reservation'}</Modal.Heading>
               <p id={descriptionId} className="text-sm text-muted">
-                {reservation ? `${reservation.guest.name} · ${reservation.reference}` : 'Use sample guest details. This preview resets on reload.'}
+                {reservation ? `${reservation.guest.name} · ${reservation.reference}` : 'Use sample guest details. Changes are shared with staff.'}
                 {closed ? <span className="block">Stay details are read-only for this reservation.</span> : null}
               </p>
             </Modal.Header>

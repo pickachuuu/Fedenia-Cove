@@ -35,7 +35,8 @@ function Choice({ label, options, value, set }: {
 }
 
 export function RoomDialog({ editor, close, onAdded }: { editor: Editor; close(): void; onAdded(): void }) {
-  const { workspace, showSaveNotice } = useReservationPreview();
+  const { workspace, save: send, showSaveNotice } = useReservationPreview();
+  const [saveChange] = useState(() => send);
   const { rooms, startDate: today, reservations } = useStore(workspace);
   const [selected, setSelected] = useState(rooms[0].id);
   const [category, setCategory] = useState('room');
@@ -48,20 +49,22 @@ export function RoomDialog({ editor, close, onAdded }: { editor: Editor; close()
   const title = editor.kind === 'release' ? (editor.block.arrival > today ? 'Cancel block' : 'Reopen rooms')
     : editor.kind === 'block' ? 'Block rooms' : room ? 'Edit room type' : 'Add room type';
 
-  function save(event: FormEvent<HTMLFormElement>) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const text = (key: string) => String(form.get(key) ?? '').trim();
-    let updated: AccommodationType;
+    let change: Parameters<typeof saveChange>[0];
     let notice: string;
     if (editor.kind === 'room') {
-      updated = {
+      const updated = {
         ...room, id: room?.id ?? category + '-' + crypto.randomUUID(),
         name: room && text('name') === compactAccommodationName(room.name) ? room.name : text('name'), capacity: Number(text('capacity')), occupancy: Number(text('occupancy')),
         nightlyPrice: parseDepositAmount(text('rate')) ?? 0,
       };
       const error = validateRoom(updated, rooms, reservations, today);
       if (error) { toast.danger(error); return; }
+      change = { kind: 'room', id: room?.id, category: category === 'villa' || category === 'cottage' ? category : 'room',
+        name: updated.name, capacity: updated.capacity, occupancy: updated.occupancy, nightlyPrice: updated.nightlyPrice };
       notice = room ? 'Room type updated' : 'Room type added';
     } else if (editor.kind === 'block' && room) {
       if (!validDates) { toast.danger('Choose a start date today or later and a later reopening date.'); return; }
@@ -71,15 +74,15 @@ export function RoomDialog({ editor, close, onAdded }: { editor: Editor; close()
         return;
       }
       if (!text('reason')) { toast.danger('Enter a reason for the block.'); return; }
-      const block: RoomBlock = { id: crypto.randomUUID(), arrival, departure, units,
-        kind: kind === 'out' ? 'out' : 'maintenance', reason: text('reason') };
-      updated = { ...room, blocks: [...(room.blocks ?? []), block] };
+      change = { kind: 'block', id: room.id, block: { arrival, departure, units,
+        kind: kind === 'out' ? 'out' : 'maintenance', reason: text('reason') } };
       notice = 'Room block saved';
     } else if (editor.kind === 'release') {
-      updated = { ...editor.room, blocks: editor.room.blocks?.filter(({ id }) => id !== editor.block.id) };
+      change = { kind: 'release', id: editor.room.id, blockId: editor.block.id };
       notice = editor.block.arrival > today ? 'Room block cancelled' : 'Rooms reopened';
     } else return;
-    workspace.setState({ rooms: room ? rooms.map((item) => item.id === updated.id ? updated : item) : [updated, ...rooms] });
+    const error = await saveChange(change);
+    if (error) { toast.danger(error); return; }
     if (!room) onAdded();
     close();
     showSaveNotice(notice);
