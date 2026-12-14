@@ -9,3 +9,4 @@ next-env.d.ts
 !.env.example
 .npm-logs/
 supabase/.temp/
+.DS_Store
