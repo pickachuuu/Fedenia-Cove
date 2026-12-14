@@ -92,7 +92,7 @@ export function ReservationDialog({ rooms, propertyDate, reservations, reservati
   reservations: Reservation[];
   reservation?: Reservation;
   onCancel(): void;
-  onSave(draft: ReservationDraft): string | undefined;
+  onSave(draft: ReservationDraft): Promise<string | undefined>;
 }) {
   const descriptionId = useId();
   const accommodationId = useId();
@@ -155,7 +155,7 @@ export function ReservationDialog({ rooms, propertyDate, reservations, reservati
     setError('');
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const guest = readReservationGuest(form);
@@ -169,7 +169,7 @@ export function ReservationDialog({ rooms, propertyDate, reservations, reservati
       return;
     }
 
-    const problem = onSave({
+    const problem = await onSave({
       ...stay,
       guest,
       partySize: Number(guestCount),

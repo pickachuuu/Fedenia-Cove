@@ -13,7 +13,7 @@ import type { CheckoutPayment } from './workspace';
 export function PaymentDialog({ reservation, onClose, onSave }: {
   reservation: Reservation;
   onClose(): void;
-  onSave(amount: number, reference: string): string | undefined;
+  onSave(amount: number, reference: string): Promise<string | undefined>;
 }) {
   const descriptionId = useId();
   const [error, setError] = useState('');
@@ -21,7 +21,7 @@ export function PaymentDialog({ reservation, onClose, onSave }: {
   const depositDue = depositSummary(reservation).due ?? 0;
   const heading = depositDue > 0 ? 'Record deposit' : 'Record payment';
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const amount = parseDepositAmount(String(data.get('amount') ?? '').trim());
@@ -30,7 +30,7 @@ export function PaymentDialog({ reservation, onClose, onSave }: {
       return;
     }
 
-    setError(onSave(amount, String(data.get('reference') ?? '')) ?? '');
+    setError(await onSave(amount, String(data.get('reference') ?? '')) ?? '');
   }
 
   return (
@@ -73,7 +73,7 @@ export function StayActionDialog({ reservation, action, onClose, onConfirm, canR
   action: StayAction;
   canRecordPayment: boolean;
   onClose(): void;
-  onConfirm(payment?: CheckoutPayment): string | undefined;
+  onConfirm(payment?: CheckoutPayment): Promise<string | undefined>;
 }) {
   const descriptionId = useId();
   const paymentForm = useId();
@@ -82,10 +82,10 @@ export function StayActionDialog({ reservation, action, onClose, onConfirm, canR
   const balance = remainingBalance(reservation) ?? 0;
   const canSettle = canRecordPayment && !checkingIn && balance > 0;
 
-  function settleAndCheckOut(event: FormEvent<HTMLFormElement>) {
+  async function settleAndCheckOut(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const reference = String(new FormData(event.currentTarget).get('reference') ?? '');
-    setError(onConfirm({ amount: balance, reference }) ?? '');
+    setError(await onConfirm({ amount: balance, reference }) ?? '');
   }
 
   return (
@@ -112,11 +112,11 @@ export function StayActionDialog({ reservation, action, onClose, onConfirm, canR
             <Button variant="secondary" onPress={onClose} autoFocus>Cancel</Button>
             {canSettle ? (
               <>
-                <Button variant="outline" onPress={() => setError(onConfirm() ?? '')}>Check out with balance due</Button>
+                <Button variant="outline" onPress={async () => setError(await onConfirm() ?? '')}>Check out with balance due</Button>
                 <Button type="submit" form={paymentForm}>Record payment and check out</Button>
               </>
             ) : (
-              <Button onPress={() => setError(onConfirm() ?? '')}>
+              <Button onPress={async () => setError(await onConfirm() ?? '')}>
                 {checkingIn ? 'Confirm check-in' : balance > 0 ? 'Check out with balance due' : 'Confirm checkout'}
               </Button>
             )}
@@ -131,7 +131,7 @@ export function ReservationExceptionDialog({ reservation, action, onClose, onCon
   reservation: Reservation;
   action: ReservationException;
   onClose(): void;
-  onConfirm(): string | undefined;
+  onConfirm(): Promise<string | undefined>;
 }) {
   const descriptionId = useId();
   const [error, setError] = useState('');
@@ -153,7 +153,7 @@ export function ReservationExceptionDialog({ reservation, action, onClose, onCon
           </AlertDialog.Body>
           <AlertDialog.Footer>
             <Button variant="secondary" onPress={onClose} autoFocus>Back</Button>
-            <Button variant={undo ? 'primary' : 'danger'} onPress={() => setError(onConfirm() ?? '')}>{label}</Button>
+            <Button variant={undo ? 'primary' : 'danger'} onPress={async () => setError(await onConfirm() ?? '')}>{label}</Button>
           </AlertDialog.Footer>
         </AlertDialog.Dialog>
       </AlertDialog.Container>

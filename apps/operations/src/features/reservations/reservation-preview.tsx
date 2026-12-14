@@ -77,7 +77,7 @@ export function ReservationPreview({ children, enabled, propertyDate, actor }: {
     },
   }), [enabled, canCreate, workspace, dismissSaveNotice, showSaveNotice]);
 
-  function saveNewReservation(draft: ReservationDraft) {
+  async function saveNewReservation(draft: ReservationDraft) {
     if (!enabled || !canCreate) return 'You don’t have permission to create reservations.';
     const result = workspace.getState().createReservation(draft);
     if ('error' in result) return result.error;

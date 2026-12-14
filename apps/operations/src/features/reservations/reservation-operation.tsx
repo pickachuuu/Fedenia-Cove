@@ -20,7 +20,7 @@ export function ReservationOperation({ action, reservation, reservations, proper
   reservations: Reservation[];
   propertyDate: string;
   onClose(): void;
-  commit(change: () => string | undefined, notice: string): string | undefined;
+  commit(change: () => string | undefined, notice: string): Promise<string | undefined>;
 }) {
   const { workspace } = useReservationPreview();
   const rooms = useStore(workspace, (state) => state.rooms);
@@ -48,7 +48,7 @@ export function ReservationOperation({ action, reservation, reservations, proper
     const canRecordPayment = canPerformReservationAction(permissions, 'payment');
     return (
       <StayActionDialog reservation={reservation} action={action} onClose={onClose} canRecordPayment={canRecordPayment}
-        onConfirm={(payment) => {
+        onConfirm={async (payment) => {
           if (payment && !canRecordPayment) return 'You don’t have permission to record payments.';
           return commit(
             () => workspace.getState().recordStayAction(reference, action, payment),
