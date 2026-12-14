@@ -15,6 +15,7 @@ import styles from './reservations-layout.module.css';
 const depositLabels = { due: 'Due', received: 'Received' };
 
 export type ReservationFilterValues = {
+  period?: 'arrival' | 'departure' | 'overdue';
   search: string;
   bookingStatus: string;
   depositStatus: string;
@@ -86,7 +87,7 @@ export function ReservationFilters({ propertyDate, filters, onChange, queue = fa
   queue?: boolean;
 }) {
   const { search, bookingStatus, depositStatus, bookingSource, stayDate } = filters;
-  const hasFilters = search !== '' || bookingStatus !== 'all' || depositStatus !== 'all' || bookingSource !== 'all' || stayDate !== null;
+  const hasFilters = !!filters.period || search !== '' || bookingStatus !== 'all' || depositStatus !== 'all' || bookingSource !== 'all' || stayDate !== null;
 
   return (
     <StaffTableFilters searchLabel="Search reservations" placeholder="Guest name or reference" search={search}

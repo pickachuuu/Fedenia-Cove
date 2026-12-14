@@ -41,6 +41,10 @@ export function toRegisterEntry(reservation: Reservation): RegisterEntry {
   };
 }
 
+export function isOverdue(entry: Pick<RegisterEntry, 'arrival' | 'departure' | 'checkedInAt' | 'checkedOutAt' | 'status'>, today: string) {
+  return !isClosedBooking(entry.status) && !entry.checkedOutAt && (entry.checkedInAt ? entry.departure : entry.arrival) < today;
+}
+
 export function inRegisterView(entry: RegisterEntry, view: RegisterView, propertyDate: string) {
   if (view === 'all') return true;
   if (isClosedBooking(entry.status) || entry.checkedOutAt) return false;

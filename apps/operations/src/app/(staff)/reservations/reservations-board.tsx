@@ -31,7 +31,12 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
   const { enabled, canCreate, workspace, dismissSaveNotice, showSaveNotice } = useReservationPreview();
   const reservations = useStore(workspace, (state) => state.reservations);
   const entries = useMemo(() => reservations.map(toRegisterEntry), [reservations]);
-  const [filters, setFilters] = useState(emptyFilters);
+  const [filters, setFilters] = useState<ReservationFilterValues>(() => {
+    const filter = searchParams.get('filter');
+    if (filter === 'deposits') return { ...emptyFilters, depositStatus: 'due' };
+    if (filter === 'arrival' || filter === 'departure' || filter === 'overdue') return { ...emptyFilters, period: filter };
+    return emptyFilters;
+  });
   const [view, setView] = useState<RegisterView>('all');
   const [currentPage, setCurrentPage] = useState<number>();
   const [requestedWeek, setWeekStart] = useState<string>();

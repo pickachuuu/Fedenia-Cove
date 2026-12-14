@@ -1,11 +1,12 @@
+import { Button } from '@heroui/react/button';
 import { Card } from '@heroui/react/card';
 import { Chip } from '@heroui/react/chip';
 import { StaffTableFooter } from '../staff-table-footer';
 import { Table } from '@heroui/react/table';
 import { Tabs } from '@heroui/react/tabs';
 import { useState, type ComponentProps, type CSSProperties } from 'react';
-import { bookingSourceLabels, formatDate, formatMoney, includesNight, type StayAction } from '../../../features/reservations/preview-data';
-import { inRegisterView, registerViews, type RegisterEntry, type RegisterView } from '../../../features/reservations/register-data';
+import { isClosedBooking, bookingSourceLabels, formatDate, formatMoney, includesNight, type StayAction } from '../../../features/reservations/preview-data';
+import { inRegisterView, isOverdue, registerViews, type RegisterEntry, type RegisterView } from '../../../features/reservations/register-data';
 import { canPerformReservationAction } from '../../../features/reservations/reservation-permissions';
 import type { StaffPermission } from '../../../lib/staff-permissions';
 import { useStaffPermissions } from '../../../lib/staff-permissions-context';
@@ -69,6 +70,9 @@ export function BookingRegister({ entries, showSamples, filters, propertyDate, v
 
   const results = visibleEntries.filter((entry) => {
     const depositStatus = entry.depositDue === null ? null : entry.depositDue > 0 ? 'due' : 'received';
+    if (filters.period === 'overdue' && !isOverdue(entry, propertyDate)) return false;
+    if (filters.period && filters.period !== 'overdue' &&
+      (isClosedBooking(entry.status) || entry[filters.period] !== propertyDate)) return false;
     return (!query || entry.guestName.toLocaleLowerCase('en-PH').includes(query) || entry.reference.toLowerCase().includes(query)) &&
       (filters.bookingStatus === 'all' || entry.status === filters.bookingStatus) &&
       (filters.depositStatus === 'all' || depositStatus === filters.depositStatus) &&
@@ -100,7 +104,11 @@ export function BookingRegister({ entries, showSamples, filters, propertyDate, v
       }} variant="secondary" className={styles.views}>
         <Card.Header className={styles.header}>
           <h2 id="booking-register-heading" className={board.scrollTarget} tabIndex={-1}>Booking register</h2>
-          {showSamples ? <span className={styles.sampleLabel}>Sample reservations</span> : null}
+          {filters.period ? (
+            <Button size="sm" variant="outline" onPress={() => onFiltersChange({ ...filters, period: undefined })}>
+              {filters.period === 'overdue' ? 'Overdue stays' : filters.period === 'arrival' ? 'Arrivals today' : 'Departures today'} ×
+            </Button>
+          ) : showSamples ? <span className={styles.sampleLabel}>Sample reservations</span> : null}
         </Card.Header>
         <Tabs.ListContainer className={styles.viewNavigation}>
           <Tabs.List aria-label="Reservation views" className={styles.viewList}>
