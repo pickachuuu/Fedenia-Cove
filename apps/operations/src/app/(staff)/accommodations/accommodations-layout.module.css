@@ -13,6 +13,8 @@
 .maintenance > ul {
   display: grid;
   flex: 1 0 auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) max-content;
+  column-gap: .75rem;
   grid-auto-rows: 1fr;
 }
 
@@ -41,7 +43,7 @@
 .rate { width: 20%; }
 .action { width: 6.25rem; }
 .roomTypes td:has(.edit), .action { text-align: end; }
-.panel .edit, .maintenance button[aria-haspopup="dialog"] {
+.panel .edit, .block > button[aria-haspopup="dialog"] {
   gap: .375rem;
   padding-inline: .625rem;
   border-radius: var(--field-radius);
@@ -60,13 +62,15 @@
 }
 .block {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-  gap: .75rem;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  row-gap: .75rem;
   align-items: center;
   padding-block: .875rem;
   border-top: 1px solid var(--border);
   overflow-wrap: anywhere;
 }
+.block > button { inline-size: 100%; }
 .block small, .days small { display: block; margin-top: .25rem; font-size: .75rem; }
 .legend { flex-wrap: wrap; gap: .5rem 1rem; font-size: .75rem; }
 .legend span { gap: .375rem; }
@@ -129,7 +133,7 @@
 }
 @container staff-page (max-width: 35rem) {
   .board .panel { padding: .75rem; }
-  .block { grid-template-columns: 1fr auto; }
+  .maintenance > ul { grid-template-columns: minmax(0, 1fr) max-content; }
   .block > div:nth-child(2) { grid-column: 1; }
   .block button { grid-column: 2; grid-row: 1 / 3; }
 }

@@ -137,7 +137,7 @@ export function RoomsBoard({ canManage }: { canManage: boolean }) {
         <Card className={`${page.tile} ${styles.panel} ${styles.maintenance}`}>
           <div className={styles.line}>
             <h2>Maintenance</h2>
-            {canManage && <Button aria-haspopup="dialog" size="sm" variant="outline" onPress={() => setEditor({ kind: 'block' })}><StaffIcon name="maintenance" />Block rooms</Button>}
+            {canManage && <Button aria-haspopup="dialog" onPress={() => setEditor({ kind: 'block' })}><StaffIcon name="maintenance" />Block rooms</Button>}
           </div>
           {!blocks.length && <p className={table.secondary}>No active or upcoming room blocks.</p>}
           <ul>{blocks.slice((currentBlockPage - 1) * pageSize, currentBlockPage * pageSize).map(({ room, block }) => (
