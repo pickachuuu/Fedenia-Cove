@@ -28,8 +28,8 @@ export function StaffNavigation() {
       {availableRoutes.map(({ label, href, icon }) => {
         const destination = href === '/reservations' && !canViewRegister ? '/reservations?view=calendar' : href;
         return (
-          <Link key={href} href={destination} aria-current={pathname === href ? 'page' : undefined} className={styles.link}
-            render={(props) => <NextLink {...props as ComponentProps<'a'>} href={destination} prefetch={false} />}>
+          <Link aria-label={label} key={href} href={destination} aria-current={pathname === href ? 'page' : undefined} className={styles.link}
+            render={(props) => <NextLink {...props as ComponentProps<'a'>} href={destination} title={label} prefetch={false} />}>
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
               <path d={icon} />
             </svg>

@@ -21,7 +21,7 @@
 
 .brand {
   display: grid;
-  block-size: 5.25rem;
+  block-size: 4rem;
   place-items: center;
 }
 
@@ -87,7 +87,7 @@
   z-index: 1;
   inset-block-start: 0;
   display: flex;
-  min-block-size: 4.25rem;
+  min-block-size: 3.5rem;
   align-items: center;
   gap: 0.25rem;
   margin-inline: var(--staff-gutter);
@@ -100,7 +100,7 @@
 
 .wordmark {
   display: grid;
-  inline-size: 11.875rem;
+  inline-size: 10rem;
   min-inline-size: 0;
   gap: 0.125rem;
   margin-inline-end: auto;
@@ -121,7 +121,7 @@
   z-index: -1;
   inset-block: 0;
   inset-inline-end: 0;
-  inline-size: min(60%, 30rem);
+  inline-size: min(44%, 29rem);
   overflow: hidden;
   border-end-end-radius: inherit;
   background: linear-gradient(to right, transparent 15%, var(--sea-mist));
@@ -131,7 +131,7 @@
 .headerCrop {
   position: absolute;
   inset-block: 0;
-  inset-inline-end: clamp(0rem, calc(100% - 14rem), 7.5rem);
+  inset-inline-end: clamp(0rem, calc(100% - 12rem), 15rem);
   inline-size: min(100%, 14rem);
   mask-image: linear-gradient(to right, transparent, #000 25% 76%, transparent);
 }
@@ -142,25 +142,32 @@
 }
 
 .headerActions {
+  --actions-radius: 0.875rem;
+  --actions-padding: 0.1875rem;
+  --actions-border: 1px;
   display: flex;
   flex: none;
   align-items: center;
   gap: 0.25rem;
-  padding: 0.1875rem;
-  border: 1px solid rgb(255 255 255 / 85%);
-  border-radius: 0.875rem;
+  padding: var(--actions-padding);
+  border: var(--actions-border) solid rgb(255 255 255 / 85%);
+  border-radius: var(--actions-radius);
   background: color-mix(in srgb, var(--sea-mist) 74%, transparent);
   box-shadow: 0 0.125rem 0.5rem rgb(20 48 74 / 14%);
   backdrop-filter: blur(12px) saturate(125%);
 }
 
+.headerButton,
+.searchButton {
+  border-radius: calc(var(--actions-radius) - var(--actions-padding) - var(--actions-border));
+}
+
 .headerButton {
   --button-bg-hover: transparent;
   --button-bg-pressed: transparent;
-  inline-size: 2.75rem;
-  block-size: 2.75rem;
+  inline-size: 2.375rem;
+  block-size: 2.375rem;
   flex: none;
-  border-radius: 0.625rem;
   color: var(--accent);
 }
 
@@ -229,7 +236,7 @@
 
   .wordmark {
     flex-basis: 100%;
-    max-inline-size: 11.875rem;
+    max-inline-size: 10rem;
   }
 }
 
@@ -251,4 +258,65 @@
   .wordmarkName {
     filter: brightness(0) invert(1);
   }
+}
+
+@media (width < 64rem) {
+  .layout { --sidebar-width: 3.75rem; }
+  .link span { display: none; }
+  .link { min-block-size: 3.5rem; }
+}
+
+.searchButton {
+  color: var(--accent);
+  background: var(--surface);
+}
+
+.searchDialog {
+  inline-size: min(23rem, 88vw);
+  font-size: 0.875rem;
+}
+
+.searchDialog ul {
+  max-block-size: min(55vh, 22rem);
+  overflow-y: auto;
+}
+
+.searchDialog a {
+  display: grid;
+  padding: 0.625rem;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.searchDialog a:hover { background: var(--surface-secondary); }
+.searchDialog span, .searchDialog [role="status"] { color: var(--muted); }
+.searchDialog [role="status"]:not(:empty) { margin-block: 0.5rem; }
+
+@media (max-width: 48rem) {
+  .searchButton span { display: none; }
+  .searchButton {
+    min-inline-size: 2.25rem;
+    padding-inline: 0;
+  }
+  .headerArt { display: none; }
+}
+
+@media (max-width: 36rem) {
+  .wordmarkSubtitle { display: none; }
+  .header { padding-inline: 0.25rem; }
+  .headerActions { gap: 0; }
+  .headerButton { inline-size: 2.25rem; }
+}
+
+@media (64rem <= width < 100rem) and (pointer: fine) {
+  .layout { --sidebar-width: 5.5rem; }
+  .brand { block-size: 3.5rem; }
+  .emblem { inline-size: 1.875rem; block-size: auto; }
+  .link { min-block-size: 3.625rem; gap: 0.25rem; }
+  .link svg { inline-size: 1.125rem; block-size: 1.125rem; }
+  .header { min-block-size: 3.125rem; }
+  .wordmark { inline-size: 8.75rem; }
+  .headerButton { inline-size: 2rem; block-size: 2rem; }
+  .headerButton svg { width: 1.125rem; height: 1.125rem; }
+  .searchButton { height: 1.875rem; font-size: 0.8125rem; }
 }
