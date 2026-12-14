@@ -173,10 +173,10 @@ function StaffProfile({ firstName }: { firstName: string | null }) {
           <AlertDialog.Container size="sm" placement="center">
             <AlertDialog.Dialog aria-describedby={descriptionId}>
               <AlertDialog.Header><AlertDialog.Heading>Sign out of Operations?</AlertDialog.Heading></AlertDialog.Header>
-              <AlertDialog.Body>
+              <AlertDialog.Body className="mt-1">
                 <p id={descriptionId}>You’ll need to sign in again to access Operations.</p>
               </AlertDialog.Body>
-              <form action={signOut}>
+              <form action={signOut} className="mt-5">
                 <SignOutActions onCancel={() => setConfirmationOpen(false)} />
               </form>
             </AlertDialog.Dialog>

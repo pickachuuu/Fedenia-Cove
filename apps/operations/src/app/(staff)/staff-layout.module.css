@@ -1,4 +1,5 @@
 .layout {
+  --staff-header-height: 3.5rem;
   --sidebar-width: clamp(5.25rem, 8vw, 6.25rem);
   --staff-gutter: clamp(0.5rem, 1.25vw, 1rem);
 }
@@ -87,7 +88,7 @@
   z-index: 1;
   inset-block-start: 0;
   display: flex;
-  min-block-size: 3.5rem;
+  min-block-size: var(--staff-header-height);
   align-items: center;
   gap: 0.25rem;
   margin-inline: var(--staff-gutter);
@@ -309,12 +310,14 @@
 }
 
 @media (64rem <= width < 100rem) and (pointer: fine) {
-  .layout { --sidebar-width: 5.5rem; }
+  .layout {
+    --sidebar-width: 5.5rem;
+    --staff-header-height: 3.125rem;
+  }
   .brand { block-size: 3.5rem; }
   .emblem { inline-size: 1.875rem; block-size: auto; }
   .link { min-block-size: 3.625rem; gap: 0.25rem; }
   .link svg { inline-size: 1.125rem; block-size: 1.125rem; }
-  .header { min-block-size: 3.125rem; }
   .wordmark { inline-size: 8.75rem; }
   .headerButton { inline-size: 2rem; block-size: 2rem; }
   .headerButton svg { width: 1.125rem; height: 1.125rem; }
