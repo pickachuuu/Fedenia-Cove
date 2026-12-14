@@ -14,7 +14,7 @@
   gap: 0.5rem;
 }
 
-.header > span,
+.tools > span,
 .entry small,
 .panel p,
 .availability small {
@@ -52,28 +52,62 @@
 }
 
 .list {
-  max-block-size: 13rem;
-  overflow-y: auto;
+  min-inline-size: 0;
 }
 
-.arrivals .list {
-  max-block-size: 17rem;
+.arrivals [role="tablist"] {
+  display: flex;
+  min-inline-size: 0;
+  padding: 0;
+  gap: 0.75rem;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+}
+
+.arrivals [role="tab"] {
+  min-inline-size: 0;
+  flex: 0 1 auto;
+  padding-inline: 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.arrivals [role="tab"][data-selected] {
+  color: var(--accent);
+  border-radius: 0;
+  box-shadow: inset 0 -2px var(--accent);
+}
+
+.arrivals [role="tab"] [data-slot="tabs-indicator"] { display: none; }
+
+@container dashboard-panel (width >= 29rem) {
+  .arrivals [data-slot="tabs"],
+  .arrivals [role="tabpanel"] {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+
+  .arrivals .list:has(> :nth-child(3)) {
+    flex: 1;
+    display: grid;
+    grid-auto-rows: 1fr;
+  }
 }
 
 .list:empty {
   display: none;
 }
 
-.deposits li {
-  border-block-start: 1px solid var(--border);
-}
+.deposits .list > li { border-block-start: 1px solid var(--border); }
 
 .entry {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.5rem 1rem;
-  padding: 0.75rem 0.25rem;
+  padding: 1rem 0.25rem;
   overflow-wrap: anywhere;
 }
 
@@ -88,10 +122,6 @@
 
 .amount {
   color: var(--reservation-attention);
-}
-
-.deposits > .header {
-  min-block-size: 2.125rem;
 }
 
 .accessSummary {
@@ -170,37 +200,25 @@
   }
 }
 
-.arrivals .entry {
-  grid-template-columns: 5rem minmax(0, 1fr) 7rem;
+.tools, .period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
 }
 
-.arrivals time {
-  color: var(--accent);
-  font-weight: 550;
+.tools { gap: 1rem; }
+
+.stay {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) 7rem;
+  gap: 1rem;
+  border-block-end: 1px solid var(--border);
 }
 
-.guest {
-  position: relative;
-  padding-inline-start: 1.25rem;
-}
-
-.guest::before {
-  content: '';
-  position: absolute;
-  inset: -0.75rem auto -0.75rem 0.25rem;
-  border-inline-start: 1px solid var(--border);
-}
-
-.guest::after {
-  content: '';
-  position: absolute;
-  inset: 0.4rem auto auto 0;
-  inline-size: 0.5625rem;
-  block-size: 0.5625rem;
-  background: var(--accent);
-  border-radius: 50%;
-  box-shadow: 0 0 0 3px var(--surface);
-}
+.stay .action { text-align: center; }
+.stay small { line-height: 1.5; }
 
 .axis {
   display: flex;
@@ -212,7 +230,7 @@
 .chart[data-long] .dot { width: 0.45rem; height: 0.45rem; }
 .chart[data-long] .plot { margin-bottom: 0; }
 
-.period { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.guest { min-width: 0; }
 
 .forecast {
   display: flex;
@@ -228,7 +246,7 @@
 }
 
 .chart {
-  --plot-height: 9rem;
+  --plot-height: clamp(8rem, 10vw, 12rem);
   position: relative;
   display: grid;
   min-inline-size: 0;
@@ -312,22 +330,23 @@
   box-shadow: 0 0 0 5px rgb(18 86 160 / 16%);
 }
 
-@container dashboard-panel (width < 30rem) {
-  .arrivals .entry {
-    grid-template-columns: 4.5rem minmax(0, 1fr);
-    column-gap: 0.5rem;
+@container dashboard-panel (width < 29rem) {
+  .stay .entry {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
   }
+  .stay { grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.5rem; }
+}
 
-  .arrivals .guest {
-    grid-column: 2;
-    grid-row: 1 / 3;
-    align-self: stretch;
-    align-content: center;
-  }
-
-  .arrivals .entry > :last-child {
-    font-size: 0.6875rem;
-  }
+@container dashboard-panel (width < 18rem) {
+  .arrivals [role="tablist"] { gap: 0.25rem; }
+  .arrivals [role="tab"] { font-size: 0.75rem; padding-inline: 0; }
+  .period { gap: 0.25rem; }
+  .period button { flex: 1; padding-inline: 0.25rem; min-width: 0; font-size: 0.75rem; }
+  .stay { display: flex; flex-wrap: wrap; padding-block: 0.5rem; }
+  .stay .entry { padding: 0; width: 100%; }
+  .stay .action { padding-block: 0.25rem; }
+  .stay .guest { flex: 1; }
 }
 
 @container dashboard-panel (width < 17rem) {
@@ -345,7 +364,7 @@
   }
 }
 
-@container staff-page (min-width: 54rem) {
+@media (width >= 64rem) {
   .board {
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   }
@@ -359,5 +378,32 @@
   .board:has(.team) .deposits,
   .board:has(.availability, .deposits) .team {
     grid-column: span 1;
+  }
+}
+
+@media (64rem <= width < 100rem) and (pointer: fine) {
+  .tools > span,
+  .entry small,
+  .availability small,
+  .arrivals [role="tab"],
+  .action,
+  .period button,
+  .stay button {
+    font-size: 0.75rem;
+  }
+
+  .action, .period button, .stay button {
+    padding: 0.25rem 0.625rem;
+    min-block-size: 1.75rem;
+    block-size: auto;
+  }
+
+  .stay { grid-template-columns: minmax(0, 1fr) 5.75rem; }
+  .stay button { inline-size: 100%; align-self: center; }
+  .entry { padding-block: 0.75rem; }
+  .forecast strong { font-size: 1.625rem; }
+  .chart {
+    --plot-height: clamp(6.5rem, 13vh, 8rem);
+    font-size: 0.75rem;
   }
 }
