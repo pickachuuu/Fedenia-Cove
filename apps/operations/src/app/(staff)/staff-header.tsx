@@ -8,7 +8,11 @@ import { Label } from '@heroui/react/label';
 import { Popover } from '@heroui/react/popover';
 import { Tooltip } from '@heroui/react/tooltip';
 import { Typography } from '@heroui/react/typography';
+import { SearchField } from '@heroui/react/search-field';
 import Image from 'next/image';
+import Link from 'next/link';
+import { useStore } from 'zustand';
+import { formatDate } from '../../features/reservations/preview-data';
 import { useId, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import resortImage from '../../../../website/src/assets/hero-resort-render.webp';
@@ -20,7 +24,7 @@ import wordmark from './fedenia-cove-wordmark.svg';
 import styles from './staff-layout.module.css';
 
 export function StaffHeader({ firstName }: { firstName: string | null }) {
-  const { enabled, canCreate, openCreation } = useReservationPreview();
+  const { enabled, pending, canCreate, openCreation } = useReservationPreview();
   const permissions = useStaffPermissions();
   const canCreateStaff = permissions.includes('team.view') && permissions.includes('team.create_staff');
 
@@ -46,6 +50,7 @@ export function StaffHeader({ firstName }: { firstName: string | null }) {
       </div>
 
       <div className={styles.headerActions}>
+        {(enabled || pending) && permissions.includes('reservations.view') && <BookingSearch />}
         {canCreate || canCreateStaff ? (
           <Dropdown>
             <Tooltip delay={500}>
@@ -64,7 +69,7 @@ export function StaffHeader({ firstName }: { firstName: string | null }) {
                     <NewReservationIcon />
                     <div className={styles.createItemText}>
                       <Label>New reservation</Label>
-                      {!enabled ? <Description>Available in preview mode</Description> : null}
+                      {!enabled && !pending ? <Description>Available in preview mode</Description> : null}
                     </div>
                   </Dropdown.Item>
                 ) : null}
@@ -90,6 +95,49 @@ export function StaffHeader({ firstName }: { firstName: string | null }) {
         <StaffProfile firstName={firstName} />
       </div>
     </header>
+  );
+}
+
+function BookingSearch() {
+  const { workspace, pending } = useReservationPreview();
+  const reservations = useStore(workspace, (state) => state.reservations);
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const query = search.trim().toLowerCase();
+  const results = query ? reservations.filter(({ guest, reference }) =>
+    guest.name.toLowerCase().includes(query) || reference.toLowerCase().includes(query)) : [];
+
+  return (
+    <Popover isOpen={open} onOpenChange={(next) => { setOpen(next); setSearch(''); }}>
+      <Button variant="outline" isDisabled={pending} className={styles.searchButton} aria-label="Find a reservation">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />
+        </svg>
+        <span>Find reservation</span>
+      </Button>
+      <Popover.Content placement="bottom end">
+        <Popover.Dialog aria-label="Find a reservation" className={styles.searchDialog}>
+          <SearchField fullWidth value={search} onChange={setSearch} aria-label="Guest name or reference">
+            <SearchField.Group>
+              <SearchField.SearchIcon />
+              <SearchField.Input autoFocus placeholder="Guest name or reference" />
+              <SearchField.ClearButton />
+            </SearchField.Group>
+          </SearchField>
+          <div role="status">{query && (results.length ? `${results.length} matching` : 'No bookings found.')}</div>
+          <ul>
+            {results.map(({ reference, guest, arrival, departure }) => (
+              <li key={reference}>
+                <Link href={`/reservations?reference=${encodeURIComponent(reference)}`} onClick={() => setOpen(false)}>
+                  <strong>{guest.name} · {reference}</strong>
+                  <span>{formatDate(arrival)} – {formatDate(departure)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Popover.Dialog>
+      </Popover.Content>
+    </Popover>
   );
 }
 
