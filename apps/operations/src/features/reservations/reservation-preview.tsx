@@ -20,6 +20,8 @@ function createDemoStore(startDate: string) {
 type ReservationPreviewValue = {
   save(change: DemoChange): Promise<string | undefined>;
   enabled: boolean;
+  pending: boolean;
+  retryLoad?: () => void;
   canCreate: boolean;
   openCreation(): void;
   dismissSaveNotice(): void;
@@ -103,8 +105,11 @@ export function ReservationPreview({ children, enabled, propertyDate }: {
     saveNotice.current = toast.success(message);
   }, [dismissSaveNotice]);
 
+  const { isError, refetch } = load;
   const preview = useMemo(() => ({
     enabled: ready,
+    pending: shared && !ready,
+    retryLoad: isError ? () => void refetch() : undefined,
     save,
     canCreate,
     workspace,
@@ -115,7 +120,7 @@ export function ReservationPreview({ children, enabled, propertyDate }: {
       dismissSaveNotice();
       setOpen(true);
     },
-  }), [ready, save, canCreate, workspace, dismissSaveNotice, showSaveNotice]);
+  }), [shared, ready, isError, refetch, save, canCreate, workspace, dismissSaveNotice, showSaveNotice]);
 
   async function saveNewReservation(draft: ReservationDraft) {
     if (!enabled || !canCreate) return 'You don’t have permission to create reservations.';
@@ -127,16 +132,9 @@ export function ReservationPreview({ children, enabled, propertyDate }: {
     showSaveNotice('Preview reservation created');
   }
 
-  const status = load.isError ? (
-    <div className="p-6" role="alert">
-      <p>Shared demo data could not be loaded.</p>
-      <Button className="mt-3" variant="outline" onPress={() => void load.refetch()}>Retry</Button>
-    </div>
-  ) : <p className="p-6" role="status">Loading shared demo…</p>;
-
   return (
     <ReservationPreviewContext.Provider value={preview}>
-      {shared && !ready && pathname !== '/team' ? status : children}
+      {children}
       {ready && canCreate && isOpen ? (
         <NewReservationDialog
           propertyDate={propertyDate}

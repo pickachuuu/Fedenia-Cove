@@ -5,6 +5,7 @@ import emblem from '../../../../website/public/brand/working-logo/emblem.svg';
 import { ReservationPreview } from '../../features/reservations/reservation-preview';
 import { requireStaffSession } from '../../lib/require-staff-session';
 import { StaffPermissionsProvider } from '../../lib/staff-permissions-context';
+import { StaffContent } from './staff-content';
 import { StaffHeader } from './staff-header';
 import { StaffNavigation } from './staff-navigation';
 import { StaffToasts } from './staff-toasts';
@@ -28,7 +29,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
         <div className={styles.workspace}>
           <ReservationPreview key={session.actor} enabled={previewEnabled} propertyDate={propertyDate}>
             <StaffHeader firstName={session.firstName} />
-            <main className={styles.content}>{children}</main>
+            <main className={styles.content}><StaffContent>{children}</StaffContent></main>
           </ReservationPreview>
         </div>
       </div>
