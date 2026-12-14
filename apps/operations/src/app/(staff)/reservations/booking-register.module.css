@@ -3,7 +3,6 @@
   --register-inset: var(--panel-inset);
   --register-hover: color-mix(in srgb, var(--foreground) 2%, var(--surface));
   align-self: start;
-  block-size: var(--register-height, auto);
   gap: 0;
   padding: 0;
   container: booking-register / inline-size;
@@ -11,10 +10,9 @@
 
 @container staff-page (min-width: 52rem) {
   .card {
-    --tile-min-size: var(--register-height, 0px);
+    --tile-min-size: max(41rem, var(--register-height, 0px));
     position: relative;
     align-self: stretch;
-    block-size: auto;
   }
 
   /* Give the row sizing container the full height of the stretched card. */
@@ -340,7 +338,7 @@
   }
 }
 
-@media (height < 65rem) {
+@media (width < 64rem) {
   .header {
     padding-block: 0.75rem 0.375rem;
   }
@@ -352,6 +350,13 @@
   .registerControls {
     padding-block: 0.625rem;
   }
+}
+
+/* Stacked registers can grow with wrapped names, filters and dates. */
+@container staff-page (width < 52rem) {
+  .scroll { container: none; }
+  .row { block-size: var(--table-row-height); }
+  .tableContent .cell { vertical-align: middle; }
 }
 
 @container register-rows (height < 37rem) {
