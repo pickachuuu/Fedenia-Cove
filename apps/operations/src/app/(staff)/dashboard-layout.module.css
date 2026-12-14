@@ -6,8 +6,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.header,
-.team dl > div {
+.header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -65,8 +64,7 @@
   display: none;
 }
 
-.deposits li,
-.team dl > div {
+.deposits li {
   border-block-start: 1px solid var(--border);
 }
 
@@ -84,8 +82,7 @@
   margin-block-start: 0.125rem;
 }
 
-.entry strong,
-.team dd {
+.entry strong {
   font-weight: 550;
 }
 
@@ -93,14 +90,85 @@
   color: var(--reservation-attention);
 }
 
-.team dl > div {
-  padding-block: 1rem;
+.deposits > .header {
+  min-block-size: 2.125rem;
 }
 
-.team dd {
-  font-size: 1.125rem;
+.accessSummary {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: var(--section-gap);
 }
 
+.accessSummary p {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.accessSummary strong {
+  font-size: 1.75rem;
+  font-weight: 550;
+  line-height: 1.1;
+  color: var(--accent);
+}
+
+.accessSummary dl {
+  flex: 1;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  grid-auto-rows: 1fr;
+  column-gap: 1rem;
+}
+
+.accessSummary dl > div {
+  padding-block: 0.625rem;
+  border-block-start: 1px solid var(--border);
+}
+
+.accessSummary dl > div,
+.accessSummary dd {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: center;
+}
+
+.accessSummary dd {
+  grid-column: 2 / -1;
+  text-align: end;
+  font-weight: 600;
+}
+
+.accessTrack {
+  height: 0.875rem;
+  background: var(--surface-secondary);
+  border-radius: 0.25rem;
+  overflow: hidden;
+}
+
+.accessTrack > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+[data-tone="inactive"] .accessTrack > span {
+  background: var(--muted);
+}
+
+[data-tone="pending"] .accessTrack > span {
+  background: repeating-linear-gradient(120deg, #da963e 0 4px, #efbb78 4px 6px);
+}
+
+@container dashboard-panel (width < 20rem) {
+  .accessSummary dl {
+    column-gap: 0.5rem;
+    font-size: 0.8125rem;
+  }
+}
 
 .arrivals .entry {
   grid-template-columns: 5rem minmax(0, 1fr) 7rem;

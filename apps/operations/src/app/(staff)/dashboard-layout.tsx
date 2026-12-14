@@ -19,6 +19,35 @@ import { StaffTile } from './staff-tile';
 
 type StaffAccess = { active: number; inactive: number; pending: number };
 
+function AccessSummary({ active, inactive, pending }: StaffAccess) {
+  const total = active + inactive;
+  const scale = Math.max(active, inactive, pending, 1);
+  const rows = [
+    { label: 'Active staff', count: active, tone: 'active' },
+    { label: 'Inactive staff', count: inactive, tone: 'inactive' },
+    { label: 'Pending invitations', count: pending, tone: 'pending' },
+  ];
+
+  return (
+    <div className={styles.accessSummary}>
+      <p><strong>{total}</strong> {total === 1 ? 'staff account' : 'staff accounts'}</p>
+      <dl>
+        {rows.map(({ label, count, tone }) => (
+          <div key={tone} data-tone={tone}>
+            <dt>{label}</dt>
+            <dd>
+              <span className={styles.accessTrack} aria-hidden="true">
+                <span style={{ width: `${(count / scale) * 100}%` }} />
+              </span>
+              {count}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
 export function DashboardLayout({ access }: { access: StaffAccess | null }) {
   const permissions = useStaffPermissions();
   const { enabled, workspace } = useReservationPreview();
@@ -116,13 +145,7 @@ export function DashboardLayout({ access }: { access: StaffAccess | null }) {
         )}
         {canViewTeam && (
           <StaffTile label="Staff access" className={styles.team} action={{ href: '/team', label: 'View team' }}>
-            {access ? (
-              <dl>
-                <div><dt>Active staff</dt><dd>{access.active}</dd></div>
-                <div><dt>Inactive staff</dt><dd>{access.inactive}</dd></div>
-                <div><dt>Pending invitations</dt><dd>{access.pending}</dd></div>
-              </dl>
-            ) : <p>Staff counts are temporarily unavailable.</p>}
+            {access ? <AccessSummary {...access} /> : <p>Staff counts are temporarily unavailable.</p>}
           </StaffTile>
         )}
         {!showBookings && !canViewTeam && <p>Your role has no dashboard widgets. Contact a resort admin for access.</p>}
