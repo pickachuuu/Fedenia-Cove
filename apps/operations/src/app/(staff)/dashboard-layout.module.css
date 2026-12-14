@@ -100,7 +100,33 @@
   display: none;
 }
 
-.deposits .list > li { border-block-start: 1px solid var(--border); }
+.board :is(.attention, .deposits) {
+  font-size: clamp(0.78125rem, 0.625rem + 0.22cqi, 0.875rem);
+  line-height: 1.4;
+  row-gap: 0.75rem;
+}
+
+:is(.attention, .deposits) .header h2 {
+  font-size: 1.125em;
+}
+
+.deposits [role="progressbar"],
+.deposits [data-slot="progress-bar-output"] {
+  font-size: inherit;
+}
+
+:is(.attention, .deposits) .entry {
+  padding-block: 0.625em;
+  border-radius: var(--field-radius);
+}
+
+:is(.attention, .deposits) :is(small, p) {
+  font-size: 0.75rem;
+}
+
+:is(.attention, .deposits) [data-slot="table-footer"] {
+  border-block-start: none;
+}
 
 .entry {
   display: grid;
@@ -124,80 +150,50 @@
   color: var(--reservation-attention);
 }
 
-.accessSummary {
+.review {
   display: flex;
-  flex-direction: column;
-  flex: 1;
-  gap: var(--section-gap);
-}
-
-.accessSummary p {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-}
-
-.accessSummary strong {
-  font-size: 1.75rem;
-  font-weight: 550;
-  line-height: 1.1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
   color: var(--accent);
 }
 
-.accessSummary dl {
-  flex: 1;
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr) max-content;
-  grid-auto-rows: 1fr;
-  column-gap: 1rem;
+.review time {
+  color: var(--muted);
+  font-size: 0.75rem;
 }
 
-.accessSummary dl > div {
-  padding-block: 0.625rem;
-  border-block-start: 1px solid var(--border);
+.attention .entry {
+  --tone: var(--accent);
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  column-gap: 0.75rem;
 }
 
-.accessSummary dl > div,
-.accessSummary dd {
-  display: grid;
-  grid-template-columns: subgrid;
-  grid-column: 1 / -1;
-  align-items: center;
+.attention [data-icon="clock"] { --tone: #b23830; }
+.attention [data-icon="maintenance"] { --tone: #95600d; }
+
+.attention .entry > svg:first-child {
+  color: var(--tone);
+  width: 1.25em;
+  height: 1.25em;
 }
 
-.accessSummary dd {
-  grid-column: 2 / -1;
-  text-align: end;
-  font-weight: 600;
+.attention .entry > svg:last-child {
+  grid-column: 4;
+  color: var(--muted);
+  width: 1rem;
 }
 
-.accessTrack {
-  height: 0.875rem;
-  background: var(--surface-secondary);
-  border-radius: 0.25rem;
-  overflow: hidden;
-}
-
-.accessTrack > span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--accent);
-}
-
-[data-tone="inactive"] .accessTrack > span {
-  background: var(--muted);
-}
-
-[data-tone="pending"] .accessTrack > span {
-  background: repeating-linear-gradient(120deg, #da963e 0 4px, #efbb78 4px 6px);
+.count {
+  color: var(--tone);
+  font-size: 1.125em;
+  line-height: 1;
 }
 
 @container dashboard-panel (width < 20rem) {
-  .accessSummary dl {
-    column-gap: 0.5rem;
-    font-size: 0.8125rem;
-  }
+  .attention .entry { column-gap: 0.375rem; }
+  .attention .entry > svg:last-child { display: none; }
 }
 
 .tools, .period {
@@ -373,10 +369,41 @@
     grid-column: 1 / -1;
   }
 
+  /* Share the heading, summary and list tracks across both cards. */
+  .board .deposits,
+  .board .attention {
+    display: grid;
+    container-type: normal;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+
+  .board :is(.deposits, .attention) > * {
+    grid-column: 1 / -1;
+  }
+
+  .board :is(.deposits, .attention) > .header {
+    grid-area: 1 / 1;
+    align-self: center;
+  }
+
+  .board :is(.deposits, .attention) > [data-slot="table-footer"] {
+    grid-area: 1 / 2;
+    align-self: center;
+    padding: 0;
+  }
+
+  .board :is(.deposits, .attention) > .list:not(:empty) {
+    display: grid;
+    gap: 0.5rem;
+  }
+
   .board:has(.availability) .arrivals,
-  .board:has(.arrivals, .team) .availability,
-  .board:has(.team) .deposits,
-  .board:has(.availability, .deposits) .team {
+  .board:has(.arrivals, .attention) .availability,
+  .board:has(.attention) .deposits,
+  .board:has(.availability, .deposits) .attention {
     grid-column: span 1;
   }
 }

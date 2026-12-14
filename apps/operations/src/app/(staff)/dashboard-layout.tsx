@@ -6,16 +6,18 @@ import { Children, type ReactNode, useMemo, useState } from 'react';
 import { ReservationOperation } from '../../features/reservations/reservation-operation';
 import { canPerformReservationAction } from '../../features/reservations/reservation-permissions';
 import { ReservationActionButton } from './reservations/reservation-action-button';
+import { StaffIcon } from './staff-icon';
 import Link from 'next/link';
 import { useStore } from 'zustand';
 import {
   accommodationSummary, depositSummary, formatArrivalTime, formatDate, formatMoney,
-  nextStayAction, type StayAction, isClosedBooking,
+  formatStayEvent, nextStayAction, type StayAction, isClosedBooking,
 } from '../../features/reservations/preview-data';
 import { NewReservationButton, useReservationPreview } from '../../features/reservations/reservation-preview';
 import { useStaffPermissions } from '../../lib/staff-permissions-context';
 import { shortDate, weekAvailability } from './accommodations/availability-week';
 import { OccupancyChart } from './occupancy-chart';
+import { isOverdue } from '../../features/reservations/register-data';
 import { BookingStatusChip } from './reservations/booking-status-chip';
 import styles from './dashboard-layout.module.css';
 import page from './staff-page.module.css';
@@ -24,6 +26,25 @@ import { StaffTableFooter } from './staff-table-footer';
 import { StaffTile } from './staff-tile';
 
 const detailsUrl = (reference: string) => `/reservations?reference=${encodeURIComponent(reference)}`;
+
+function AttentionRow({ href, icon, title, detail, count }: {
+  href: string;
+  icon: 'clock' | 'deposits' | 'maintenance';
+  title: string;
+  detail: string;
+  count?: number;
+}) {
+  return (
+    <li>
+      <Link className={styles.entry} href={href} data-icon={icon}>
+        <StaffIcon name={icon} />
+        <span><strong>{title}</strong><small>{detail}</small></span>
+        {count != null && <strong className={styles.count}>{count}</strong>}
+        <StaffIcon name="next" />
+      </Link>
+    </li>
+  );
+}
 
 function DashboardList({ label, children }: { label: string; children: ReactNode }) {
   const [page, setPage] = useState(1);
@@ -43,38 +64,7 @@ function DashboardList({ label, children }: { label: string; children: ReactNode
   );
 }
 
-type StaffAccess = { active: number; inactive: number; pending: number };
-
-function AccessSummary({ active, inactive, pending }: StaffAccess) {
-  const total = active + inactive;
-  const scale = Math.max(active, inactive, pending, 1);
-  const rows = [
-    { label: 'Active staff', count: active, tone: 'active' },
-    { label: 'Inactive staff', count: inactive, tone: 'inactive' },
-    { label: 'Pending invitations', count: pending, tone: 'pending' },
-  ];
-
-  return (
-    <div className={styles.accessSummary}>
-      <p><strong>{total}</strong> {total === 1 ? 'staff account' : 'staff accounts'}</p>
-      <dl>
-        {rows.map(({ label, count, tone }) => (
-          <div key={tone} data-tone={tone}>
-            <dt>{label}</dt>
-            <dd>
-              <span className={styles.accessTrack} aria-hidden="true">
-                <span style={{ width: `${(count / scale) * 100}%` }} />
-              </span>
-              {count}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </div>
-  );
-}
-
-export function DashboardLayout({ access }: { access: StaffAccess | null }) {
+export function DashboardLayout() {
   const [range, setRange] = useState(7);
   const [operation, setOperation] = useState<{ reference: string; action: StayAction }>();
   const permissions = useStaffPermissions();
@@ -83,15 +73,24 @@ export function DashboardLayout({ access }: { access: StaffAccess | null }) {
   const canViewReservations = permissions.includes('reservations.view');
   const canViewCalendar = permissions.includes('calendar.view');
   const canViewRooms = permissions.includes('accommodations.view');
-  const canViewTeam = permissions.includes('team.view');
   const showBookings = canViewReservations || canViewCalendar;
   const bookings = canViewReservations ? reservations.filter((item) => !isClosedBooking(item.status)) : [];
   const arrivals = bookings.filter((item) => item.arrival === today);
   const departures = bookings.filter((item) => item.departure === today);
   const current = bookings.find((item) => item.reference === operation?.reference);
+  const overdue = bookings.filter((item) => isOverdue(item, today));
+  const holds = bookings.filter((item) => item.status === 'pending' && item.holdUntil)
+    .sort((a, b) => Date.parse(a.holdUntil!) - Date.parse(b.holdUntil!));
+  const closedRooms = canViewRooms ? rooms.reduce((total, room) => total + (room.blocks ?? [])
+    .filter((block) => block.arrival <= today && today < block.departure)
+    .reduce((sum, block) => sum + block.units, 0), 0) : 0;
   const deposits = bookings.map((booking) => ({ booking, due: depositSummary(booking).due ?? 0 }))
     .filter(({ due }) => due > 0)
     .sort((a, b) => a.booking.arrival.localeCompare(b.booking.arrival));
+  const reviewCount = new Set([...overdue, ...holds, ...deposits.map(({ booking }) => booking)]
+    .map(({ reference }) => reference)).size;
+  const missedArrivals = overdue.filter((booking) => !booking.checkedInAt).length;
+  const missedDepartures = overdue.length - missedArrivals;
   const dueTotal = deposits.reduce((sum, item) => sum + item.due, 0);
   const received = bookings.reduce((sum, item) => sum + depositSummary(item).received, 0);
   const week = useMemo(() => canViewCalendar && enabled ? weekAvailability(today, rooms, reservations, range) : null,
@@ -196,12 +195,35 @@ export function DashboardLayout({ access }: { access: StaffAccess | null }) {
             {!deposits.length && <p>No outstanding deposits.</p>}
           </StaffTile>
         )}
-        {canViewTeam && (
-          <StaffTile label="Staff access" className={styles.team} action={{ href: '/team', label: 'View team' }}>
-            {access ? <AccessSummary {...access} /> : <p>Staff counts are temporarily unavailable.</p>}
+        {enabled && canViewReservations && (
+          <StaffTile label="Needs attention" className={styles.attention}>
+            <div className={styles.review}>
+              <strong>{reviewCount === 1 ? '1 reservation' : `${reviewCount} reservations`} to review</strong>
+              <time dateTime={today}>{formatDate(today)}</time>
+            </div>
+            <DashboardList label="alert">
+              {overdue.length > 0 && (
+                <AttentionRow href="/reservations?filter=overdue" icon="clock" title="Overdue stays"
+                  detail={`${missedArrivals} arrival${missedArrivals === 1 ? '' : 's'} · ${missedDepartures} departure${missedDepartures === 1 ? '' : 's'}`}
+                  count={overdue.length} />
+              )}
+              {holds.map(({ reference, guest, holdUntil }) => (
+                <AttentionRow key={reference} href={detailsUrl(reference)} icon="clock"
+                  title={guest.name} detail={`Hold expires ${formatStayEvent(holdUntil!)}`} />
+              ))}
+              {deposits.length > 0 && (
+                <AttentionRow href="/reservations?filter=deposits" icon="deposits" title="Pending deposits"
+                  detail={`${formatMoney(dueTotal)} outstanding`} count={deposits.length} />
+              )}
+              {closedRooms > 0 && (
+                <AttentionRow href="/accommodations#maintenance" icon="maintenance" title="Room closures"
+                  detail="Maintenance or out of service today" count={closedRooms} />
+              )}
+            </DashboardList>
+            {!overdue.length && !holds.length && !deposits.length && !closedRooms && <p>Nothing needs attention today.</p>}
           </StaffTile>
         )}
-        {!showBookings && !canViewTeam && <p>Your role has no dashboard widgets. Contact a resort admin for access.</p>}
+        {!showBookings && <p>No booking widgets available for your role.</p>}
       </div>
       {operation && current && (
         <ReservationOperation action={operation.action} reservation={current} reservations={reservations}
