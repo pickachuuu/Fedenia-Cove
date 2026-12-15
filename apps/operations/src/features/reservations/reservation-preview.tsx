@@ -155,10 +155,11 @@ function NewReservationDialog({ workspace, ...props }: {
   workspace: ReturnType<typeof createDemoStore>;
 } & Omit<React.ComponentProps<typeof ReservationDialog>, 'rooms' | 'reservations' | 'reservation'>) {
   const reservations = useStore(workspace, (state) => state.reservations);
+  const policy = useStore(workspace, state => state.policy);
   const rooms = useStore(workspace, (state) => state.rooms);
   // Keep the revision that supplied the displayed quote until the dialog closes.
   const [onSave] = useState(() => props.onSave);
-  return <ReservationDialog {...props} onSave={onSave} rooms={rooms} reservations={reservations} />;
+  return <ReservationDialog {...props} onSave={onSave} policy={policy} rooms={rooms} reservations={reservations} />;
 }
 
 export function useReservationPreview() {

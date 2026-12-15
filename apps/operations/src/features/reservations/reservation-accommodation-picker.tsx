@@ -7,7 +7,7 @@ import { ListBox } from '@heroui/react/list-box';
 import { SearchField } from '@heroui/react/search-field';
 import { Select } from '@heroui/react/select';
 import { useRef, useState } from 'react';
-import { formatDate, formatMoney, type AccommodationId, type AccommodationType, type Stay } from './preview-data';
+import { nights, duration, rateSuffix, scheduleLabel, type Rate, formatDate, formatMoney, type AccommodationId, type AccommodationType, type Stay } from './preview-data';
 import styles from './reservation-stay.module.css';
 
 const roomTypes = [
@@ -24,6 +24,7 @@ function roomTypeOf(id: AccommodationId) {
 
 export type AccommodationOption = {
   type: AccommodationType;
+  rate?: Rate;
   name: string;
   quantity: number;
   available: number | null;
@@ -64,7 +65,7 @@ export function ReservationAccommodationPicker({ options, stay, selection, onCha
           <Drawer.Dialog className={styles.pickerPanel}>
             <Drawer.Header className={styles.pickerHeader}>
               <Drawer.Heading>Choose rooms</Drawer.Heading>
-              <p>{stay ? `${formatDate(stay.arrival)} – ${formatDate(stay.departure)}` : 'Choose stay dates to see which rooms are available.'}</p>
+              <p>{stay ? `${formatDate(stay.arrival)} – ${formatDate(stay.departure)} · ${scheduleLabel(stay)}` : 'Choose stay dates to see which rooms are available.'}</p>
               <SearchField fullWidth value={search} onChange={changeSearch} onSubmit={changeSearch}>
                 <Label className="sr-only">Search accommodation</Label>
                 <SearchField.Group>
@@ -105,16 +106,20 @@ export function ReservationAccommodationPicker({ options, stay, selection, onCha
                 <p role="status" className={styles.noMatches}>No matching accommodation.</p>
               ) : (
                 <ul className={styles.options} aria-label="Room options" role="list">
-                  {matchingOptions.map(({ type, name, available, quantity }) => (
+                  {matchingOptions.map(({ type, rate, name, available, quantity }) => (
                     <li key={type.id} className={styles.option} data-selected={quantity > 0 || undefined}>
                       <div className={styles.optionDetails}>
                         <span className={styles.optionName}>{name}</span>
                         <span className={styles.optionMeta}>
-                          Sleeps {type.occupancy} · {formatMoney(type.nightlyPrice)} / night
+                          Sleeps {type.occupancy} · {rate ? formatMoney(rate.price) + ' / ' + rateSuffix(rate) : 'Original rate'}
+                          {rate?.kind === 'overnight' && (type.minimumNights ?? 1) > 1 && ' · ' + type.minimumNights + ' nights minimum'}
+                          {rate?.kind === 'hourly' && ' · ' + rate.hours + ' h minimum'}
                         </span>
                         {available !== null ? (
                           <span className={styles.availability} data-unavailable={quantity > available || undefined}>
-                            {available ? `${available} available` : 'Sold out'}
+                            {available ? `${available} available` : rate?.kind === 'overnight' && stay && nights(stay) < (type.minimumNights ?? 1)
+                              ? 'Extend the stay' : rate?.kind === 'hourly' && stay && duration(stay) < rate.hours
+                              ? 'Increase the visit length' : 'Sold out'}
                           </span>
                         ) : null}
                       </div>

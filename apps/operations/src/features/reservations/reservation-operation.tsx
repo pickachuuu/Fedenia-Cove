@@ -25,6 +25,7 @@ export function ReservationOperation({ action, reservation, reservations, proper
 }) {
   const { workspace, save: send } = useReservationPreview();
   const [save] = useState(() => send);
+  const policy = useStore(workspace, state => state.policy);
   const rooms = useStore(workspace, (state) => state.rooms);
   const permissions = useStaffPermissions();
   if (!canPerformReservationAction(permissions, action)) return null;
@@ -32,7 +33,7 @@ export function ReservationOperation({ action, reservation, reservations, proper
 
   if (action === 'edit') {
     return (
-      <ReservationDialog rooms={rooms} reservation={reservation} propertyDate={propertyDate} reservations={reservations} onCancel={onClose}
+      <ReservationDialog policy={policy} rooms={rooms} reservation={reservation} propertyDate={propertyDate} reservations={reservations} onCancel={onClose}
         onSave={(draft) => commit(() => save({ kind: 'edit', reference, draft }), 'Preview reservation updated')} />
     );
   }
