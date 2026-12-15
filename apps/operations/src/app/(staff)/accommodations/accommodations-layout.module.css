@@ -170,3 +170,10 @@
   gap: 1.25rem;
 }
 .baseRate > button { justify-self: start; }
+
+.settingsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(28rem, 100%), 1fr));
+  gap: 1.25rem;
+}
+.settingsGrid .policy { inline-size: 100%; overflow-wrap: anywhere; }
