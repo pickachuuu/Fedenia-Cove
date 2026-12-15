@@ -1,7 +1,9 @@
 'use client';
 
+import { EmptyState } from '../../components/empty-state';
 import { ProgressBar } from '@heroui/react/progress-bar';
 import { Tabs } from '@heroui/react/tabs';
+import tabs from './staff-view-tabs.module.css';
 import { Children, type ReactNode, useMemo, useState } from 'react';
 import { ReservationOperation } from '../../features/reservations/reservation-operation';
 import { canPerformReservationAction } from '../../features/reservations/reservation-permissions';
@@ -125,49 +127,60 @@ export function DashboardLayout() {
         )}
         {showBookings && !enabled && <p>Live reservation data is unavailable.</p>}
         {canViewReservations && enabled && (
-          <StaffTile label="Today’s operations" className={styles.arrivals} action={{ href: '/reservations', label: 'View register' }}>
-            <Tabs variant="secondary" defaultSelectedKey="arrivals">
-              <Tabs.List aria-label="Today’s stays">
-                <Tabs.Tab id="arrivals">Arrivals · {arrivals.length}<Tabs.Indicator /></Tabs.Tab>
-                <Tabs.Tab id="departures">Departures · {departures.length}<Tabs.Indicator /></Tabs.Tab>
-              </Tabs.List>
-              {[arrivals, departures].map((group, index) => {
-                const inbound = index === 0;
-                const id = inbound ? 'arrivals' : 'departures';
-                const action = inbound ? 'check-in' : 'check-out';
-                const ordered = group.slice().sort((a, b) => {
-                  const done = inbound ? 'checkedInAt' : 'checkedOutAt';
-                  return Number(!!a[done]) - Number(!!b[done]) ||
-                    (inbound ? (a.expectedArrivalMinutes ?? 1440) - (b.expectedArrivalMinutes ?? 1440) : 0);
-                });
-                return (
-                  <Tabs.Panel id={id} key={id}>
-                    <DashboardList label={inbound ? 'arrival' : 'departure'}>
-                      {ordered.map((booking) => {
-                        const { reference, guest, expectedArrivalMinutes } = booking;
-                        const done = inbound ? booking.checkedInAt : booking.checkedOutAt;
-                        return (
-                          <li key={reference} className={styles.stay}>
-                            <Link className={styles.entry} href={detailsUrl(reference)}>
-                              <span className={styles.guest}>
-                                <strong>{guest.name}</strong>
-                                <small>{inbound && expectedArrivalMinutes != null && formatArrivalTime(expectedArrivalMinutes) + ' · '}
-                                  {accommodationSummary(booking)}</small>
-                              </span>
-                              {done ? <small>{inbound ? 'Checked in' : 'Checked out'}</small> : <BookingStatusChip status={booking.status} />}
-                            </Link>
-                            {nextStayAction(booking) === action && canPerformReservationAction(permissions, action)
-                              ? <ReservationActionButton action={action} guestName={guest.name} onPress={() => setOperation({ reference, action })} />
-                              : <Link className={styles.action} href={detailsUrl(reference)} aria-label={`Details for ${guest.name}`}>Details</Link>}
-                          </li>
-                        );
-                      })}
-                    </DashboardList>
-                    {!group.length && <p>No {id} today.</p>}
-                  </Tabs.Panel>
-                );
-              })}
-            </Tabs>
+          <StaffTile label="Today’s operations" className={styles.arrivals} action={reservations.length ? { href: '/reservations', label: 'View register' } : undefined}>
+            {!reservations.length ? (
+              <EmptyState scene="desk" title="No reservations yet"
+                description="Today’s arrivals and departures will appear here.">
+                <Link className={styles.action} href="/reservations">View reservations</Link>
+              </EmptyState>
+            ) : (
+              <Tabs variant="secondary" defaultSelectedKey="arrivals">
+                <Tabs.List aria-label="Today’s stays" className={tabs.list}>
+                  <Tabs.Tab id="arrivals" className={tabs.tab}>
+                    <span>Arrivals</span><span className={tabs.count}>{arrivals.length}</span>
+                  </Tabs.Tab>
+                  <Tabs.Tab id="departures" className={tabs.tab}>
+                    <span>Departures</span><span className={tabs.count}>{departures.length}</span>
+                  </Tabs.Tab>
+                </Tabs.List>
+                {[arrivals, departures].map((group, index) => {
+                  const inbound = index === 0;
+                  const id = inbound ? 'arrivals' : 'departures';
+                  const action = inbound ? 'check-in' : 'check-out';
+                  const ordered = group.slice().sort((a, b) => {
+                    const done = inbound ? 'checkedInAt' : 'checkedOutAt';
+                    return Number(!!a[done]) - Number(!!b[done]) ||
+                      (inbound ? (a.expectedArrivalMinutes ?? 1440) - (b.expectedArrivalMinutes ?? 1440) : 0);
+                  });
+                  return (
+                    <Tabs.Panel id={id} key={id}>
+                      <DashboardList label={inbound ? 'arrival' : 'departure'}>
+                        {ordered.map((booking) => {
+                          const { reference, guest, expectedArrivalMinutes } = booking;
+                          const done = inbound ? booking.checkedInAt : booking.checkedOutAt;
+                          return (
+                            <li key={reference} className={styles.stay}>
+                              <Link className={styles.entry} href={detailsUrl(reference)}>
+                                <span className={styles.guest}>
+                                  <strong>{guest.name}</strong>
+                                  <small>{inbound && expectedArrivalMinutes != null && formatArrivalTime(expectedArrivalMinutes) + ' · '}
+                                    {accommodationSummary(booking)}</small>
+                                </span>
+                                {done ? <small>{inbound ? 'Checked in' : 'Checked out'}</small> : <BookingStatusChip status={booking.status} />}
+                              </Link>
+                              {nextStayAction(booking) === action && canPerformReservationAction(permissions, action)
+                                ? <ReservationActionButton action={action} guestName={guest.name} onPress={() => setOperation({ reference, action })} />
+                                : <Link className={styles.action} href={detailsUrl(reference)} aria-label={`Details for ${guest.name}`}>Details</Link>}
+                            </li>
+                          );
+                        })}
+                      </DashboardList>
+                      {!group.length && <p>No {id} today.</p>}
+                    </Tabs.Panel>
+                  );
+                })}
+              </Tabs>
+            )}
           </StaffTile>
         )}
         {week && <OccupancyChart days={week.days} onRangeChange={setRange} />}
@@ -181,7 +194,7 @@ export function DashboardLayout() {
                 </div>
                 <ProgressBar.Track><ProgressBar.Fill /></ProgressBar.Track>
               </ProgressBar>
-            ) : <p>No deposits recorded.</p>}
+            ) : null}
             <DashboardList label="deposit">
               {deposits.map(({ booking, due }) => (
                 <li key={booking.reference}>
@@ -220,7 +233,7 @@ export function DashboardLayout() {
                   detail="Maintenance or out of service today" count={closedRooms} />
               )}
             </DashboardList>
-            {!overdue.length && !holds.length && !deposits.length && !closedRooms && <p>Nothing needs attention today.</p>}
+            {!overdue.length && !holds.length && !deposits.length && !closedRooms && <p className={styles.caughtUp}><StaffIcon name="service" />You’re all caught up.</p>}
           </StaffTile>
         )}
         {!showBookings && <p>No booking widgets available for your role.</p>}
