@@ -1,4 +1,5 @@
-﻿import {
+import { ratesFor, validateRates } from './rates.ts';
+import {
   accommodationTypes, addDays, compactAccommodationName, isClosedBooking, peakCommitments,
   type AccommodationType, type Reservation, type RoomBlock,
 } from './preview-data.ts';
@@ -22,12 +23,13 @@ export function validateRoom(room: AccommodationType, rooms: AccommodationType[]
   if (![room.occupancy, room.capacity].every((n) => Number.isSafeInteger(n) && n > 0 && n <= 999)) {
     return 'Use whole numbers from 1 to 999 for units and guests.';
   }
-  if (!Number.isSafeInteger(room.nightlyPrice) || room.nightlyPrice <= 0) return 'Enter a positive rate with up to two decimal places.';
+  const problem = validateRates(ratesFor(room), room.cleaning ?? 0);
+  if (problem) return problem;
   const original = rooms.find(({ id }) => id === room.id);
   if (!original) return;
-  const active = reservations.filter((item) => !isClosedBooking(item.status) && item.departure > today);
+  const active = reservations.filter((item) => !isClosedBooking(item.status) && item.departure >= today);
   if (room.capacity < original.capacity) {
-    const peak = peakCommitments(original, { arrival: today, departure: '9999-12-31' }, active);
+    const peak = peakCommitments(original, { arrival: today, departure: '9999-12-31' }, reservations, undefined, true);
     if (room.capacity < peak) return `Keep at least ${peak} units for existing bookings and blocks.`;
   }
   if (room.occupancy < original.occupancy) {
