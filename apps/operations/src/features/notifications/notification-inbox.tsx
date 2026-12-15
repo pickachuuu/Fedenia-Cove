@@ -1,5 +1,6 @@
 'use client';
 
+import { EmptyState } from '../../components/empty-state';
 import { Button } from '@heroui/react/button';
 import { Popover } from '@heroui/react/popover';
 import { toast } from '@heroui/react/toast';
@@ -48,7 +49,11 @@ export function NotificationInbox({ triggerClassName }: { triggerClassName: stri
               </Tabs.List>
             </Tabs.ListContainer>
             <Tabs.Panel id="all" className={styles.panel}>
-              <NotificationsList notifications={notifications} empty="No notifications yet." onMarkRead={markRead} onOpen={() => setOpen(false)} />
+              {enabled && !notifications.length ? (
+                <EmptyState scene="bell" title="No notifications yet" description="Reservation updates will appear here." />
+              ) : (
+                <NotificationsList notifications={notifications} empty="No notifications yet." onMarkRead={markRead} onOpen={() => setOpen(false)} />
+              )}
             </Tabs.Panel>
             <Tabs.Panel id="unread" className={styles.panel}>
               <NotificationsList notifications={unread} empty="No unread notifications." onMarkRead={markRead} onOpen={() => setOpen(false)} />
