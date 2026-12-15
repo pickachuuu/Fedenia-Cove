@@ -8,7 +8,7 @@ import { Table } from '@heroui/react/table';
 import { Tabs } from '@heroui/react/tabs';
 import tabs from '../staff-view-tabs.module.css';
 import { useState, type ComponentProps, type CSSProperties } from 'react';
-import { isClosedBooking, bookingSourceLabels, formatDate, formatMoney, includesNight, type StayAction } from '../../../features/reservations/preview-data';
+import { scheduleLabel, isClosedBooking, bookingSourceLabels, formatDate, formatMoney, includesNight, type StayAction } from '../../../features/reservations/preview-data';
 import { inRegisterView, isOverdue, registerViews, type RegisterEntry, type RegisterView } from '../../../features/reservations/register-data';
 import { canPerformReservationAction } from '../../../features/reservations/reservation-permissions';
 import type { StaffPermission } from '../../../lib/staff-permissions';
@@ -209,7 +209,7 @@ export function BookingRegister({ entries, showSamples, showEmptyState, filters,
                             <Table.Cell className={styles.cell}>
                               <time className={styles.date} dateTime={firstDate}>{formatDate(firstDate)}</time>
                               <time className={`${styles.date} ${styles.secondary}`} dateTime={secondDate}>
-                                {departureQueue ? 'from' : 'to'} {formatDate(secondDate)}
+                                {firstDate === secondDate ? scheduleLabel(entry) : (departureQueue ? 'from ' : 'to ') + formatDate(secondDate)}
                               </time>
                               {queue ? (
                                 <span className={`${styles.date} ${queueStatus}`}>

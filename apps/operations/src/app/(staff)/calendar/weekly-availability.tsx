@@ -8,7 +8,7 @@ import { Button, buttonVariants } from '@heroui/react/button';
 import { Card } from '@heroui/react/card';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useStore } from 'zustand';
-import { bookingLabels, compactAccommodationName, formatDate } from '../../../features/reservations/preview-data';
+import { bookingLabels, compactAccommodationName, scheduleLabel, formatDate } from '../../../features/reservations/preview-data';
 import { useReservationPreview } from '../../../features/reservations/reservation-preview';
 import layout from '../staff-page.module.css';
 import { availableStaffPanelHeight } from '../staff-viewport';
@@ -29,7 +29,7 @@ function ReservationBar({ booking, accommodation, selected, onSelect }: {
   const unitLabel = `${units} ${units === 1 ? 'unit' : 'units'}`;
   const arrivalLabel = formatDate(arrival);
   const departureLabel = formatDate(departure);
-  const stayLabel = `${statusLabel}, ${accommodation}, ${unitLabel}, ${arrivalLabel} to ${departureLabel}`;
+  const stayLabel = `${statusLabel}, ${accommodation}, ${unitLabel}, ${arrivalLabel} to ${departureLabel}, ${scheduleLabel(reservation)}`;
   const position = { gridColumn: `${firstNight + 1} / ${checkout + 1}`, gridRow: lane + 1 };
 
   if (!onSelect) {
@@ -52,7 +52,7 @@ function ReservationBar({ booking, accommodation, selected, onSelect }: {
       aria-label={`${guest.name}, ${stayLabel}`}
       onPress={({ pointerType }) => onSelect(reference, pointerType === 'keyboard' || pointerType === 'virtual')}>
       {continuesBefore ? <span aria-hidden="true">‹</span> : null}
-      <span className={styles.guest}>{guest.name}</span>
+      <span className={styles.guest} title={stayLabel}>{guest.name}</span>
       {units > 1 ? <span className={styles.quantity} aria-hidden="true">×{units}</span> : null}
       {continuesAfter ? <span aria-hidden="true">›</span> : null}
     </Button>
@@ -146,12 +146,13 @@ export function WeeklyAvailability({ propertyDate, weekStart, accommodation, onW
                 {visibleRows.length === 0 ? (
                   <tr><td colSpan={daysInWeek + 1}><p className={styles.emptyWeek} role="status">No matching bookings this week.</p></td></tr>
                 ) : null}
-                {visibleRows.map(({ type, bookings, availability, soldOut, closures }) => {
+                {visibleRows.map(({ type, bookings, availability, timedOnly, soldOut, closures }) => {
                   const accommodation = compactAccommodationName(type.name);
                   return (
                     <tr key={type.id}>
                       <th className={styles.accommodation} scope="row">
                         {accommodation}
+                        {timedOnly && <span>Timed visits only</span>}
                         {type.capacity > 1 ? <span>{type.capacity} units</span> : null}
                       </th>
                       <td className={styles.track} colSpan={daysInWeek}>
@@ -159,7 +160,7 @@ export function WeeklyAvailability({ propertyDate, weekStart, accommodation, onW
                           {dates.map((date, index) => {
                             const units = availability[index];
                             const closure = closures.find(({ start, end }) => start <= index && index < end);
-                            const label = closure?.blocked === type.capacity ? formatDate(date) + ' - Closed' : `${formatDate(date)} · ${units === 0 ? 'Sold out' : `${units} available`}`;
+                            const label = closure?.blocked === type.capacity ? formatDate(date) + ' - Closed' : timedOnly ? 'Timed visits only' : `${formatDate(date)} · ${units === 0 ? 'No overnight availability' : `${units} available`}`;
                             return (
                               <li key={date} title={label}>
                                 <span className={styles.visuallyHidden}>{label}</span>

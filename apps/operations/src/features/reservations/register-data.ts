@@ -29,6 +29,7 @@ export function toRegisterEntry(reservation: Reservation): RegisterEntry {
     reference,
     guestName: guest.name,
     source,
+    schedule: reservation.schedule,
     arrival,
     departure,
     accommodation: accommodationSummary(reservation),

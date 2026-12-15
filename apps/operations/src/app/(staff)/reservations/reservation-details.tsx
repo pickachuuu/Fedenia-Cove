@@ -6,7 +6,7 @@ import { Link } from '@heroui/react/link';
 import type { Ref } from 'react';
 import {
   accommodationGroups, amountReceived, depositSummary, exceptionLabels, formatArrivalTime, formatDate, formatMoney, formatStayEvent,
-  nextStayAction, nights, remainingBalance, reservationExceptions, stayStatusLabel, wholeResortLabel, type Reservation, type ReservationException, type StayAction,
+  nextStayAction, scheduleLabel, nights, remainingBalance, reservationExceptions, stayStatusLabel, wholeResortLabel, type Reservation, type ReservationException, type StayAction,
 } from '../../../features/reservations/preview-data';
 import { canPerformReservationAction } from '../../../features/reservations/reservation-permissions';
 import { useStaffPermissions } from '../../../lib/staff-permissions-context';
@@ -119,7 +119,9 @@ function ReservationSummary({ reservation }: { reservation: Reservation }) {
   const balance = remainingBalance(reservation);
   const paid = amountReceived(reservation);
   const stayNights = nights(reservation);
-  const stayLength = `${stayNights} ${stayNights === 1 ? 'night' : 'nights'} · ${partySize} ${partySize === 1 ? 'guest' : 'guests'}`;
+  const stayLength = reservation.schedule && reservation.schedule.kind !== 'overnight'
+    ? scheduleLabel(reservation) + ' · ' + partySize + (partySize === 1 ? ' guest' : ' guests')
+    : `${stayNights} ${stayNights === 1 ? 'night' : 'nights'} · ${partySize} ${partySize === 1 ? 'guest' : 'guests'}`;
   const stayEvent = reservation.checkedOutAt ?? reservation.checkedInAt;
   const paymentStatus = balance === null ? 'not-applicable' : balance === 0 ? 'paid' : paid > 0 ? 'partial' : 'unpaid';
 
@@ -129,6 +131,7 @@ function ReservationSummary({ reservation }: { reservation: Reservation }) {
         <div className={styles.detailsGroupHeader}>
           <h3>Stay</h3>
           <p className={styles.detailsMuted}>{stayLength}</p>
+          {reservation.schedule?.kind === 'overnight' && <p className={styles.detailsMuted}>{scheduleLabel(reservation)}</p>}
         </div>
         <dl className={styles.detailFields}>
           <div><dt>Check-in</dt><dd className={styles.stayDate}><time dateTime={arrival}>{formatDate(arrival)}</time></dd></div>

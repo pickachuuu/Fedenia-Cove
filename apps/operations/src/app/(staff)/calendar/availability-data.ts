@@ -1,5 +1,5 @@
 import {
-  type AccommodationType, accommodationTypes, addDays, availableUnits, compactAccommodationName, isClosedBooking, nights, quantitiesForUnits,
+  type AccommodationType, accommodationTypes, addDays, overnightUnits, ratesFor, compactAccommodationName, displayDeparture, isClosedBooking, nights, quantitiesForUnits,
   type Guest, type Reservation,
 } from '../../../features/reservations/preview-data';
 
@@ -88,9 +88,10 @@ export function weeklyAvailability(weekStart: string, reservations: Reservation[
   const weekEnd = addDays(weekStart, daysInWeek);
   const dates = Array.from({ length: daysInWeek }, (_, day) => addDays(weekStart, day));
   const stays = reservations
-    .filter(({ arrival, departure, status }) => !isClosedBooking(status) && arrival < weekEnd && departure > weekStart)
+    .filter(item => !isClosedBooking(item.status) && item.arrival < weekEnd && displayDeparture(item) > weekStart)
     .map((reservation) => {
-      const { arrival, departure } = reservation;
+      const { arrival } = reservation;
+      const departure = displayDeparture(reservation);
       return {
         reservation,
         quantities: quantitiesForUnits(reservation.units),
@@ -105,11 +106,9 @@ export function weeklyAvailability(weekStart: string, reservations: Reservation[
   const rows = rooms.map((type) => {
     const laneCheckouts: number[] = [];
     const bookings: BookingBar[] = [];
-    const bookingsForType: Reservation[] = [];
     for (const { quantities, ...stay } of stays) {
       const units = stay.reservation.wholeResort ? type.capacity : quantities[type.id] ?? 0;
       if (!units) continue;
-      bookingsForType.push(stay.reservation);
       if (bookingFilter && !matchesCalendarBooking(bookingFilter, stay.reservation)) continue;
 
       // A booking can use a lane again on the previous booking's checkout date.
@@ -119,15 +118,16 @@ export function weeklyAvailability(weekStart: string, reservations: Reservation[
       bookings.push({ ...stay, units, lane });
     }
 
-    const availability = dates.map((arrival, index) =>
-      availableUnits(type, { arrival, departure: dates[index + 1] ?? weekEnd }, bookingsForType));
+    const timedOnly = !ratesFor(type).some(rate => rate.kind === 'overnight');
+    const availability = dates.map(arrival => overnightUnits(type, arrival, reservations) ?? 0);
     const blocked = dates.map((day) => type.blocks?.reduce((sum, block) =>
       block.arrival <= day && day < block.departure ? sum + block.units : sum, 0) ?? 0);
     return {
       type,
       bookings,
       availability,
-      soldOut: type.capacity > 1 ? soldOutRanges(availability.map((count, i) => count + blocked[i])) : [],
+      timedOnly,
+      soldOut: !timedOnly && type.capacity > 1 ? soldOutRanges(availability.map((count, i) => count + blocked[i])) : [],
       closures: closureRanges(blocked, type.capacity),
     };
   });
