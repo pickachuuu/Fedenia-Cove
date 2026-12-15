@@ -38,7 +38,7 @@ export function RoomDialog({ editor, close, onAdded }: { editor: Editor; close()
   const { workspace, save: send, showSaveNotice } = useReservationPreview();
   const [saveChange] = useState(() => send);
   const { rooms, startDate: today, reservations } = useStore(workspace);
-  const [selected, setSelected] = useState(rooms[0].id);
+  const [selected, setSelected] = useState(rooms[0]?.id ?? '');
   const [category, setCategory] = useState('room');
   const [kind, setKind] = useState('maintenance');
   const [arrival, setArrival] = useState(today);
