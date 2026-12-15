@@ -30,7 +30,9 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
   const activeTab = showCalendar ? 'calendar' : 'register';
   const { enabled, canCreate, workspace, dismissSaveNotice, showSaveNotice } = useReservationPreview();
   const reservations = useStore(workspace, (state) => state.reservations);
-  const hasRooms = useStore(workspace, (state) => state.rooms.length > 0);
+  const policy = useStore(workspace, state => state.policy);
+  const rooms = useStore(workspace, (state) => state.rooms);
+  const hasRooms = rooms.length > 0;
   const entries = useMemo(() => reservations.map(toRegisterEntry), [reservations]);
   const [filters, setFilters] = useState<ReservationFilterValues>(() => {
     const filter = searchParams.get('filter');
@@ -72,7 +74,7 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
   function revealCalendarBooking({ arrival, departure, units, wholeResort, reference }: Reservation, focus: boolean) {
     if (departure <= weekStart || arrival >= addDays(weekStart, daysInWeek)) setWeekStart(weekBeginning(arrival));
 
-    const category = categoryFilters.find(({ id }) => id === accommodation);
+    const category = categoryFilters(policy, rooms).find(({ id }) => id === accommodation);
     if (!wholeResort && accommodation !== allAccommodations.id &&
       !units.every(({ type }) => category ? category.matches(type) : type === accommodation)) {
       setAccommodation(allAccommodations.id);

@@ -75,9 +75,10 @@ export function WeeklyAvailability({ propertyDate, weekStart, accommodation, onW
   const canViewRooms = useStaffPermissions().includes('accommodations.view');
   const { enabled, workspace } = useReservationPreview();
   const reservations = useStore(workspace, (state) => state.reservations);
+  const policy = useStore(workspace, state => state.policy);
   const rooms = useStore(workspace, (state) => state.rooms);
   const { dates, rows } = useMemo(() => weeklyAvailability(weekStart, reservations, bookingFilter, rooms), [weekStart, reservations, bookingFilter, rooms]);
-  const category = categoryFilters.find(({ id }) => id === accommodation);
+  const category = categoryFilters(policy, rooms).find(({ id }) => id === accommodation);
   const visibleRows = rows.filter(({ type, bookings }) => (!bookingFilter || bookings.length > 0) &&
     (accommodation === allAccommodations.id || (category ? category.matches(type.id) : type.id === accommodation)));
   const showingStay = bookingFilter?.kind === 'stay';
@@ -113,11 +114,11 @@ export function WeeklyAvailability({ propertyDate, weekStart, accommodation, onW
       </div>
 
       {enabled && !rooms.length ? (
-        <EmptyState scene="rooms" title="No rooms yet"
-          description="Weekly availability will appear here once a room type is added.">
+        <EmptyState scene="rooms" title="No spaces yet"
+          description="Weekly availability will appear here once a room or facility is added.">
           {canViewRooms && (
             <Link className={buttonVariants({ variant: 'primary' })} href="/accommodations">
-              <StaffIcon name="rooms" />View rooms
+              <StaffIcon name="rooms" />View spaces
             </Link>
           )}
         </EmptyState>

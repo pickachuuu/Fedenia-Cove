@@ -76,6 +76,7 @@ function WeekPicker({ weekStart, onWeekChange }: { weekStart: string; onWeekChan
 
 function AccommodationFilter({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const { workspace } = useReservationPreview();
+  const policy = useStore(workspace, state => state.policy);
   const rooms = useStore(workspace, (state) => state.rooms);
   const { contains } = useFilter({ sensitivity: 'base' });
 
@@ -89,21 +90,21 @@ function AccommodationFilter({ value, onChange }: { value: string; onChange: (va
       </Autocomplete.Trigger>
       <Autocomplete.Popover placement="bottom end" className={styles.filterPopover}>
         <Autocomplete.Filter filter={contains}>
-          <SearchField aria-label="Search accommodations" variant="secondary" fullWidth>
+          <SearchField aria-label="Search spaces" variant="secondary" fullWidth>
             <SearchField.Group>
               <SearchField.SearchIcon />
-              <SearchField.Input placeholder="Search accommodations" />
+              <SearchField.Input placeholder="Search spaces" />
               <SearchField.ClearButton />
             </SearchField.Group>
           </SearchField>
-          <ListBox className={styles.filterOptions} renderEmptyState={() => <p className={styles.filterEmpty}>No matching accommodations</p>}>
+          <ListBox className={styles.filterOptions} renderEmptyState={() => <p className={styles.filterEmpty}>No matching items</p>}>
             <ListBox.Item id={allAccommodations.id} textValue={allAccommodations.label}>
               {allAccommodations.label}
               <ListBox.ItemIndicator />
             </ListBox.Item>
             <ListBox.Section>
               <Header>Categories</Header>
-              {categoryFilters.map(({ id, label }) => (
+              {categoryFilters(policy, rooms).map(({ id, label }) => (
                 <ListBox.Item key={id} id={id} textValue={label}>
                   {label}
                   <ListBox.ItemIndicator />
@@ -111,7 +112,7 @@ function AccommodationFilter({ value, onChange }: { value: string; onChange: (va
               ))}
             </ListBox.Section>
             <ListBox.Section>
-              <Header>Accommodations</Header>
+              <Header>Spaces</Header>
               {accommodationFilters(rooms).map(({ id, label }) => (
                 <ListBox.Item key={id} id={id} textValue={label}>
                   {label}

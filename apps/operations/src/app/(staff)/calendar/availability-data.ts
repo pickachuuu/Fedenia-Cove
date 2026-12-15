@@ -1,24 +1,19 @@
 import {
-  type AccommodationType, accommodationTypes, addDays, overnightUnits, ratesFor, compactAccommodationName, displayDeparture, isClosedBooking, nights, quantitiesForUnits,
+  categoriesFor, categoryId, type ResortPolicy, type AccommodationType, accommodationTypes, addDays, overnightUnits, ratesFor, compactAccommodationName, displayDeparture, isClosedBooking, nights, quantitiesForUnits,
   type Guest, type Reservation,
 } from '../../../features/reservations/preview-data';
 
 export const daysInWeek = 7;
 
-const accommodationCategories = [
-  { prefix: 'villa', label: 'Villas' },
-  { prefix: 'cottage', label: 'Cottages' },
-  { prefix: 'full-room', label: 'Full rooms' },
-  { prefix: 'couples-room', label: 'Couples’ rooms' },
-];
+export const allAccommodations = { id: 'all', label: 'All spaces' };
 
-export const allAccommodations = { id: 'all', label: 'All accommodations' };
-
-export const categoryFilters = accommodationCategories.map(({ prefix, label }) => ({
-  id: `category:${prefix}`,
-  label,
-  matches: (id: string) => id === prefix || id.startsWith(prefix + '-'),
-}));
+export function categoryFilters(policy: ResortPolicy | undefined, rooms: AccommodationType[]) {
+  return categoriesFor(policy).filter(item => !item.archived).map(item => ({
+    id: 'category:' + item.id,
+    label: item.name,
+    matches: (id: string) => rooms.some(room => room.id === id && categoryId(room) === item.id),
+  }));
+}
 
 export const accommodationFilters = (rooms: AccommodationType[]) => rooms.map(({ id, name }) => ({ id, label: compactAccommodationName(name) }));
 
