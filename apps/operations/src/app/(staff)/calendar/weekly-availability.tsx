@@ -1,6 +1,10 @@
 'use client';
 
-import { Button } from '@heroui/react/button';
+import Link from 'next/link';
+import { EmptyState } from '../../../components/empty-state';
+import { useStaffPermissions } from '../../../lib/staff-permissions-context';
+import { StaffIcon } from '../staff-icon';
+import { Button, buttonVariants } from '@heroui/react/button';
 import { Card } from '@heroui/react/card';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useStore } from 'zustand';
@@ -68,6 +72,7 @@ export function WeeklyAvailability({ propertyDate, weekStart, accommodation, onW
   onClearBookingFilter(): void;
 }) {
   const cardRef = useRef<HTMLDivElement>(null);
+  const canViewRooms = useStaffPermissions().includes('accommodations.view');
   const { enabled, workspace } = useReservationPreview();
   const reservations = useStore(workspace, (state) => state.reservations);
   const rooms = useStore(workspace, (state) => state.rooms);
@@ -107,7 +112,16 @@ export function WeeklyAvailability({ propertyDate, weekStart, accommodation, onW
         ) : null}
       </div>
 
-      {enabled ? (
+      {enabled && !rooms.length ? (
+        <EmptyState scene="rooms" title="No rooms yet"
+          description="Weekly availability will appear here once a room type is added.">
+          {canViewRooms && (
+            <Link className={buttonVariants({ variant: 'primary' })} href="/accommodations">
+              <StaffIcon name="rooms" />View rooms
+            </Link>
+          )}
+        </EmptyState>
+      ) : enabled ? (
         <>
           <CalendarControls weekStart={weekStart} propertyDate={propertyDate} accommodation={accommodation}
             onWeekChange={onWeekChange} onAccommodationChange={onAccommodationChange}
