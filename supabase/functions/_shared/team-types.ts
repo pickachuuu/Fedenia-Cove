@@ -24,6 +24,7 @@ export type Team = { members: TeamMember[]; invitations: TeamInvitation[]; roles
 
 export type TeamAction =
   | { action: 'send_invitation'; email: string; role: StaffRole }
+  | { action: 'resend_invitation'; id: string }
   | { action: 'cancel_invitation'; id: string }
   | { action: 'change_role'; id: string; role: StaffRole }
   | { action: 'set_access'; id: string; isActive: boolean }
@@ -31,6 +32,7 @@ export type TeamAction =
 
 export const teamActionPermissions = {
   send_invitation: 'team.create_staff',
+  resend_invitation: 'team.create_staff',
   cancel_invitation: 'team.manage_access',
   change_role: 'team.manage_access',
   set_access: 'team.manage_access',

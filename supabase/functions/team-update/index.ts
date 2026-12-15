@@ -30,13 +30,13 @@ function parseAction(body: unknown): TeamAction {
     if (!validRole) throw new TeamError(400, 'Choose a valid staff role.');
     return { action, email, role };
   }
-  if (action !== 'cancel_invitation' && action !== 'change_role' && action !== 'set_access') {
+  if (action !== 'resend_invitation' && action !== 'cancel_invitation' && action !== 'change_role' && action !== 'set_access') {
     throw new TeamError(400, 'Enter a valid team action.');
   }
   if (typeof id !== 'string' || !uuidPattern.test(id)) {
     throw new TeamError(400, 'Choose a valid team record.');
   }
-  if (action === 'cancel_invitation') return { action, id };
+  if (action === 'cancel_invitation' || action === 'resend_invitation') return { action, id };
   if (action === 'change_role' && validRole) return { action, id, role };
   if (action === 'set_access' && typeof isActive === 'boolean') return { action, id, isActive };
   throw new TeamError(400, 'Enter a valid team action.');
@@ -75,29 +75,43 @@ Deno.serve(teamEndpoint(async (request, { admin, propertyId, actorId, permission
     if (!role) throw new TeamError(400, 'Choose a role for this resort.');
   }
 
-  if (change.action === 'send_invitation') {
+  if (change.action === 'send_invitation' || change.action === 'resend_invitation') {
     const members = await readRoster(admin, propertyId);
-    if (members.some(({ email }) => email?.trim().toLowerCase() === change.email)) {
+    let email: string;
+    if (change.action === 'resend_invitation') {
+      // Never create a replacement from a stale pending-list action.
+      const { data: pending, error } = await admin.from('pending_staff_invitations')
+        .select('email, status').eq('property_id', propertyId).eq('id', change.id).maybeSingle();
+      if (error) throw error;
+      if (!pending) throw new TeamError(409, 'This invitation is no longer pending.');
+      if (pending.status === 'setup_started') throw new TeamError(409, 'Account setup has already started.');
+      email = pending.email;
+    } else {
+      email = change.email;
+    }
+    if (members.some((member) => member.email?.trim().toLowerCase() === email)) {
       throw new TeamError(409, 'This email already belongs to a team member.');
     }
 
-    const { error: saveError } = await admin.rpc('update_team', {
-      p_property_id: propertyId,
-      p_actor_id: actorId,
-      p_action: 'save_invitation',
-      p_email: change.email,
-      p_role: change.role,
-    });
-    if (saveError?.code === 'PT409') {
-      const { data: pending, error } = await admin.from('staff_invitations').select('role')
-        .eq('property_id', propertyId).eq('email', change.email).eq('status', 'unsent').maybeSingle();
+    if (change.action === 'send_invitation') {
+      const { error } = await admin.rpc('update_team', {
+        p_property_id: propertyId,
+        p_actor_id: actorId,
+        p_action: 'save_invitation',
+        p_email: email,
+        p_role: change.role,
+      });
+      if (error?.code === 'PT409') throw new TeamError(409, 'Check Pending invitations for this email.');
+      if (error) throwTeamDatabaseError(error);
+    } else {
+      const { error } = await admin.from('staff_access_audit').insert({
+        property_id: propertyId, actor_user_id: actorId, target_id: change.id,
+        action: 'save_invitation', after_state: { event: 'resend_requested' },
+      });
       if (error) throw error;
-      if (!pending || pending.role !== change.role) throw new TeamError(409, 'Use the role on the existing invitation to resend it.');
-    } else if (saveError) {
-      throwTeamDatabaseError(saveError);
     }
 
-    const { error } = await admin.auth.admin.inviteUserByEmail(change.email);
+    const { error } = await admin.auth.admin.inviteUserByEmail(email);
     if (error?.code === 'email_exists' || error?.code === 'user_already_exists') {
       throw new TeamError(409, 'An account already uses this email address.');
     }
@@ -107,7 +121,7 @@ Deno.serve(teamEndpoint(async (request, { admin, propertyId, actorId, permission
     if (error?.status === 429) throw new TeamError(429, 'Wait a moment before sending another invitation.');
     if (error) {
       console.error('Staff invitation delivery failed', { code: error.code, status: error.status });
-      throw new TeamError(502, 'The invitation email could not be sent. Try again with the same email and role.');
+      throw new TeamError(502, 'The invitation email could not be sent. Try again from Pending invitations.');
     }
     return { ok: true };
   }
