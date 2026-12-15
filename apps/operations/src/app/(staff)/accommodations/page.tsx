@@ -3,7 +3,7 @@ import { requireStaffPage } from '../../../lib/require-staff-session';
 import page from '../staff-page.module.css';
 import { RoomsBoard } from './rooms-board';
 
-export const metadata: Metadata = { title: 'Rooms' };
+export const metadata: Metadata = { title: 'Spaces' };
 
 export default async function AccommodationsPage({ searchParams }: { searchParams: Promise<{ available?: string }> }) {
   const available = (await searchParams).available === 'today';

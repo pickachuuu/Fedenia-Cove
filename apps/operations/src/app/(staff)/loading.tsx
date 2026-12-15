@@ -56,7 +56,7 @@ export default function StaffLoading() {
     (params.get('view') === 'calendar' || !permissions.includes('reservations.view')));
   const reservations = calendar || path === '/reservations';
   const dashboard = path === '/';
-  const title = dashboard ? 'Dashboard' : reservations ? 'Reservations' : path === '/team' ? 'Team' : 'Rooms';
+  const title = dashboard ? 'Dashboard' : reservations ? 'Reservations' : path === '/team' ? 'Team' : 'Spaces';
 
   return (
     <section className={page.page} role="status">
