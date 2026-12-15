@@ -43,8 +43,8 @@ export async function requestDemo(body: DemoRequest, expectedPreview: string | n
   const { data: { session } } = await client.auth.getSession();
   if (!session) return { error: 'Sign in again to access the shared demo.' };
   const { data, error } = await client.functions.invoke<DemoResponse>('operations-demo', {
-    // Older functions strip unrecognized schedule fields. Require a rate-aware handler for these writes.
-    body: 'change' in body && ['policy', 'room', 'create', 'edit'].includes(body.change.kind) ? { ratedRequest: body } : body,
+    // Reject inventory writes on older handlers that would discard category or package fields.
+    body: 'change' in body && ['policy', 'room', 'category', 'create', 'edit'].includes(body.change.kind) ? { inventoryRequest: body } : body,
     headers: { Authorization: `Bearer ${session.access_token}` },
   });
   if (error instanceof FunctionsHttpError) {

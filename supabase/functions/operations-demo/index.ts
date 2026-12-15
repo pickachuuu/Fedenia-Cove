@@ -1,6 +1,7 @@
 import { today } from '@internationalized/date';
 import { staffEndpoint, TeamError } from '../_shared/team.ts';
 import { demoRequest, type DemoData, type DemoSnapshot } from '../_shared/demo/commands.ts';
+import { categoryId } from '../_shared/demo/catalog.ts';
 import { createWorkspace } from '../_shared/demo/workspace.ts';
 import { allowed, applyChange } from './actions.ts';
 
@@ -12,7 +13,7 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
     throw new TeamError(403, 'You don’t have access to booking data.');
   }
   const body = await request.json().catch(() => null);
-  const parsed = demoRequest.safeParse(body?.ratedRequest ?? body);
+  const parsed = demoRequest.safeParse(body?.inventoryRequest ?? body?.ratedRequest ?? body);
   if (!parsed.success) throw new TeamError(400, 'Check the details and try again.');
   const input = parsed.data;
   const change = 'change' in input ? input.change : undefined;
@@ -41,7 +42,7 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
     saved = await read();
     if (!saved) throw new Error('Demo initialization failed');
   }
-  if (change?.kind === 'policy' && !saved.policy) return { error: 'Install the resort settings migration before saving.' };
+  if (change && ['category', 'room', 'policy'].includes(change.kind) && !saved.policy) return { error: 'Install the resort settings migration before saving.' };
   if ('version' in input && input.version !== saved.version) return stale;
 
   const store = createWorkspace(startDate, actor, false);
@@ -59,16 +60,23 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
   }
 
   if (change) {
+    // Older editors always sent "room" on edit, even for villas and cottages.
+    if (change.kind === 'room' && change.id && !body?.inventoryRequest) {
+      const current = saved.rooms.find(item => item.id === change.id);
+      if (current) change.category = categoryId(current);
+    }
+    const previousPolicy = store.getState().policy;
     const result = applyChange(store, change);
     if (result.error) return { error: result.error };
     const { rooms, reservations, notifications } = store.getState();
     const changes = change.kind === 'read-notifications' ? { id: change.id } : {
-      ...(change.kind === 'policy' ? { policy: change.policy } : {}),
+      ...(store.getState().policy !== previousPolicy ? { policy: store.getState().policy } : {}),
       rooms: rooms.filter((item) => !saved.rooms.includes(item)),
       reservations: reservations.filter((item) => !saved.reservations.includes(item)),
       notifications: notifications.filter((item) => !saved.notifications.includes(item)),
     };
-    if (!await save(saved.version, change.kind, changes)) return stale;
+    // The policy RPC writes the catalog and inventory together under one property lock.
+    if (!await save(saved.version, 'policy' in changes ? 'policy' : change.kind, changes)) return stale;
     if (change.kind !== 'read-notifications') saved.version++;
   }
 
