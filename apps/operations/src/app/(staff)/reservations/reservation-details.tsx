@@ -158,7 +158,7 @@ function ReservationSummary({ reservation }: { reservation: Reservation }) {
       </div>
 
       <div className={styles.detailsGroup}>
-        <h3>Rooms</h3>
+        <h3>Reserved inventory</h3>
         {reservation.wholeResort ? (
           <p>{wholeResortLabel} · {reservation.units.length} {reservation.units.length === 1 ? 'unit' : 'units'} reserved</p>
         ) : (

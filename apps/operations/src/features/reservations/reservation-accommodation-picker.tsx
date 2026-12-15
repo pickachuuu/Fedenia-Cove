@@ -7,20 +7,8 @@ import { ListBox } from '@heroui/react/list-box';
 import { SearchField } from '@heroui/react/search-field';
 import { Select } from '@heroui/react/select';
 import { useRef, useState } from 'react';
-import { nights, duration, rateSuffix, scheduleLabel, type Rate, formatDate, formatMoney, type AccommodationId, type AccommodationType, type Stay } from './preview-data';
+import { categoryId, type Category, nights, duration, rateSuffix, scheduleLabel, type Rate, formatDate, formatMoney, type AccommodationId, type AccommodationType, type Stay } from './preview-data';
 import styles from './reservation-stay.module.css';
-
-const roomTypes = [
-  { id: 'all', label: 'All room types' },
-  { id: 'room', label: 'Rooms' },
-  { id: 'cottage', label: 'Cottages' },
-  { id: 'villa', label: 'Villas' },
-];
-
-function roomTypeOf(id: AccommodationId) {
-  if (id === 'villa' || id.startsWith('villa-')) return 'villa';
-  return id.startsWith('cottage-') ? 'cottage' : 'room';
-}
 
 export type AccommodationOption = {
   type: AccommodationType;
@@ -30,12 +18,16 @@ export type AccommodationOption = {
   available: number | null;
 };
 
-export function ReservationAccommodationPicker({ options, stay, selection, onChangeQuantity }: {
+export function ReservationAccommodationPicker({ categories, options, stay, selection, onChangeQuantity }: {
+  categories: Category[];
   options: AccommodationOption[];
   stay: Stay | null;
   selection: string;
   onChangeQuantity(id: AccommodationId, delta: number, available: number | null): void;
 }) {
+  const roomTypes = [{ id: 'all', label: 'All categories' }, ...categories
+    .filter(item => options.some(option => categoryId(option.type) === item.id))
+    .map(item => ({ id: item.id, label: item.name }))];
   const listBody = useRef<HTMLDivElement>(null);
   const [search, setSearch] = useState('');
   const [roomType, setRoomType] = useState('all');
@@ -43,7 +35,7 @@ export function ReservationAccommodationPicker({ options, stay, selection, onCha
   const words = search.trim().toLowerCase().split(/\s+/);
   const matchingOptions = options.filter(({ type, name, available }) => {
     const searchableName = `${name} ${type.name}`.toLowerCase();
-    return (roomType === 'all' || roomTypeOf(type.id) === roomType)
+    return (roomType === 'all' || categoryId(type) === roomType)
       && (!availableOnly || !stay || (available ?? 0) > 0)
       && words.every((word) => searchableName.includes(word));
   });
@@ -59,18 +51,18 @@ export function ReservationAccommodationPicker({ options, stay, selection, onCha
 
   return (
     <Drawer>
-      <Button type="button" size="sm" variant="outline">Choose rooms</Button>
+      <Button type="button" size="sm" variant="outline">Choose units</Button>
       <Drawer.Backdrop variant="transparent">
         <Drawer.Content placement="right">
           <Drawer.Dialog className={styles.pickerPanel}>
             <Drawer.Header className={styles.pickerHeader}>
-              <Drawer.Heading>Choose rooms</Drawer.Heading>
-              <p>{stay ? `${formatDate(stay.arrival)} – ${formatDate(stay.departure)} · ${scheduleLabel(stay)}` : 'Choose stay dates to see which rooms are available.'}</p>
+              <Drawer.Heading>Choose units</Drawer.Heading>
+              <p>{stay ? `${formatDate(stay.arrival)} – ${formatDate(stay.departure)} · ${scheduleLabel(stay)}` : 'Choose stay dates to see which units are available.'}</p>
               <SearchField fullWidth value={search} onChange={changeSearch} onSubmit={changeSearch}>
-                <Label className="sr-only">Search accommodation</Label>
+                <Label className="sr-only">Search inventory</Label>
                 <SearchField.Group>
                   <SearchField.SearchIcon />
-                  <SearchField.Input placeholder="Search accommodation" />
+                  <SearchField.Input placeholder="Search inventory" />
                   <SearchField.ClearButton />
                 </SearchField.Group>
               </SearchField>
@@ -79,7 +71,7 @@ export function ReservationAccommodationPicker({ options, stay, selection, onCha
                   setRoomType(String(key ?? 'all'));
                   resetScroll();
                 }}>
-                  <Label className="sr-only">Room type</Label>
+                  <Label className="sr-only">Category</Label>
                   <Select.Trigger>
                     <Select.Value />
                     <Select.Indicator />
@@ -103,15 +95,15 @@ export function ReservationAccommodationPicker({ options, stay, selection, onCha
             </Drawer.Header>
             <Drawer.Body className={styles.pickerBody} ref={listBody}>
               {matchingOptions.length === 0 ? (
-                <p role="status" className={styles.noMatches}>No matching accommodation.</p>
+                <p role="status" className={styles.noMatches}>No matching units.</p>
               ) : (
-                <ul className={styles.options} aria-label="Room options" role="list">
+                <ul className={styles.options} aria-label="Inventory options" role="list">
                   {matchingOptions.map(({ type, rate, name, available, quantity }) => (
                     <li key={type.id} className={styles.option} data-selected={quantity > 0 || undefined}>
                       <div className={styles.optionDetails}>
                         <span className={styles.optionName}>{name}</span>
                         <span className={styles.optionMeta}>
-                          Sleeps {type.occupancy} · {rate ? formatMoney(rate.price) + ' / ' + rateSuffix(rate) : 'Original rate'}
+                          {type.occupancy} guests · {rate ? formatMoney(rate.price) + ' / ' + rateSuffix(rate) : 'Original rate'}
                           {rate?.kind === 'overnight' && (type.minimumNights ?? 1) > 1 && ' · ' + type.minimumNights + ' nights minimum'}
                           {rate?.kind === 'hourly' && ' · ' + rate.hours + ' h minimum'}
                         </span>

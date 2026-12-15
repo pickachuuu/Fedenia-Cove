@@ -12,15 +12,13 @@ import { Form } from '@heroui/react/form';
 import { Input } from '@heroui/react/input';
 import { Label } from '@heroui/react/label';
 import { Modal } from '@heroui/react/modal';
-import { Radio } from '@heroui/react/radio';
-import { RadioGroup } from '@heroui/react/radio-group';
 import { RangeCalendar } from '@heroui/react/range-calendar';
 import { TextField } from '@heroui/react/textfield';
 import { TimeField } from '@heroui/react/time-field';
 import { parseDate, Time, type CalendarDate } from '@internationalized/date';
 import { useId, useState, type FormEvent } from 'react';
 import { type AccommodationType, amountReceived, availableUnits, compactAccommodationName, formatDate, formatMoney, isClosedBooking,
-  parseDepositAmount, quantitiesForUnits, quoteStay, resortCapacity, wholeResortConflict, wholeResortLabel,
+  parseDepositAmount, quantitiesForUnits, quoteStay, resortCapacity, categoriesFor, exclusiveProblem, wholeResortLabel,
   type AccommodationId, type Quantities, type Reservation, type Stay, type WholeResortTerms } from './preview-data';
 import { ReservationAccommodationPicker } from './reservation-accommodation-picker';
 import dialog from './reservation-dialog.module.css';
@@ -108,9 +106,18 @@ export function ReservationDialog({ policy = defaultPolicy, temporary, rooms, pr
     ? { start: parseDate(reservation.arrival), end: reservation.arrival === reservation.departure ? parseDate(reservation.arrival).add({ days: 1 }) : parseDate(reservation.departure) }
     : { start: today, end: today.add({ days: 1 }) });
   const [guestCount, setGuestCount] = useState(String(reservation?.partySize ?? 1));
-  const [isWholeResort, setIsWholeResort] = useState(Boolean(reservation?.wholeResort));
-  const [packageTotal, setPackageTotal] = useState(() => reservation?.wholeResort ? (reservation.total / 100).toFixed(2) : '');
-  const [packageDeposit, setPackageDeposit] = useState(() => reservation?.wholeResort ? (reservation.deposit / 100).toFixed(2) : '');
+  const dayPackage = policy.exclusive?.day;
+  const savedDay = reservation?.wholeResort && reservation.schedule?.kind === 'day' ? reservation.schedule : undefined;
+  const [mode, setMode] = useState(() => {
+    if (reservation?.wholeResort) return savedDay ? 'event' : 'exclusive';
+    const initialItems = reservation ? rooms.filter(item => reservation.units.some(unit => unit.type === item.id)) : rooms;
+    return initialItems.length && initialItems.every(item => item.facility) ? 'facility' : 'stay';
+  });
+  const unitCount = rooms.reduce((sum, item) => sum + item.capacity, 0);
+  const isWholeResort = mode === 'exclusive' || mode === 'event';
+  const inventory = rooms.filter(item => !!item.facility === (mode === 'facility'));
+  const [customTotal, setPackageTotal] = useState<string | undefined>(() => reservation?.wholeResort ? (reservation.total / 100).toFixed(2) : undefined);
+  const [customDeposit, setPackageDeposit] = useState<string | undefined>(() => reservation?.wholeResort ? (reservation.deposit / 100).toFixed(2) : undefined);
   const [holdUntil, setHoldUntil] = useState(() => reservation?.holdUntil
     ? new Date(Date.parse(reservation.holdUntil) + 8 * 60 * 60_000).toISOString().slice(0, 16) : '');
   const [quantities, setQuantities] = useState<Quantities>(() => reservation && !reservation.wholeResort ? quantitiesForUnits(reservation.units) : {});
@@ -120,25 +127,26 @@ export function ReservationDialog({ policy = defaultPolicy, temporary, rooms, pr
   });
   const [error, setError] = useState('');
   const closed = reservation && isClosedBooking(reservation.status);
-  const depositAmount = parseDepositAmount(packageDeposit);
-  const canSetHold = !closed && reservation?.status !== 'confirmed' && depositAmount !== 0;
   const bookedTypes = new Set(reservation?.units.map(({ type }) => type));
-  const { choices, initial } = bookingPlans(rooms, policy, reservation);
+  const { choices, initial } = bookingPlans(inventory, policy, reservation?.units.some(unit => inventory.some(item => item.id === unit.type)) ? reservation : undefined);
   const [key, setKey] = useState(initial);
   const plan = choices.get(key) ?? choices.get(initial)!;
   const [visitDate, setVisitDate] = useState(reservation?.arrival ?? propertyDate);
   const [time, setTime] = useState(clockTime(reservation?.schedule?.start ?? 540));
-  const minimumHours = Math.min(24, ...rooms.flatMap(ratesFor).flatMap(rate => rate.kind === 'hourly' ? [rate.hours] : []));
+  const minimumHours = Math.min(24, ...inventory.flatMap(ratesFor).flatMap(rate => rate.kind === 'hourly' ? [rate.hours] : []));
   const [hours, setHours] = useState(String(reservation?.schedule?.kind === 'hourly' ? duration(reservation) : minimumHours));
-  const timed = !isWholeResort && plan.kind !== 'overnight';
-  const exclusiveSchedule = reservation?.wholeResort && dates?.start.toString() === reservation.arrival
+  const timed = mode === 'event' || (!isWholeResort && plan.kind !== 'overnight');
+  const exclusiveSchedule = reservation?.wholeResort && !savedDay && dates?.start.toString() === reservation.arrival
     && dates.end.toString() === reservation.departure ? reservation.schedule ?? overnight : resortSchedule(policy);
-  const stay: Stay | null = timed ? visitStay(plan, visitDate, time, hours)
+  const eventSchedule = savedDay && visitDate === reservation?.arrival ? savedDay : dayPackage;
+  const stay: Stay | null = mode === 'event' ? eventSchedule && visitDate ? {
+    arrival: visitDate, departure: visitDate, schedule: { kind: 'day', start: eventSchedule.start, end: eventSchedule.end },
+  } : null : timed ? visitStay(plan, visitDate, time, hours)
     : dates && dates.start.compare(dates.end) < 0 ? {
       ...toStay(dates), schedule: isWholeResort ? exclusiveSchedule : plan.kind === 'overnight'
         ? { kind: 'overnight', start: plan.start, end: plan.end } : undefined,
     } : null;
-  const options = isWholeResort ? [] : rooms.flatMap((type) => {
+  const options = isWholeResort ? [] : inventory.flatMap((type) => {
     const rate = ratesFor(type).find(rate => planKey(rate) === planKey(plan));
     const original = reservation && !reservation.wholeResort && bookedTypes.has(type.id) && key === initial;
     if (!rate && !original) return [];
@@ -157,13 +165,18 @@ export function ReservationDialog({ policy = defaultPolicy, temporary, rooms, pr
   const selected = options.filter(({ quantity }) => quantity > 0);
   const roomCount = selected.reduce((total, { quantity }) => total + quantity, 0);
   const capacity = selected.reduce((total, { type, quantity }) => total + type.occupancy * quantity, 0);
-  const selection = `${roomCount} ${roomCount === 1 ? 'room' : 'rooms'} selected${roomCount > 0 ? ` · Sleeps ${capacity}` : ''}`;
+  const selection = `${roomCount} ${roomCount === 1 ? 'unit' : 'units'} selected${roomCount > 0 ? ` · Up to ${capacity} guests` : ''}`;
+  const suggested = mode === 'event' ? dayPackage?.price : stay && policy.exclusive?.nightly ? nights(stay) * policy.exclusive.nightly : undefined;
+  const packageTotal = customTotal ?? (suggested ? (suggested / 100).toFixed(2) : '');
   const packageAmount = parseDepositAmount(packageTotal);
+  const packageDeposit = customDeposit ?? (packageAmount ? (Math.round(packageAmount / 2) / 100).toFixed(2) : '');
+  const depositAmount = parseDepositAmount(packageDeposit);
+  const canSetHold = !closed && reservation?.status !== 'confirmed' && depositAmount !== 0;
   const holdDate = canSetHold && holdUntil ? new Date(`${holdUntil}+08:00`) : null;
   const holdValue = holdDate && Number.isFinite(holdDate.getTime()) ? holdDate.toISOString() : undefined;
   const terms: WholeResortTerms | undefined = isWholeResort && packageAmount !== undefined && depositAmount !== undefined
     ? { total: packageAmount, deposit: depositAmount, holdUntil: closed ? reservation.holdUntil : holdValue } : undefined;
-  const conflict = isWholeResort && stay && !closed ? wholeResortConflict(stay, reservations, reservation?.reference, rooms) : undefined;
+  const conflict = isWholeResort && stay && !closed ? exclusiveProblem(stay, Number(guestCount), rooms, reservations, policy, reservation) : undefined;
   const quote = !closed && stay && (isWholeResort ? terms !== undefined : roomCount > 0)
     ? quoteStay(stay, Number(guestCount), quantities, reservations, reservation, terms, rooms, policy) : null;
   const message = error || (!conflict && quote && 'error' in quote ? quote.error : '');
@@ -186,6 +199,7 @@ export function ReservationDialog({ policy = defaultPolicy, temporary, rooms, pr
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (conflict) return;
     const form = new FormData(event.currentTarget);
     const guest = readReservationGuest(form);
 
@@ -194,7 +208,7 @@ export function ReservationDialog({ policy = defaultPolicy, temporary, rooms, pr
       else if (!stay) setError(timed ? 'Choose a date, start time and 1–24 whole hours.' : 'Choose a check-in date and a later check-out date.');
       else if (isWholeResort && !terms) setError('Enter a package total and deposit in pesos, with up to two decimal places.');
       else if (holdDate && !holdValue) setError('Enter a valid hold expiry.');
-      else setError('Add at least one room.');
+      else setError('Choose at least one unit.');
       return;
     }
 
@@ -202,7 +216,7 @@ export function ReservationDialog({ policy = defaultPolicy, temporary, rooms, pr
       ...stay,
       guest,
       partySize: Number(guestCount),
-      quantities,
+      quantities: isWholeResort ? {} : quantities,
       wholeResort: terms,
       expectedArrivalMinutes: closed && reservation ? reservation.expectedArrivalMinutes : timed ? stay.schedule?.start : arrivalTime ? arrivalTime.hour * 60 + arrivalTime.minute : undefined,
     });
@@ -224,13 +238,30 @@ export function ReservationDialog({ policy = defaultPolicy, temporary, rooms, pr
             <Modal.Body className={styles.body}>
               <div className={styles.columns}>
                 <div className={`${dialog.fields} ${styles.fields}`}>
+                  {!closed && <Choice label="Booking type" value={mode} options={{
+                    ...(!rooms.length || rooms.some(item => !item.facility) ? { stay: 'Accommodation' } : {}),
+                    ...(rooms.some(item => item.facility) ? { facility: 'Facility' } : {}),
+                    ...(wholeResortCapacity || mode === 'exclusive' ? { exclusive: 'Entire resort · Overnight' } : {}),
+                    ...(dayPackage || savedDay ? { event: 'Entire resort · Day use' } : {}),
+                  }} set={value => {
+                    if (value === mode) return;
+                    setMode(value);
+                    setKey('');
+                    const nextItems = rooms.filter(item => !!item.facility === (value === 'facility'));
+                    setHours(String(Math.min(24, ...nextItems.flatMap(ratesFor).flatMap(rate => rate.kind === 'hourly' ? [rate.hours] : []))));
+                    setQuantities({});
+                    setPackageTotal(undefined);
+                    setPackageDeposit(undefined);
+                    setHoldUntil('');
+                    setError('');
+                  }} />}
                   {!isWholeResort && !closed && choices.size > 1 && <Choice label="Stay rate" value={planKey(plan)}
                     options={Object.fromEntries([...choices.keys()].map(label => [label, label]))}
                     set={value => { setKey(value); setQuantities({}); setError(''); }} />}
                   {timed ? <>
                     <label>Visit date<Input type="date" value={visitDate} disabled={closed} min={reservation ? undefined : propertyDate}
                       onChange={event => { setVisitDate(event.target.value); setError(''); }} /></label>
-                    {plan.kind !== 'day' && <div className={styles.packageAmounts}>
+                    {!isWholeResort && plan.kind !== 'day' && <div className={styles.packageAmounts}>
                       <StayTimeField label="Start time" initial={time} disabled={closed}
                         onChange={value => { setTime(value); setError(''); }} />
                       {plan.kind === 'hourly' && <label>Hours<Input type="number" min={1} max={24} value={hours} disabled={closed}
@@ -276,28 +307,22 @@ export function ReservationDialog({ policy = defaultPolicy, temporary, rooms, pr
                 </div>
                 <section className={styles.rooms} aria-labelledby={accommodationId}>
                   <div className={styles.roomsHeader}>
-                    <h3 className={styles.roomsHeading} id={accommodationId}>Accommodation</h3>
+                    <h3 className={styles.roomsHeading} id={accommodationId}>{isWholeResort ? 'Exclusive use' : mode === 'facility' ? 'Facilities' : 'Accommodation'}</h3>
                     {!closed && !isWholeResort ? (
-                      <ReservationAccommodationPicker options={options} stay={stay} selection={selection} onChangeQuantity={changeQuantity} />
+                      <ReservationAccommodationPicker key={mode + key} categories={categoriesFor(policy)} options={options} stay={stay} selection={selection} onChangeQuantity={changeQuantity} />
                     ) : null}
                   </div>
-                  {!closed ? (
-                    <RadioGroup value={isWholeResort ? 'whole-resort' : 'rooms'} orientation="horizontal" onChange={(value) => {
-                      setIsWholeResort(value === 'whole-resort');
-                      setError('');
-                    }}>
-                      <Label className="sr-only">Booking type</Label>
-                      <Radio value="rooms"><Radio.Content><Radio.Control><Radio.Indicator /></Radio.Control><Label>Rooms</Label></Radio.Content></Radio>
-                      <Radio value="whole-resort"><Radio.Content><Radio.Control><Radio.Indicator /></Radio.Control><Label>{wholeResortLabel}</Label></Radio.Content></Radio>
-                    </RadioGroup>
-                  ) : null}
                   {isWholeResort && !closed ? (
                     <div className={styles.packageFields}>
                       {stay ? (
                         <p className={styles.exclusiveAvailability} data-conflict={Boolean(conflict)} aria-live="polite">
-                          {conflict ? `Unavailable on ${formatDate(conflict)}. Choose dates without another reservation or hold.` : 'Available for exclusive use on these dates.'}
+                          {conflict ?? 'Available for exclusive use. All rooms and facilities will be blocked for this period.'}
                         </p>
                       ) : null}
+                      <details className={styles.optionMeta}>
+                        <summary>Included inventory · {unitCount} {unitCount === 1 ? 'unit' : 'units'}</summary>
+                        {rooms.map(item => <p key={item.id}>{item.capacity} × {compactAccommodationName(item.name)}</p>)}
+                      </details>
                       <div className={styles.packageAmounts}>
                         <TextField name="packageTotal" value={packageTotal} isRequired onChange={(value) => { setPackageTotal(value); setError(''); }}>
                           <Label>Package total (₱)</Label><Input inputMode="decimal" /><FieldError />
@@ -306,6 +331,8 @@ export function ReservationDialog({ policy = defaultPolicy, temporary, rooms, pr
                           <Label>Required deposit (₱)</Label><Input inputMode="decimal" /><FieldError />
                         </TextField>
                       </div>
+                      <p className={styles.optionMeta}>{depositAmount === 0 ? 'Zero deposit confirms the booking immediately.' :
+                        'Adjust the quote as agreed. Without an expiry, a pending booking holds all inventory until confirmed or cancelled.'}</p>
                       {canSetHold ? (
                         <TextField name="holdUntil" type="datetime-local" value={holdUntil} onChange={(value) => { setHoldUntil(value); setError(''); }}>
                           <Label>Hold expires (Manila time, optional)</Label><Input /><FieldError />
@@ -314,7 +341,7 @@ export function ReservationDialog({ policy = defaultPolicy, temporary, rooms, pr
                     </div>
                   ) : null}
                   <div className={styles.summary} aria-live="polite">
-                    <p className={styles.summaryHeading}>{isWholeResort ? `${wholeResortLabel} · Sleeps ${wholeResortCapacity}` : selection}</p>
+                    <p className={styles.summaryHeading}>{isWholeResort ? mode === 'event' ? `Day use · Up to ${dayPackage?.guests ?? reservation?.partySize} guests` : `${wholeResortLabel} · Sleeps ${wholeResortCapacity}` : selection}</p>
                     {selected.length ? (
                       <ul className={styles.selectedRooms} role="list" aria-label="Selected rooms">
                         {selected.map(({ type, name, quantity }) => (
@@ -344,7 +371,7 @@ export function ReservationDialog({ policy = defaultPolicy, temporary, rooms, pr
             </Modal.Body>
             <Modal.Footer className={styles.footer}>
               <Button variant="secondary" onPress={onCancel}>Cancel</Button>
-              <Button type="submit">{reservation ? 'Save changes' : 'Create reservation'}</Button>
+              <Button type="submit" isDisabled={!!conflict}>{reservation ? 'Save changes' : 'Create reservation'}</Button>
             </Modal.Footer>
           </Form>
         </Modal.Dialog>
