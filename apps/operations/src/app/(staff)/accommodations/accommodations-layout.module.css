@@ -111,7 +111,7 @@
     min-block-size: calc(var(--staff-table-heading-height) + var(--room-page-size) * var(--table-row-height) + 1px);
   }
   .roomTypes tbody tr {
-    block-size: calc((100cqh - var(--staff-table-heading-height) - 1px) / var(--visible-rooms));
+    block-size: calc((100cqh - var(--staff-table-heading-height) - 1px) / var(--room-page-size));
   }
 }
 @media (width < 48rem) {

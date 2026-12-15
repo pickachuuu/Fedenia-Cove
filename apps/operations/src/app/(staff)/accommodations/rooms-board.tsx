@@ -111,9 +111,7 @@ export function RoomsBoard({ canManage, availableToday }: { canManage: boolean; 
                 <StaffTableFilterSelect label="Availability today" options={{ open: 'Available', full: 'Unavailable' }} value={filter}
                   onChange={(value) => { setFilter(value); setOffset(0); }} />
               </StaffTableFilters>
-              <Table variant="secondary" className={table.table} style={{
-                '--room-page-size': pageSize, '--visible-rooms': Math.max(1, visibleRooms.length),
-              } as CSSProperties}>
+              <Table variant="secondary" className={table.table} style={{ '--room-page-size': pageSize } as CSSProperties}>
                 <Table.ScrollContainer className={table.scroll}>
                   <Table.Content aria-label="Room types" className={table.content}>
                     <Table.Header>
