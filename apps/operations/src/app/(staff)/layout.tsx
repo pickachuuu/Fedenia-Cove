@@ -5,6 +5,8 @@ import emblem from '../../../../website/public/brand/working-logo/emblem.svg';
 import { ReservationPreview } from '../../features/reservations/reservation-preview';
 import { requireStaffSession } from '../../lib/require-staff-session';
 import { StaffPermissionsProvider } from '../../lib/staff-permissions-context';
+import { previewId } from '../../lib/temporary-workspace';
+import { DevTools } from './dev-tools';
 import { StaffContent } from './staff-content';
 import { StaffHeader } from './staff-header';
 import { StaffNavigation } from './staff-navigation';
@@ -14,6 +16,7 @@ import styles from './staff-layout.module.css';
 export default async function StaffLayout({ children }: { children: ReactNode }) {
   const session = await requireStaffSession();
   const previewEnabled = process.env.NODE_ENV === 'development' || process.env.OPERATIONS_PREVIEW_RESERVATIONS === 'true';
+  const preview = await previewId();
   const propertyDate = today('Asia/Manila').toString();
 
   return (
@@ -25,9 +28,10 @@ export default async function StaffLayout({ children }: { children: ReactNode })
             <Image src={emblem} alt="Fedenia Cove" width={36} height={36} className={styles.emblem} loading="eager" />
           </div>
           <StaffNavigation />
+          {process.env.NODE_ENV === 'development' && <DevTools empty={!!preview} />}
         </aside>
         <div className={styles.workspace}>
-          <ReservationPreview key={session.actor} enabled={previewEnabled} propertyDate={propertyDate}>
+          <ReservationPreview key={JSON.stringify([session.actor, preview])} previewId={preview} enabled={previewEnabled} propertyDate={propertyDate}>
             <StaffHeader firstName={session.firstName} />
             <main className={styles.content}><StaffContent>{children}</StaffContent></main>
           </ReservationPreview>

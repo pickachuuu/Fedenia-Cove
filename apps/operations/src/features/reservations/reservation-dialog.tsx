@@ -86,12 +86,13 @@ function StayDateRange({ minimumDate, isDisabled, value, onChange }: {
   );
 }
 
-export function ReservationDialog({ rooms, propertyDate, reservations, reservation, onCancel, onSave }: {
+export function ReservationDialog({ temporary, rooms, propertyDate, reservations, reservation, onCancel, onSave }: {
   rooms: AccommodationType[];
   propertyDate: string;
   reservations: Reservation[];
   reservation?: Reservation;
   onCancel(): void;
+  temporary?: boolean;
   onSave(draft: ReservationDraft): Promise<string | undefined>;
 }) {
   const descriptionId = useId();
@@ -188,7 +189,7 @@ export function ReservationDialog({ rooms, propertyDate, reservations, reservati
             <Modal.Header className={dialog.header}>
               <Modal.Heading>{reservation ? 'Edit reservation' : 'New reservation'}</Modal.Heading>
               <p id={descriptionId} className="text-sm text-muted">
-                {reservation ? `${reservation.guest.name} · ${reservation.reference}` : 'Use sample guest details. Changes are shared with staff.'}
+                {reservation ? `${reservation.guest.name} · ${reservation.reference}` : temporary ? 'Temporary booking. Use sample guest details.' : 'Use sample guest details. Changes are shared with staff.'}
                 {closed ? <span className="block">Stay details are read-only for this reservation.</span> : null}
               </p>
             </Modal.Header>

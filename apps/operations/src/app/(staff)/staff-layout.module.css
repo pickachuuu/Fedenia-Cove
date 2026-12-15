@@ -5,6 +5,8 @@
 }
 
 .sidebar {
+  display: flex;
+  flex-direction: column;
   --focus: var(--whitewashed);
   position: fixed;
   z-index: 2;
@@ -21,6 +23,7 @@
 }
 
 .brand {
+  flex: none;
   display: grid;
   block-size: 4rem;
   place-items: center;
@@ -74,6 +77,38 @@
 .link:is(:focus-visible, [data-focus-visible]) {
   outline: 2px solid var(--focus);
   outline-offset: -4px;
+}
+
+.sidebar .devTools {
+  flex: none;
+  margin-block-start: auto;
+  min-inline-size: 0;
+  background: rgb(255 255 255 / 8%);
+}
+
+.sidebar .devTools:is([data-empty], [data-hovered], [aria-expanded="true"]) {
+  background: var(--whitewashed);
+  color: var(--santorini-blue);
+  --focus: var(--santorini-blue);
+}
+
+.devPanel {
+  display: grid;
+  gap: 0.75rem;
+  inline-size: min(16rem, 70vw);
+  font-size: 0.875rem;
+}
+
+.devPanel .devSwitch {
+  flex-direction: row;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.devPanel p {
+  color: var(--muted);
+  font-size: 0.8125rem;
 }
 
 .workspace {

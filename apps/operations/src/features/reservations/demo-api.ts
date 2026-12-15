@@ -1,10 +1,40 @@
 'use server';
 
 import { FunctionsHttpError } from '@supabase/supabase-js';
-import type { DemoRequest, DemoResponse } from '../../../../../supabase/functions/_shared/demo/commands';
+import { requireStaffSession } from '../../lib/require-staff-session';
+import { previewId, temporaryWorkspace } from '../../lib/temporary-workspace';
+import { allowed, applyChange } from '../../../../../supabase/functions/operations-demo/actions';
+import { demoRequest, type DemoRequest, type DemoResponse } from '../../../../../supabase/functions/_shared/demo/commands';
 import { createRequestClient, getAuthConfig } from '../../lib/supabase';
 
-export async function requestDemo(body: DemoRequest): Promise<DemoResponse> {
+export async function requestDemo(body: DemoRequest, expectedPreview: string | null): Promise<DemoResponse> {
+  const id = await previewId();
+  if (id !== expectedPreview) return { error: 'Workspace changed. Reload before continuing.' };
+  if (id) {
+    const session = await requireStaffSession();
+    if (!session.permissions.some((permission) => ['reservations.view', 'calendar.view', 'accommodations.view'].includes(permission))) {
+      return { error: 'Booking data is unavailable for this role.' };
+    }
+    const parsed = demoRequest.safeParse(body);
+    if (!parsed.success) return { error: 'Check the details and try again.' };
+    const input = parsed.data;
+    const preview = temporaryWorkspace(id, session.actor);
+    const { store } = preview;
+    const previous = store.getState().reservations;
+    store.getState().expireHolds();
+    if (previous !== store.getState().reservations) preview.version++;
+
+    if ('change' in input) {
+      if (!allowed(input.change, session.role, session.permissions)) return { error: 'Action not permitted.' };
+      if (input.version !== preview.version) return { error: 'Temporary records changed. Please try again.', stale: true };
+      const { error } = applyChange(store, input.change);
+      if (error) return { error };
+      preview.version++;
+    }
+    const { startDate, rooms, reservations, notifications } = store.getState();
+    return { snapshot: { startDate, rooms, reservations, notifications, version: preview.version } };
+  }
+
   const config = getAuthConfig();
   if (!config || !(process.env.NODE_ENV === 'development' || process.env.OPERATIONS_PREVIEW_RESERVATIONS === 'true')) {
     return { error: 'The shared demo is disabled.' };
