@@ -1,5 +1,9 @@
 'use client';
 
+import { EmptyState } from '../../../components/empty-state';
+import { Button } from '@heroui/react/button';
+import { useStaffPermissions } from '../../../lib/staff-permissions-context';
+import { StaffIcon } from '../staff-icon';
 import { Card } from '@heroui/react/card';
 import { Chip } from '@heroui/react/chip';
 import { Table } from '@heroui/react/table';
@@ -19,6 +23,7 @@ export function EmployeesTable({ members, roles, error }: {
   roles: TeamRoleOption[];
   error?: string;
 }) {
+  const canInvite = useStaffPermissions().includes('team.create_staff');
   const [filters, setFilters] = useState(emptyFilters);
   const roleLabels = new Map(roles.map(({ role, label }) => [role, label]));
   const query = filters.search.trim().toLocaleLowerCase('en-PH');
@@ -32,7 +37,16 @@ export function EmployeesTable({ members, roles, error }: {
   return (
     <Card className={`${page.tile} ${styles.employees}`}>
       <h2 id="employees-heading">Employees</h2>
-      {error ? <p className={table.empty}>{error}</p> : (
+      {error ? <p className={table.empty}>{error}</p> : !members.length ? (
+        <EmptyState scene="team" title="No employees yet"
+          description="Team members appear here once they accept their invitations.">
+          {canInvite && (
+            <Button onPress={() => document.getElementById('invite-staff-email')?.focus()}>
+              <StaffIcon name="staff" />Invite staff
+            </Button>
+          )}
+        </EmptyState>
+      ) : (
         <>
           <StaffTableFilters searchLabel="Search employees" placeholder="Name or email" search={filters.search}
             onSearchChange={(search) => setFilters({ ...filters, search })}
@@ -51,7 +65,7 @@ export function EmployeesTable({ members, roles, error }: {
                   <Table.Column id="status" className={`${table.column} ${styles.employeeStatusColumn}`}>Status</Table.Column>
                 </Table.Header>
                 <Table.Body renderEmptyState={() => (
-                  <p className={table.empty} role="status">{members.length ? 'No employees match your filters.' : 'No employees yet.'}</p>
+                  <p className={table.empty} role="status">No employees match your filters.</p>
                 )}>
                   {rows.map(({ id, name, email, role, isActive }) => (
                     <Table.Row key={id} id={id} className={table.row}>
