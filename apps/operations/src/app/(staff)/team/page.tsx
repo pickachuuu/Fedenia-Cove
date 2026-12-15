@@ -2,6 +2,7 @@ import { Metric, StaffMetrics } from '../staff-metrics';
 import type { Metadata } from 'next';
 import { invokeTeam } from '../../../features/team/team-api';
 import type { Team } from '../../../features/team/types';
+import { previewId, temporaryWorkspace } from '../../../lib/temporary-workspace';
 import { requireStaffPage } from '../../../lib/require-staff-session';
 import { staffRoleLabels } from '../../../lib/staff-permissions';
 import page from '../staff-page.module.css';
@@ -18,7 +19,10 @@ export default async function TeamPage() {
   const canCreateStaff = session.permissions.includes('team.create_staff');
   const canManageRoles = session.permissions.includes('team.manage_roles');
   const showInviteTile = canCreateStaff || canManageRoles;
-  const result = await invokeTeam<Team>('team-list');
+  const preview = await previewId();
+  const result = preview
+    ? { data: { members: [], invitations: temporaryWorkspace(preview, session.actor).invitations, roles: undefined } }
+    : await invokeTeam<Team>('team-list');
   const team = 'data' in result ? result.data : null;
   const error = 'error' in result ? result.error : undefined;
   const active = team?.members.filter((member) => member.isActive).length ?? 0;
@@ -42,8 +46,8 @@ export default async function TeamPage() {
       <div className={`${page.grid} ${styles.board}`} data-has-invite={showInviteTile || undefined}>
         <EmployeesTable members={team?.members ?? []} roles={inviteRoles} error={error} />
         {showInviteTile ? (
-          <InviteStaffTile roles={inviteRoles} canCreateStaff={canCreateStaff}>
-            {canManageRoles ? (
+          <InviteStaffTile preview={preview} roles={inviteRoles} canCreateStaff={canCreateStaff}>
+            {canManageRoles && !preview ? (
               <StaffRoleControls roles={roles ?? []} members={team?.members ?? []} unavailable={!roles?.length} />
             ) : null}
           </InviteStaffTile>
