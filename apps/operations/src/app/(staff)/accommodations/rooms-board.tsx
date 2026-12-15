@@ -18,7 +18,7 @@ import page from '../staff-page.module.css';
 import { StaffTableFilters, StaffTableFilterSelect } from '../staff-table-filters';
 import { StaffTableFooter } from '../staff-table-footer';
 import table from '../staff-table.module.css';
-import { AvailabilityWeek, shortDate } from './availability-week';
+import { AvailabilityWeek, shortDate, weekAvailability } from './availability-week';
 import { RoomDialog, type Editor } from './room-dialog';
 import styles from './accommodations-layout.module.css';
 
@@ -28,20 +28,29 @@ function Availability({ rooms, reservations, today }: {
   rooms: AccommodationType[]; reservations: Reservation[]; today: string;
 }) {
   const [start, setStart] = useState(today);
-  const end = addDays(start, 6);
+  const week = weekAvailability(start, rooms, reservations);
+  const end = week.days[6].arrival;
+  if (!week.total) return (
+    <Card className={`${page.tile} ${styles.panel} ${styles.availability}`}>
+      <h2>Overnight availability</h2>
+      <EmptyState scene="calendar" title="No overnight spaces yet"
+        description={rooms.length ? 'These spaces offer timed visits only. Check visit times in Reservations.'
+          : 'Once a space has an overnight rate, its availability will appear here.'} />
+    </Card>
+  );
   return (
     <Card className={`${page.tile} ${styles.panel} ${styles.availability}`}>
-      <div className={styles.line}>
+      <div className={styles.weekHeading}>
         <h2>Overnight availability</h2>
         <Button size="sm" variant="outline" onPress={() => setStart(today)} isDisabled={start === today}>Today</Button>
       </div>
-      <div className={styles.line}>
+      <div className={styles.weekNav}>
         <Button size="sm" variant="outline" isIconOnly aria-label="Previous week" isDisabled={start === today}
           onPress={() => setStart(addDays(start, -7))}><StaffIcon name="back" /></Button>
         <strong aria-live="polite">{shortDate.format(new Date(start))} – {formatDate(end)}</strong>
         <Button size="sm" variant="outline" isIconOnly aria-label="Next week" onPress={() => setStart(addDays(start, 7))}><StaffIcon name="next" /></Button>
       </div>
-      <AvailabilityWeek rooms={rooms} reservations={reservations} today={today} start={start} />
+      <AvailabilityWeek key={start} week={week} today={today} />
     </Card>
   );
 }
@@ -56,6 +65,8 @@ export function RoomsBoard({ canManage, availableToday }: { canManage: boolean; 
   const [blockPage, setBlockPage] = useState(1);
   const [offset, setOffset] = useState(0);
   const [editor, setEditor] = useState<Editor>();
+  const policy = useStore(workspace, state => state.policy);
+  const labels = new Map(categoriesFor(policy).map(item => [item.id, item.name]));
   const total = rooms.reduce((sum, room) => sum + room.capacity, 0);
   const blocks = rooms.flatMap((room) => (room.blocks ?? []).map((block) => ({ room, block })))
     .filter(({ block }) => block.departure > today)
@@ -65,8 +76,6 @@ export function RoomsBoard({ canManage, availableToday }: { canManage: boolean; 
   const count = (kind: string) => active.reduce((sum, { block }) => sum + (block.kind === kind ? block.units : 0), 0);
   const maintenance = count('maintenance');
   const out = count('out');
-  const policy = useStore(workspace, state => state.policy);
-  const labels = new Map(categoriesFor(policy).map(item => [item.id, item.name]));
   const inService = total - maintenance - out;
   const roomShare = (units: number) => total ? `${Math.round(100 * units / total)}% of units` : undefined;
   const query = search.trim().toLowerCase();
