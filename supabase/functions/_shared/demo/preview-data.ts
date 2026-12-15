@@ -1,5 +1,6 @@
 import { defaultPolicy, resortSchedule, type ResortPolicy, begins, dayMinute, duration, ends, matchesRate, overnight, rateLabels, ratesFor, sameSchedule, validSchedule, type Rate, type Schedule } from './rates.ts';
 export * from './rates.ts';
+export * from './catalog.ts';
 import { parseDate } from '@internationalized/date';
 
 const sampleGuestRoom = { id: 'guest-room', name: 'Sample Guest Room', occupancy: 2, capacity: 4, nightlyPrice: 420_000 } as const;
@@ -31,6 +32,8 @@ export type RoomBlock = Stay & {
   reason: string;
 };
 export type AccommodationType = {
+  category?: string;
+  facility?: boolean;
   id: string;
   name: string;
   occupancy: number;

@@ -66,7 +66,11 @@ export function rateSuffix(rate: Rate) {
   return rate.kind === 'day' ? 'day visit' : 'night';
 }
 
-export type ResortPolicy = { start: number; end: number; cleaning: number };
+export type ResortPolicy = {
+  start: number; end: number; cleaning: number;
+  categories?: import('./catalog.ts').Category[];
+  exclusive?: { nightly?: number; day?: { start: number; end: number; guests: number; price: number } };
+};
 export const defaultPolicy: ResortPolicy = { start: overnight.start, end: overnight.end, cleaning: 0 };
 
 export function resortSchedule(policy: ResortPolicy): Schedule {

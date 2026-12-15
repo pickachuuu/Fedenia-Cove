@@ -31,14 +31,20 @@ const draft = z.object({
   }).optional(),
 });
 const payment = z.object({ amount, reference: text });
+const categoryFields = { name: z.string().trim().min(1).max(48), facility: z.boolean() };
+const exclusive = z.object({
+  nightly: amount.optional(),
+  day: z.object({ start: minute, end: minute, guests: z.int().positive(), price: amount }).optional(),
+});
 const change = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('create'), draft }),
   z.object({ kind: z.literal('edit'), reference: identifier, draft }),
   z.object({ kind: z.literal('payment'), reference: identifier, payment }),
   z.object({ kind: z.enum(['check-in', 'check-out']), reference: identifier, payment: payment.optional() }),
   z.object({ kind: z.enum(['undo-check-in', 'cancel', 'no-show']), reference: identifier }),
-  z.object({ kind: z.literal('policy'), policy: z.object({ start: minute, end: minute, cleaning: z.int().min(0).max(1440) }) }),
-  z.object({ kind: z.literal('room'), id: identifier.optional(), category: z.enum(['room', 'villa', 'cottage']),
+  z.object({ kind: z.literal('policy'), policy: z.object({ exclusive: exclusive.optional(), start: minute, end: minute, cleaning: z.int().min(0).max(1440) }) }),
+  z.object({ kind: z.literal('category'), id: identifier.optional(), archived: z.boolean().optional(), ...categoryFields }),
+  z.object({ kind: z.literal('room'), id: identifier.optional(), category: identifier, newCategory: z.object(categoryFields).optional(),
     name: text, occupancy: z.int().positive(), capacity: z.int().positive(), nightlyPrice: z.int().nonnegative(),
     customHours: z.boolean().optional(), customCleaning: z.boolean().optional(), minimumNights: z.int().min(1).max(365).optional(),
     rates: z.array(rate).min(1).max(4).optional(), cleaning: z.int().min(0).max(1440).optional() }),
