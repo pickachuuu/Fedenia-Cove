@@ -1,13 +1,14 @@
 ﻿'use client';
 
 import { EmptyState } from '../../../components/empty-state';
-import { Button } from '@heroui/react/button';
+import Link from 'next/link';
+import { Button, buttonVariants } from '@heroui/react/button';
 import { Card } from '@heroui/react/card';
 import { Table } from '@heroui/react/table';
 import { useState, type CSSProperties } from 'react';
 import { useStore } from 'zustand';
 import {
-  addDays, availableUnits, compactAccommodationName, formatDate, formatMoney,
+  ratesFor, rateSuffix, addDays, overnightUnits, compactAccommodationName, formatDate, formatMoney,
   type AccommodationType, type Reservation,
 } from '../../../features/reservations/preview-data';
 import { useReservationPreview } from '../../../features/reservations/reservation-preview';
@@ -31,7 +32,7 @@ function Availability({ rooms, reservations, today }: {
   return (
     <Card className={`${page.tile} ${styles.panel} ${styles.availability}`}>
       <div className={styles.line}>
-        <h2>Booking availability</h2>
+        <h2>Overnight availability</h2>
         <Button size="sm" variant="outline" onPress={() => setStart(today)} isDisabled={start === today}>Today</Button>
       </div>
       <div className={styles.line}>
@@ -68,22 +69,25 @@ export function RoomsBoard({ canManage, availableToday }: { canManage: boolean; 
   const roomShare = (units: number) => total ? `${Math.round(100 * units / total)}% of rooms` : undefined;
   const query = search.trim().toLowerCase();
   const matches = rooms.map((room) => ({
-    room, available: availableUnits(room, { arrival: today, departure: addDays(today, 1) }, reservations),
+    room, available: overnightUnits(room, today, reservations),
   })).filter(({ room, available }) => [room.name, compactAccommodationName(room.name)].some((name) => name.toLowerCase().includes(query))
-    && (filter === 'all' || (filter === 'open' ? available > 0 : available === 0)));
+    && (filter === 'all' || (filter === 'open' ? (available ?? 0) > 0 : available === 0)));
   const first = Math.min(offset, Math.max(0, Math.floor((matches.length - 1) / pageSize) * pageSize));
   const visibleRooms = matches.slice(first, first + pageSize);
   function clear() { setSearch(''); setFilter('all'); setOffset(0); }
 
   const addRoom = canManage && (
-    <Button aria-haspopup="dialog" onPress={() => setEditor({ kind: 'room' })}><StaffIcon name="rooms" />Add room type</Button>
+    <Button aria-haspopup="dialog" onPress={() => setEditor({ kind: 'room' })}><StaffIcon name="rooms" />Add accommodation</Button>
   );
   if (!enabled) return <><h1 className={page.title} id="rooms-heading">Rooms</h1><p>Live room inventory is not configured yet.</p></>;
 
   return <>
     <div className={styles.line}>
       <h1 id="rooms-heading" className={page.title}>Rooms</h1>
-      <span className={styles.preview}>{previewId ? 'Temporary inventory · Discarded when you switch back' : 'Demo inventory · Shared with staff'}</span>
+      <div className={styles.line}>
+        <span className={styles.preview}>{previewId ? 'Temporary inventory · Discarded when you switch back' : 'Demo inventory · Shared with staff'}</span>
+        {canManage && <Link href="/accommodations/settings" className={buttonVariants({ size: 'sm', variant: 'outline' })}>Resort settings</Link>}
+      </div>
     </div>
     <div className={`${page.grid} ${styles.board}`}>
       <StaffMetrics className={styles.metrics} label="Room stats today">
@@ -101,14 +105,14 @@ export function RoomsBoard({ canManage, availableToday }: { canManage: boolean; 
           </div>
           {!rooms.length ? (
             <EmptyState scene="rooms" title="No room types yet"
-              description="Room types set the nightly rate, guest limit and number of units available to book.">
+              description="Add an accommodation to set rates, guest limits and the number of units available.">
               {addRoom}
             </EmptyState>
           ) : (
             <>
               <StaffTableFilters searchLabel="Search room types" placeholder="Search room types" search={search}
                 onSearchChange={(value) => { setSearch(value); setOffset(0); }} onClear={search || filter !== 'all' ? clear : undefined}>
-                <StaffTableFilterSelect label="Availability today" options={{ open: 'Available', full: 'Unavailable' }} value={filter}
+                <StaffTableFilterSelect label="Availability tonight" options={{ open: 'Available', full: 'Unavailable' }} value={filter}
                   onChange={(value) => { setFilter(value); setOffset(0); }} />
               </StaffTableFilters>
               <Table variant="secondary" className={table.table} style={{ '--room-page-size': pageSize } as CSSProperties}>
@@ -118,8 +122,8 @@ export function RoomsBoard({ canManage, availableToday }: { canManage: boolean; 
                       <Table.Column isRowHeader className={`${table.column} ${styles.name}`}>Room type</Table.Column>
                       <Table.Column className={table.column}>Units</Table.Column>
                       <Table.Column className={table.column}>Sleeps</Table.Column>
-                      <Table.Column className={`${table.column} ${styles.rate}`}>Nightly rate</Table.Column>
-                      <Table.Column className={table.column}>Available</Table.Column>
+                      <Table.Column className={`${table.column} ${styles.rate}`}>Rates</Table.Column>
+                      <Table.Column className={table.column}>Tonight</Table.Column>
                       {canManage ? <Table.Column className={`${table.column} ${styles.action}`}>Action</Table.Column> : null}
                     </Table.Header>
                     <Table.Body renderEmptyState={() => <p className={table.empty}>No room types match your filters.</p>}>
@@ -130,8 +134,9 @@ export function RoomsBoard({ canManage, availableToday }: { canManage: boolean; 
                           </Table.Cell>
                           <Table.Cell className={table.cell}>{room.capacity}</Table.Cell>
                           <Table.Cell className={table.cell}>{room.occupancy}</Table.Cell>
-                          <Table.Cell className={table.cell}>{formatMoney(room.nightlyPrice)}</Table.Cell>
-                          <Table.Cell className={table.cell}><span className={available ? styles.free : table.secondary}>{available} / {room.capacity}</span></Table.Cell>
+                          <Table.Cell className={table.cell}>{ratesFor(room).map(rate =>
+                            <div key={rate.kind} className={styles.price}>{formatMoney(rate.price)} / {rateSuffix(rate)}</div>)}</Table.Cell>
+                          <Table.Cell className={table.cell}><span className={available ? styles.free : table.secondary}>{available === null ? 'Timed only' : available + ' / ' + room.capacity}</span></Table.Cell>
                           {canManage ? <Table.Cell className={table.cell}><Button className={styles.edit} aria-haspopup="dialog" size="sm" variant="outline"
                             aria-label={`Edit ${compactAccommodationName(room.name)}`} onPress={() => setEditor({ kind: 'room', room })}><StaffIcon name="edit" /><span>Edit</span></Button></Table.Cell> : null}
                         </Table.Row>
