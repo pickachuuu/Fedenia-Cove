@@ -52,7 +52,12 @@ export default async function TeamPage() {
             ) : null}
           </InviteStaffTile>
         ) : null}
-        <PendingInvitationsTile invitations={team?.invitations ?? []} roles={inviteRoles} unavailable={Boolean(error)} />
+        <PendingInvitationsTile
+          canRevoke={session.permissions.includes('team.manage_access')}
+          preview={preview}
+          canResend={canCreateStaff && !preview}
+          invitations={team?.invitations ?? []} roles={inviteRoles} unavailable={Boolean(error)}
+        />
       </div>
     </section>
   );

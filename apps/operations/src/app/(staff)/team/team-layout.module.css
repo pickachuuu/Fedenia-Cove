@@ -57,6 +57,17 @@
   border-block-start: 1px solid var(--border);
 }
 
+.invitationMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+.invitationMessage {
+  overflow-wrap: anywhere;
+}
+
 .invitationDetails {
   display: grid;
   gap: 0.125rem;
