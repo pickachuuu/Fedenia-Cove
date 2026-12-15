@@ -27,6 +27,11 @@ export const emptyFilters: ReservationFilterValues = {
   search: '', bookingStatus: 'all', depositStatus: 'all', bookingSource: 'all', stayDate: null,
 };
 
+export function hasReservationFilters(filters: ReservationFilterValues) {
+  return !!filters.period || filters.search !== '' || filters.bookingStatus !== 'all' ||
+    filters.depositStatus !== 'all' || filters.bookingSource !== 'all' || filters.stayDate !== null;
+}
+
 function StayDateFilter({ value, onChange, propertyDate }: {
   value: CalendarDate | null;
   onChange: (date: CalendarDate | null) => void;
@@ -87,7 +92,7 @@ export function ReservationFilters({ propertyDate, filters, onChange, queue = fa
   queue?: boolean;
 }) {
   const { search, bookingStatus, depositStatus, bookingSource, stayDate } = filters;
-  const hasFilters = !!filters.period || search !== '' || bookingStatus !== 'all' || depositStatus !== 'all' || bookingSource !== 'all' || stayDate !== null;
+  const hasFilters = hasReservationFilters(filters);
 
   return (
     <StaffTableFilters searchLabel="Search reservations" placeholder="Guest name or reference" search={search}

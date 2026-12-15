@@ -16,7 +16,7 @@ import { useStaffPanelMotion } from '../use-staff-panel-motion';
 import { BookingRegister, type QueueAction } from './booking-register';
 import { ReservationActivity } from './reservation-activity';
 import { ReservationDetails } from './reservation-details';
-import { emptyFilters, type ReservationFilterValues } from './reservation-filters';
+import { emptyFilters, hasReservationFilters, type ReservationFilterValues } from './reservation-filters';
 import styles from './reservations-layout.module.css';
 
 type Operation = { action: QueueAction | ReservationException; reference: string; fromQueue: boolean };
@@ -30,6 +30,7 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
   const activeTab = showCalendar ? 'calendar' : 'register';
   const { enabled, canCreate, workspace, dismissSaveNotice, showSaveNotice } = useReservationPreview();
   const reservations = useStore(workspace, (state) => state.reservations);
+  const hasRooms = useStore(workspace, (state) => state.rooms.length > 0);
   const entries = useMemo(() => reservations.map(toRegisterEntry), [reservations]);
   const [filters, setFilters] = useState<ReservationFilterValues>(() => {
     const filter = searchParams.get('filter');
@@ -223,6 +224,7 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
     });
   }
 
+  const emptyRegister = enabled && !entries.length && !hasReservationFilters(filters);
   const board = (
     <div ref={boardRef} className={styles.board} data-has-selection={Boolean(selectedReservation) || undefined}>
       {showCalendar ? (
@@ -232,7 +234,7 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
           onFindBooking={canViewRegister ? findCalendarBooking : undefined}
           bookingFilter={bookingFilter} onClearBookingFilter={clearCalendarBookingFilter} />
       ) : (
-        <BookingRegister entries={entries} showSamples={enabled} filters={filters} propertyDate={propertyDate}
+        <BookingRegister entries={entries} showSamples={enabled} showEmptyState={emptyRegister} filters={filters} propertyDate={propertyDate}
           view={view} onViewChange={changeView} onFiltersChange={changeFilters} onQueueAction={openQueueOperation}
           currentPage={currentPage} onPageChange={changePage}
           selectedReference={selectedReservation?.reference ?? null} onSelectionChange={selectReservation} />
@@ -260,7 +262,8 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
     </div>
   );
 
-  const createAction = canCreate ? <NewReservationButton className={styles.moduleAction} /> : null;
+  const showCreate = canCreate && (showCalendar ? !enabled || hasRooms : !emptyRegister);
+  const createAction = showCreate ? <NewReservationButton className={styles.moduleAction} /> : null;
 
   if (!canViewRegister || !canViewCalendar) {
     if (!createAction) return board;
