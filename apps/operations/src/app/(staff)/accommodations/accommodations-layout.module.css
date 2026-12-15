@@ -177,3 +177,14 @@
   gap: 1.25rem;
 }
 .settingsGrid .policy { inline-size: 100%; overflow-wrap: anywhere; }
+
+.categoryRow, .categoryActions {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.categoryRow > :global(.select) { flex: 1 1 10rem; min-inline-size: 0; }
+.categoryRow > button { min-block-size: 2.375rem; }
+.categoryActions { justify-content: flex-end; }
+.categoryError { color: var(--danger); font-size: .8125rem; }
