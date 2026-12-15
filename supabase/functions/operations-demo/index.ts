@@ -11,7 +11,8 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
   if (!canView && !permissions.includes('calendar.view') && !permissions.includes('accommodations.view')) {
     throw new TeamError(403, 'You don’t have access to booking data.');
   }
-  const parsed = demoRequest.safeParse(await request.json().catch(() => null));
+  const body = await request.json().catch(() => null);
+  const parsed = demoRequest.safeParse(body?.ratedRequest ?? body);
   if (!parsed.success) throw new TeamError(400, 'Check the details and try again.');
   const input = parsed.data;
   const change = 'change' in input ? input.change : undefined;
@@ -40,6 +41,7 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
     saved = await read();
     if (!saved) throw new Error('Demo initialization failed');
   }
+  if (change?.kind === 'policy' && !saved.policy) return { error: 'Install the resort settings migration before saving.' };
   if ('version' in input && input.version !== saved.version) return stale;
 
   const store = createWorkspace(startDate, actor, false);
@@ -61,6 +63,7 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
     if (result.error) return { error: result.error };
     const { rooms, reservations, notifications } = store.getState();
     const changes = change.kind === 'read-notifications' ? { id: change.id } : {
+      ...(change.kind === 'policy' ? { policy: change.policy } : {}),
       rooms: rooms.filter((item) => !saved.rooms.includes(item)),
       reservations: reservations.filter((item) => !saved.reservations.includes(item)),
       notifications: notifications.filter((item) => !saved.notifications.includes(item)),
@@ -70,12 +73,12 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
   }
 
   const { rooms, reservations, notifications } = store.getState();
-  const snapshot: DemoSnapshot = { startDate, version: saved.version, rooms, reservations, notifications };
+  const snapshot: DemoSnapshot = { policy: store.getState().policy, startDate, version: saved.version, rooms, reservations, notifications };
   if (!canView) {
     snapshot.notifications = [];
-    snapshot.reservations = reservations.map(({ reference, status, arrival, departure, units, wholeResort }) => ({
-      reference, status, arrival, departure, wholeResort,
-      units: units.map((unit) => ({ ...unit, nightlyPrice: 0 })),
+    snapshot.reservations = reservations.map(({ reference, status, arrival, departure, schedule, units, wholeResort }) => ({
+      reference, status, arrival, departure, schedule, wholeResort,
+      units: units.map((unit) => ({ ...unit, nightlyPrice: 0, ratePrice: 0 })),
       guest: { name: 'Reserved', email: '', phone: '' },
       partySize: 0, total: 0, deposit: 0, deposits: [], activity: [], source: 'staff',
     }));

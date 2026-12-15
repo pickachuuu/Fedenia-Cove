@@ -45,10 +45,10 @@ export function temporaryWorkspace(id: string, actor: string) {
     previews.set(key, preview);
   }
   preview.lastUsed = now;
-  const { startDate, rooms, reservations, notifications } = preview.store.getState();
+  const { startDate, policy, rooms, reservations, notifications } = preview.store.getState();
   if (startDate !== date) {
     preview.store = createWorkspace(date, actor, false);
-    preview.store.setState({ rooms, reservations, notifications });
+    preview.store.setState({ policy, rooms, reservations, notifications });
     preview.version++;
   }
   return preview;

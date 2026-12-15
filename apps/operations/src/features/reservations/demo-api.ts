@@ -31,8 +31,8 @@ export async function requestDemo(body: DemoRequest, expectedPreview: string | n
       if (error) return { error };
       preview.version++;
     }
-    const { startDate, rooms, reservations, notifications } = store.getState();
-    return { snapshot: { startDate, rooms, reservations, notifications, version: preview.version } };
+    const { startDate, policy, rooms, reservations, notifications } = store.getState();
+    return { snapshot: { startDate, policy, rooms, reservations, notifications, version: preview.version } };
   }
 
   const config = getAuthConfig();
@@ -43,7 +43,9 @@ export async function requestDemo(body: DemoRequest, expectedPreview: string | n
   const { data: { session } } = await client.auth.getSession();
   if (!session) return { error: 'Sign in again to access the shared demo.' };
   const { data, error } = await client.functions.invoke<DemoResponse>('operations-demo', {
-    body, headers: { Authorization: `Bearer ${session.access_token}` },
+    // Older functions strip unrecognized schedule fields. Require a rate-aware handler for these writes.
+    body: 'change' in body && ['policy', 'room', 'create', 'edit'].includes(body.change.kind) ? { ratedRequest: body } : body,
+    headers: { Authorization: `Bearer ${session.access_token}` },
   });
   if (error instanceof FunctionsHttpError) {
     const response = await error.context.json().catch(() => null);
