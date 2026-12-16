@@ -3,6 +3,7 @@ import { staffEndpoint, TeamError } from '../_shared/team.ts';
 import { demoRequest, type DemoData, type DemoSnapshot } from '../_shared/demo/commands.ts';
 import { categoryId } from '../_shared/demo/catalog.ts';
 import { createWorkspace } from '../_shared/demo/workspace.ts';
+import { describeChange } from './activity.ts';
 import { allowed, applyChange } from './actions.ts';
 
 const stale = { error: 'Demo data changed. Reload the page and review the latest details before saving.', stale: true };
@@ -65,12 +66,13 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
       const current = saved.rooms.find(item => item.id === change.id);
       if (current) change.category = categoryId(current);
     }
-    const previousPolicy = store.getState().policy;
+    const before = store.getState();
     const result = applyChange(store, change);
     if (result.error) return { error: result.error };
     const { rooms, reservations, notifications } = store.getState();
     const changes = change.kind === 'read-notifications' ? { id: change.id } : {
-      ...(store.getState().policy !== previousPolicy ? { policy: store.getState().policy } : {}),
+      events: describeChange(change, before, store.getState()),
+      ...(store.getState().policy !== before.policy ? { policy: store.getState().policy } : {}),
       rooms: rooms.filter((item) => !saved.rooms.includes(item)),
       reservations: reservations.filter((item) => !saved.reservations.includes(item)),
       notifications: notifications.filter((item) => !saved.notifications.includes(item)),

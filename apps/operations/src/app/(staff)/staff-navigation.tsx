@@ -4,15 +4,18 @@ import { Link } from '@heroui/react/link';
 import NextLink from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ComponentProps } from 'react';
+import { activityAccess } from '../../../../../supabase/functions/_shared/activity';
 import { staffPagePermissions } from '../../lib/staff-permissions';
 import { useStaffPermissions } from '../../lib/staff-permissions-context';
+import { moduleIcons } from './module-icons';
 import styles from './staff-layout.module.css';
 
 const routes = [
   { label: 'Dashboard', href: '/', icon: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z' },
-  { label: 'Reservations', href: '/reservations', icon: 'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM4 9h16M8 2v4m8-4v4m-7 8 2 2 4-4' },
-  { label: 'Spaces', href: '/accommodations', icon: 'M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8M2 17h20M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4M12 4v6' },
-  { label: 'Team', href: '/team', icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z' },
+  { label: 'Reservations', href: '/reservations', icon: moduleIcons.reservations },
+  { label: 'Spaces', href: '/accommodations', icon: moduleIcons.spaces },
+  { label: 'Team', href: '/team', icon: moduleIcons.team },
+  { label: 'Activity log', href: '/activity', icon: 'M3 12a9 9 0 1 0 2.6-6.4L3 8m0-5v5h5m4 0v4l3 2' },
 ] satisfies { label: string; href: keyof typeof staffPagePermissions; icon: string }[];
 
 export function StaffNavigation() {
@@ -20,8 +23,12 @@ export function StaffNavigation() {
   const permissions = useStaffPermissions();
   const canViewRegister = permissions.includes('reservations.view');
   const canViewCalendar = permissions.includes('calendar.view');
-  const availableRoutes = routes.filter(({ href }) => href === '/reservations'
-    ? canViewRegister || canViewCalendar : permissions.includes(staffPagePermissions[href]));
+  const canViewLog = activityAccess(permissions).length > 0;
+  const availableRoutes = routes.filter(({ href }) => {
+    if (href === '/activity' && !canViewLog) return false;
+    if (href === '/reservations') return canViewRegister || canViewCalendar;
+    return permissions.includes(staffPagePermissions[href]);
+  });
 
   return (
     <nav aria-label="Operations" className={styles.navigation}>

@@ -2,7 +2,8 @@
 
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { requireStaffSession } from '../../lib/require-staff-session';
-import { previewId, temporaryWorkspace } from '../../lib/temporary-workspace';
+import { describeChange } from '../../../../../supabase/functions/operations-demo/activity';
+import { logTemporary, previewId, temporaryWorkspace } from '../../lib/temporary-workspace';
 import { allowed, applyChange } from '../../../../../supabase/functions/operations-demo/actions';
 import { demoRequest, type DemoRequest, type DemoResponse } from '../../../../../supabase/functions/_shared/demo/commands';
 import { createRequestClient, getAuthConfig } from '../../lib/supabase';
@@ -27,8 +28,10 @@ export async function requestDemo(body: DemoRequest, expectedPreview: string | n
     if ('change' in input) {
       if (!allowed(input.change, session.role, session.permissions)) return { error: 'Action not permitted.' };
       if (input.version !== preview.version) return { error: 'Temporary records changed. Please try again.', stale: true };
+      const before = store.getState();
       const { error } = applyChange(store, input.change);
       if (error) return { error };
+      logTemporary(preview, session.actor, describeChange(input.change, before, store.getState()));
       preview.version++;
     }
     const { startDate, policy, rooms, reservations, notifications } = store.getState();

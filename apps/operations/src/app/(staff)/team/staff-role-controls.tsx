@@ -18,11 +18,12 @@ import { isEditableStaffPermission, staffPermissionGroups, type EditableStaffPer
 import styles from './team-layout.module.css';
 
 function roleDraft(role?: StaffRoleDefinition) {
+  const permissions: EditableStaffPermission[] = role?.permissions.filter(isEditableStaffPermission) ?? ['activity.view_own'];
   return {
     targetRole: role?.role ?? null,
     version: role?.version ?? null,
     label: role?.label ?? '',
-    permissions: role?.permissions.filter(isEditableStaffPermission) ?? [],
+    permissions,
   };
 }
 

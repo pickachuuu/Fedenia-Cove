@@ -3,6 +3,7 @@ import 'server-only';
 import { today } from '@internationalized/date';
 import { cookies } from 'next/headers';
 import { createWorkspace } from '../features/reservations/workspace';
+import type { ActivityEvent, ActivityRow } from '../../../../supabase/functions/_shared/activity';
 import type { TeamInvitation } from '../features/team/types';
 
 export const previewCookie = 'fedenia-operations-empty-preview';
@@ -19,6 +20,7 @@ type TemporaryWorkspace = {
   store: ReturnType<typeof createWorkspace>;
   version: number;
   invitations: TeamInvitation[];
+  activity: ActivityRow[];
   lastUsed: number;
 };
 
@@ -41,7 +43,7 @@ export function temporaryWorkspace(id: string, actor: string) {
   const date = today('Asia/Manila').toString();
   let preview = previews.get(key);
   if (!preview) {
-    preview = { store: createWorkspace(date, actor, false), version: 1, invitations: [], lastUsed: now };
+    preview = { store: createWorkspace(date, actor, false), version: 1, activity: [], invitations: [], lastUsed: now };
     previews.set(key, preview);
   }
   preview.lastUsed = now;
@@ -52,4 +54,9 @@ export function temporaryWorkspace(id: string, actor: string) {
     preview.version++;
   }
   return preview;
+}
+
+export function logTemporary(preview: TemporaryWorkspace, actor: string, events: ActivityEvent[]) {
+  const at = new Date().toISOString();
+  preview.activity.unshift(...events.map(event => ({ ...event, actor, at, id: crypto.randomUUID() })));
 }

@@ -56,6 +56,10 @@ export async function signIn(_previousState: string | null, formData: FormData) 
     return 'Operations couldn’t start your browser session. Try signing in again.';
   }
 
+  // A logging outage must not lock verified staff out of Operations.
+  const { error: logError } = await supabase.rpc('record_staff_sign_in', { p_property_id: config.propertyId });
+  if (logError) console.error('Could not record staff sign-in', { code: logError.code });
+
   redirect('/');
 }
 

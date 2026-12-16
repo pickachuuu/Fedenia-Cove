@@ -1,7 +1,7 @@
 'use client';
 
 import { AlertDialog } from '@heroui/react/alert-dialog';
-import { Button } from '@heroui/react/button';
+import { Button, buttonVariants } from '@heroui/react/button';
 import { Description } from '@heroui/react/description';
 import { Dropdown } from '@heroui/react/dropdown';
 import { Label } from '@heroui/react/label';
@@ -142,6 +142,7 @@ function BookingSearch() {
 }
 
 function StaffProfile({ firstName }: { firstName: string | null }) {
+  const permissions = useStaffPermissions();
   const [profileOpen, setProfileOpen] = useState(false);
   const [confirmationOpen, setConfirmationOpen] = useState(false);
   const descriptionId = useId();
@@ -159,6 +160,12 @@ function StaffProfile({ firstName }: { firstName: string | null }) {
         <Popover.Content placement="bottom end">
           <Popover.Dialog aria-label="Profile" className={styles.headerPopover}>
             <p className={styles.profileName}>{firstName ?? 'Profile'}</p>
+            {permissions.includes('activity.view_own') && (
+              <Link href="/activity?scope=mine" onClick={() => setProfileOpen(false)}
+                className={buttonVariants({ size: 'sm', variant: 'outline', fullWidth: true, className: 'mb-2' })}>
+                My activity
+              </Link>
+            )}
             <Button size="sm" variant="outline" fullWidth aria-haspopup="dialog" onPress={() => {
               setProfileOpen(false);
               setConfirmationOpen(true);

@@ -45,7 +45,17 @@ npm run dev:operations
 
 Copy `apps/operations/.env.example` to `apps/operations/.env.local` and fill in the Supabase URL and publishable key. `OPERATIONS_PROPERTY_ID` identifies the Fedenia Cove property seeded by the staff access migration.
 
-Operations uses a shared database demo in development. For a local or staging production build, set `OPERATIONS_PREVIEW_RESERVATIONS=true`. Apply the Operations migrations through `20261214040346_operations_demo.sql` and deploy the `operations-demo` Edge Function with the same `OPERATIONS_PROPERTY_ID` as the Team functions. The first authorized visit seeds the private `operations_demo` schema once per property. Room changes, bookings, payment examples and closures persist across reloads. Use fictional guest details and payment references.
+Operations uses a shared database demo in development. For a local or staging production build, set `OPERATIONS_PREVIEW_RESERVATIONS=true`. Apply the Operations migrations through `20261215000200_staff_activity.sql` and deploy the `operations-demo`, `activity-log` and `team-update` Edge Functions with the same `OPERATIONS_PROPERTY_ID` as the Team functions. The first authorized visit seeds the private `operations_demo` schema once per property. Room changes, bookings, payment examples and closures persist across reloads. Use fictional guest details and payment references.
+
+### Staff activity
+
+Open **Profile → My activity** for personal history. Resort Admins can open **Activity log** in the sidebar and grant other roles broader access under **Team → Roles & permissions**. Operations, financial and security history have separate grants. These grants control the log only. Viewing individual reservations still requires reservation access.
+
+In the reservation demo, **Activity log → Global** combines booking histories across the property for roles with both `reservations.view` and `activity.view_operations`. It shows recorded booking milestones by source and reference. Website entries are examples. Loading a sample record does not count as a booking. Guest contacts, payment events and staff identities stay out of this feed.
+
+The log combines existing Team audits, shared demo changes and successful Operations password sign-ins. Detailed booking and space events begin with the activity migration and updated functions. Older entries can lack a target or field changes. Temporary workspace actions stay separate and disappear when the workspace is discarded.
+
+Run `node --test supabase/functions/operations-demo/*.test.mjs` to check booking commands and event summaries. In a test project, verify that another employee’s events are hidden until the matching permission is granted and that **My activity** always stays personal.
 
 ### Staff access setup
 

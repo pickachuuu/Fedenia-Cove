@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { previewId, temporaryWorkspace } from '../../lib/temporary-workspace';
+import { logTemporary, previewId, temporaryWorkspace } from '../../lib/temporary-workspace';
 import { requireStaffSession } from '../../lib/require-staff-session';
 import { isBuiltInStaffRole, type StaffRoleDefinition } from '../../lib/staff-permissions';
 import { invokeTeam } from './team-api';
@@ -26,10 +26,14 @@ async function commitTeam<T>(change: TeamAction, expectedPreview: string | null 
         return { error: 'Choose a valid role and email address.' };
       }
       if (preview.invitations.some((invite) => invite.email === email)) return { error: 'This invitation is already pending.' };
+      logTemporary(preview, session.actor, [{ module: 'team', action: 'Created invitation', target: email, details: [] }]);
       preview.invitations.unshift({
         id: crypto.randomUUID(), email, role: change.role, status: 'not_sent', createdAt: new Date().toISOString(), sentAt: null,
       });
     } else if (change.action === 'cancel_invitation') {
+      const invitation = preview.invitations.find(item => item.id === change.id);
+      if (!invitation) return { error: 'Invitation no longer pending.' };
+      logTemporary(preview, session.actor, [{ module: 'team', action: 'Revoked invitation', target: invitation.email, details: [] }]);
       preview.invitations = preview.invitations.filter((invite) => invite.id !== change.id);
     } else {
       return { error: 'Staff access changes are unavailable in the temporary workspace.' };

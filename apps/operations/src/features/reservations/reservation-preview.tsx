@@ -23,6 +23,7 @@ type ReservationPreviewValue = {
   previewId: string | null;
   pending: boolean;
   retryLoad?: () => void;
+  refreshBookings(): Promise<boolean>;
   canCreate: boolean;
   openCreation(): void;
   dismissSaveNotice(): void;
@@ -112,6 +113,7 @@ export function ReservationPreview({ children, enabled, previewId, propertyDate 
     enabled: ready,
     previewId,
     pending: shared && !ready,
+    refreshBookings: async () => (await refetch()).isSuccess,
     retryLoad: isError ? () => void refetch() : undefined,
     save,
     canCreate,

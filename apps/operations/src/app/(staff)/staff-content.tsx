@@ -9,7 +9,7 @@ import StaffLoading from './loading';
 export function StaffContent({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { pending, retryLoad } = useReservationPreview();
-  if (!pending || pathname === '/team') return children;
+  if (!pending || pathname === '/team' || pathname === '/activity') return children;
   if (!retryLoad) return <StaffLoading />;
 
   return (
