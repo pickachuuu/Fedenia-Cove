@@ -13,7 +13,10 @@ import register from '../reservations/booking-register.module.css';
 import board from '../reservations/reservations-layout.module.css';
 import { useRegisterHeight } from '../reservations/use-register-height';
 import page from '../staff-page.module.css';
-import { StaffTableFilters, StaffTableFilterSelect } from '../staff-table-filters';
+import { useMobile } from '../use-mobile';
+import { closeRecord, openRecord, RecordView } from '../mobile-records';
+import list from '../mobile-records.module.css';
+import { MobileSort, StaffTableFilters, StaffTableFilterSelect } from '../staff-table-filters';
 import { StaffTableFooter } from '../staff-table-footer';
 import { GuestDetails } from './guest-details';
 import styles from './guests.module.css';
@@ -51,6 +54,7 @@ function directoryEntries(guests: GuestProfile[], reservations: Reservation[], t
 export type GuestEntry = ReturnType<typeof directoryEntries>[number];
 
 export function GuestDirectory({ propertyDate }: { propertyDate: string }) {
+  const mobile = useMobile();
   const { workspace, enabled } = useReservationPreview();
   const guests = useStore(workspace, state => state.guests);
   const reservations = useStore(workspace, state => state.reservations);
@@ -87,6 +91,11 @@ export function GuestDirectory({ propertyDate }: { propertyDate: string }) {
   const rows = results.slice(first, first + pageSize);
 
   function select(id?: string) {
+    if (mobile && id) {
+      setCurrentPage(visiblePage);
+      openRecord('guest', id);
+      return;
+    }
     const url = new URL(window.location.href);
     if (id) url.searchParams.set('guest', id);
     else url.searchParams.delete('guest');
@@ -101,13 +110,14 @@ export function GuestDirectory({ propertyDate }: { propertyDate: string }) {
 
   useEffect(() => {
     const target = panel.current;
-    if (target && getComputedStyle(target).getPropertyValue('--reservations-stacked').trim() === '1') {
+    if (!mobile && target && getComputedStyle(target).getPropertyValue('--reservations-stacked').trim() === '1') {
       target.focus({ preventScroll: true });
       target.scrollIntoView({ block: 'start' });
     }
-  }, [selected?.id]);
+  }, [mobile, selected?.id]);
 
   function close() {
+    if (mobile) return closeRecord('guest');
     select();
     requestAnimationFrame(() => {
       const heading = document.getElementById('guest-directory');
@@ -139,45 +149,68 @@ export function GuestDirectory({ propertyDate }: { propertyDate: string }) {
                     onClear={search || filter !== 'all' ? () => { setSearch(''); setFilter('all'); reset(); } : undefined}>
                     {canViewHistory && <StaffTableFilterSelect label="Stay history" options={filters} value={filter}
                       onChange={value => { setFilter(value); reset(); }} />}
+                    <MobileSort options={canViewHistory
+                      ? { name: 'Guest', count: 'Reservations', last: 'Last stay', next: 'Next stay' }
+                      : { name: 'Guest' }} sort={sort} onChange={next => { setSort(next); reset(); }} />
                   </StaffTableFilters>
                 </div>
                 <Table variant="secondary" className={register.table}>
-                  <Table.ScrollContainer className={register.scroll}>
-                    <Table.Content aria-labelledby="guest-directory" className={register.tableContent} sortDescriptor={sort}
-                      onSortChange={next => { setSort(next); reset(); }} selectionMode="single" selectionBehavior="toggle"
-                      disallowEmptySelection selectedKeys={selected ? [selected.id] : []}
-                      onSelectionChange={keys => { if (keys !== 'all') select(keys.values().next().value?.toString()); }}>
-                      <Table.Header>
-                        <Table.Column id="name" isRowHeader className={register.column} allowsSorting>
-                          {({ sortDirection }) => <Table.SortableColumnHeader sortDirection={sortDirection}>Guest</Table.SortableColumnHeader>}
-                        </Table.Column>
-                        <Table.Column id="contact" className={`${register.column} ${styles.contact}`}>Contact</Table.Column>
-                        {canViewHistory ? ['Reservations', 'Last stay', 'Next stay'].map((name, i) => (
-                          <Table.Column key={name} id={['count', 'last', 'next'][i]} className={`${register.column} ${i === 0 ? styles.count : styles.stay}`} allowsSorting>
-                            {({ sortDirection }) => <Table.SortableColumnHeader sortDirection={sortDirection}>{name}</Table.SortableColumnHeader>}
+                  {mobile ? (
+                    <ul className={list.rows} aria-label="Guests">
+                      {!rows.length && <li className={register.empty} role="status">No matching guests.</li>}
+                      {rows.map(({ id, guest, history, last, next }) => (
+                        <li key={id} className={list.row}>
+                          <button type="button" className={list.open} aria-haspopup="dialog" onClick={() => select(id)}>
+                            <span className={list.line}>
+                              <strong>{guest.name}</strong><span className={list.chevron} aria-hidden="true">›</span>
+                            </span>
+                            <span>{guest.phone || guest.email || 'No contact details'}</span>
+                            {canViewHistory && <span className={`${list.line} ${list.meta}`}>
+                              <span>{history.length} reservation{history.length === 1 ? '' : 's'}</span>
+                              {last ? <span>Last stay {formatDate(last)}</span> : next && <span>Next stay {formatDate(next)}</span>}
+                            </span>}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <Table.ScrollContainer className={register.scroll}>
+                      <Table.Content aria-labelledby="guest-directory" className={register.tableContent} sortDescriptor={sort}
+                        onSortChange={next => { setSort(next); reset(); }} selectionMode="single" selectionBehavior="toggle"
+                        disallowEmptySelection selectedKeys={selected ? [selected.id] : []}
+                        onSelectionChange={keys => { if (keys !== 'all') select(keys.values().next().value?.toString()); }}>
+                        <Table.Header>
+                          <Table.Column id="name" isRowHeader className={register.column} allowsSorting>
+                            {({ sortDirection }) => <Table.SortableColumnHeader sortDirection={sortDirection}>Guest</Table.SortableColumnHeader>}
                           </Table.Column>
-                        )) : null}
-                      </Table.Header>
-                      <Table.Body items={rows} dependencies={[canViewHistory]} renderEmptyState={() => <p className={register.empty}>No matching guests.</p>}>
-                        {row => (
-                          <Table.Row id={row.id} className={register.row}>
-                            <Table.Cell className={register.cell}>
-                              <span className={`${register.guestName} ${styles.line}`}>{row.guest.name}</span>
-                              {row.last && <span className={styles.compactLast}>Last stay {formatDate(row.last)}</span>}
-                              {canViewHistory && <span className={styles.compactCount}>{row.history.length} reservation{row.history.length === 1 ? '' : 's'}</span>}
-                            </Table.Cell>
-                            <Table.Cell className={register.cell}>
-                              <span className={styles.line}>{row.guest.phone || (row.guest.email ? '' : '—')}</span>
-                              <span className={`${styles.line} ${register.secondary}`}>{row.guest.email}</span>
-                            </Table.Cell>
-                            {canViewHistory ? [row.history.length, row.last && formatDate(row.last), row.next && formatDate(row.next)].map((value, i) => (
-                              <Table.Cell key={i} className={`${register.cell} ${i === 0 ? styles.count : styles.stay}`}>{value ?? '—'}</Table.Cell>
-                            )) : null}
-                          </Table.Row>
-                        )}
-                      </Table.Body>
-                    </Table.Content>
-                  </Table.ScrollContainer>
+                          <Table.Column id="contact" className={`${register.column} ${styles.contact}`}>Contact</Table.Column>
+                          {canViewHistory ? ['Reservations', 'Last stay', 'Next stay'].map((name, i) => (
+                            <Table.Column key={name} id={['count', 'last', 'next'][i]} className={`${register.column} ${i === 0 ? styles.count : styles.stay}`} allowsSorting>
+                              {({ sortDirection }) => <Table.SortableColumnHeader sortDirection={sortDirection}>{name}</Table.SortableColumnHeader>}
+                            </Table.Column>
+                          )) : null}
+                        </Table.Header>
+                        <Table.Body items={rows} dependencies={[canViewHistory]} renderEmptyState={() => <p className={register.empty}>No matching guests.</p>}>
+                          {row => (
+                            <Table.Row id={row.id} className={register.row}>
+                              <Table.Cell className={register.cell}>
+                                <span className={`${register.guestName} ${styles.line}`}>{row.guest.name}</span>
+                                {row.last && <span className={styles.compactLast}>Last stay {formatDate(row.last)}</span>}
+                                {canViewHistory && <span className={styles.compactCount}>{row.history.length} reservation{row.history.length === 1 ? '' : 's'}</span>}
+                              </Table.Cell>
+                              <Table.Cell className={register.cell}>
+                                <span className={styles.line}>{row.guest.phone || (row.guest.email ? '' : '—')}</span>
+                                <span className={`${styles.line} ${register.secondary}`}>{row.guest.email}</span>
+                              </Table.Cell>
+                              {canViewHistory ? [row.history.length, row.last && formatDate(row.last), row.next && formatDate(row.next)].map((value, i) => (
+                                <Table.Cell key={i} className={`${register.cell} ${i === 0 ? styles.count : styles.stay}`}>{value ?? '—'}</Table.Cell>
+                              )) : null}
+                            </Table.Row>
+                          )}
+                        </Table.Body>
+                      </Table.Content>
+                    </Table.ScrollContainer>
+                  )}
                   <StaffTableFooter label="guest" ariaLabel="Guest pages" total={results.length} page={visiblePage} start={first} pageSize={pageSize} onPageChange={reset} />
                 </Table>
               </>
@@ -185,7 +218,11 @@ export function GuestDirectory({ propertyDate }: { propertyDate: string }) {
           </div>
         </div>
       </Card>
-      {selected && <GuestDetails entry={selected} panel={panel} onClose={close} />}
+      {selected && (
+        <RecordView label="Guest profile" close={close}>
+          <GuestDetails entry={selected} panel={panel} onClose={close} />
+        </RecordView>
+      )}
     </div>
   );
 }
