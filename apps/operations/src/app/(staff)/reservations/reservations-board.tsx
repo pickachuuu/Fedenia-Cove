@@ -1,9 +1,9 @@
 'use client';
 
 import { useMobile } from '../use-mobile';
-import { closeRecord, openRecord, RecordView } from '../mobile-records';
+import { useRecordNavigation, RecordView } from '../mobile-records';
 import { Tabs } from '@heroui/react/tabs';
-import { useSearchParams } from 'next/navigation';
+import { useStaffRoute } from '../staff-route';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { addDays, isClosedBooking, type Reservation, type ReservationException } from '../../../features/reservations/preview-data';
@@ -25,10 +25,11 @@ type Operation = { action: QueueAction | ReservationException; reference: string
 
 export function ReservationsBoard({ propertyDate, initialReference }: { propertyDate: string; initialReference?: string }) {
   const mobile = useMobile();
+  const { params: searchParams, update } = useStaffRoute();
+  const { openRecord, closeRecord } = useRecordNavigation('reference');
   const permissions = useStaffPermissions();
   const canViewRegister = permissions.includes('reservations.view');
   const canViewCalendar = permissions.includes('calendar.view');
-  const searchParams = useSearchParams();
   const showCalendar = canViewCalendar && (!canViewRegister || searchParams.get('view') === 'calendar');
   const activeTab = showCalendar ? 'calendar' : 'register';
   const { enabled, canCreate, workspace, dismissSaveNotice, showSaveNotice } = useReservationPreview();
@@ -46,7 +47,8 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
   const [view, setView] = useState<RegisterView>('all');
   const [currentPage, setCurrentPage] = useState<number>();
   const [requestedWeek, setWeekStart] = useState<string>();
-  const initialBooking = !requestedWeek && initialReference ? reservations.find(({ reference }) => reference === initialReference) : undefined;
+  const [openingReference] = useState(initialReference);
+  const initialBooking = !requestedWeek && openingReference ? reservations.find(({ reference }) => reference === openingReference) : undefined;
   const weekStart = requestedWeek ?? weekBeginning(initialBooking && !isClosedBooking(initialBooking.status) ? initialBooking.arrival : propertyDate);
   const [accommodation, setAccommodation] = useState(allAccommodations.id);
   const [desktopReference, setSelectedReference] = useState<string | null>(initialReference ?? null);
@@ -100,12 +102,11 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
     }
     if (tab === 'register' && selectedReservation) setCurrentPage(undefined);
 
-    const url = new URL(window.location.href);
-    if (tab === 'calendar') url.searchParams.set('view', 'calendar');
-    else url.searchParams.delete('view');
-    url.searchParams.delete('reference');
-    url.hash = '';
-    window.history.pushState(null, '', url);
+    const next = new URLSearchParams(searchParams);
+    if (tab === 'calendar') next.set('view', 'calendar');
+    else next.delete('view');
+    next.delete('reference');
+    update(next, 'push');
   }
 
   function changeCalendarWeek(week: string) {
@@ -138,7 +139,7 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
 
   function selectReservation(reference: string | null, moveFocus = false) {
     if (mobile) {
-      if (reference) openRecord('reference', reference);
+      if (reference) openRecord(reference);
       return;
     }
     if (reference && reference !== selectedReference) capturePanels();
@@ -186,7 +187,7 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
   }
 
   function closeDetails() {
-    if (mobile) return closeRecord('reference');
+    if (mobile) return closeRecord();
     setSelectedReference(null);
     requestAnimationFrame(() => {
       const heading = document.getElementById(browsingHeading);

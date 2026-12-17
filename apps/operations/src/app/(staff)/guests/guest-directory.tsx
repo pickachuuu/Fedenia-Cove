@@ -2,7 +2,7 @@
 
 import { Card } from '@heroui/react/card';
 import { Table } from '@heroui/react/table';
-import { useSearchParams } from 'next/navigation';
+import { useStaffRoute } from '../staff-route';
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties } from 'react';
 import { useStore } from 'zustand';
 import { EmptyState } from '../../../components/empty-state';
@@ -14,7 +14,7 @@ import board from '../reservations/reservations-layout.module.css';
 import { useRegisterHeight } from '../reservations/use-register-height';
 import page from '../staff-page.module.css';
 import { useMobile } from '../use-mobile';
-import { closeRecord, openRecord, RecordView } from '../mobile-records';
+import { useRecordNavigation, RecordView } from '../mobile-records';
 import list from '../mobile-records.module.css';
 import { MobileSort, StaffTableFilters, StaffTableFilterSelect } from '../staff-table-filters';
 import { StaffTableFooter } from '../staff-table-footer';
@@ -55,11 +55,13 @@ export type GuestEntry = ReturnType<typeof directoryEntries>[number];
 
 export function GuestDirectory({ propertyDate }: { propertyDate: string }) {
   const mobile = useMobile();
+  const { params: searchParams, update } = useStaffRoute();
+  const { openRecord, closeRecord } = useRecordNavigation('guest');
   const { workspace, enabled } = useReservationPreview();
   const guests = useStore(workspace, state => state.guests);
   const reservations = useStore(workspace, state => state.reservations);
   const canViewHistory = useStaffPermissions().includes('reservations.view');
-  const selectedId = useSearchParams().get('guest');
+  const selectedId = searchParams.get('guest');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
   const [currentPage, setCurrentPage] = useState<number>();
@@ -93,13 +95,13 @@ export function GuestDirectory({ propertyDate }: { propertyDate: string }) {
   function select(id?: string) {
     if (mobile && id) {
       setCurrentPage(visiblePage);
-      openRecord('guest', id);
+      openRecord(id);
       return;
     }
-    const url = new URL(window.location.href);
-    if (id) url.searchParams.set('guest', id);
-    else url.searchParams.delete('guest');
-    window.history.replaceState(null, '', url);
+    const next = new URLSearchParams(searchParams);
+    if (id) next.set('guest', id);
+    else next.delete('guest');
+    update(next, 'replace');
     setCurrentPage(visiblePage);
   }
 
@@ -117,7 +119,7 @@ export function GuestDirectory({ propertyDate }: { propertyDate: string }) {
   }, [mobile, selected?.id]);
 
   function close() {
-    if (mobile) return closeRecord('guest');
+    if (mobile) return closeRecord();
     select();
     requestAnimationFrame(() => {
       const heading = document.getElementById('guest-directory');

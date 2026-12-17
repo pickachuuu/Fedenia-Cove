@@ -2,25 +2,28 @@
 
 import { Modal } from '@heroui/react/modal';
 import type { ReactNode } from 'react';
+import { useStaffRoute } from './staff-route';
 import { useMobile } from './use-mobile';
 import styles from './mobile-records.module.css';
 
-// Native history keeps the filtered list mounted while Next updates useSearchParams.
-export function openRecord(key: 'guest' | 'reference', value: string) {
-  const url = new URL(location.href);
-  url.searchParams.set(key, value);
-  history.pushState({ staffRecord: key }, '', url);
-}
-
-export function closeRecord(key: 'guest' | 'reference') {
-  if (history.state?.staffRecord === key) {
-    history.back();
-    return;
+export function useRecordNavigation(key: 'guest' | 'reference') {
+  const { params, update, changing } = useStaffRoute();
+  function openRecord(value: string) {
+    const next = new URLSearchParams(params);
+    next.set(key, value);
+    update(next, 'push', { staffRecord: key });
   }
-  // A direct link may have no preceding directory entry.
-  const url = new URL(location.href);
-  url.searchParams.delete(key);
-  history.replaceState(null, '', url);
+
+  function closeRecord() {
+    if (!changing && history.state?.staffRecord === key) {
+      history.back();
+      return;
+    }
+    const next = new URLSearchParams(params);
+    next.delete(key);
+    update(next, 'replace');
+  }
+  return { openRecord, closeRecord };
 }
 
 export function RecordView({ label, close, children }: { label: string; close(): void; children: ReactNode }) {
