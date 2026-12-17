@@ -4,7 +4,7 @@ import { LoadErrorState } from '../../components/load-error-state';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { useReservationPreview } from '../../features/reservations/reservation-preview';
-import StaffLoading from './loading';
+import StaffLoading from './staff-loading';
 
 export function StaffContent({ children }: { children: ReactNode }) {
   const pathname = usePathname();

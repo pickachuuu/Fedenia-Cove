@@ -54,19 +54,19 @@ export function StaffNavigation({ isAdmin, empty }: { isAdmin: boolean; empty: b
     const destination = href === '/reservations' && !canViewRegister ? '/reservations?view=calendar' : href;
     return (
       <Link aria-label={label} key={href} href={destination}
-        aria-current={active(href) ? 'page' : undefined}
+        aria-current={active(href, destinationPath) ? 'page' : undefined}
         className={secondary ? styles.moreLink : !mobile && href === firstUtility?.href ? `${styles.link} ${styles.utilityStart}` : styles.link}
-        render={(props) => !mobile && process.env.NODE_ENV === 'development'
-          ? <a {...props as ComponentProps<'a'>} href={destination} title={label} />
-          : <NextLink {...props as ComponentProps<'a'>} href={destination} title={label} prefetch={mobile ? null : false}
-              onNavigate={mobile ? event => {
-                event.preventDefault();
-                setMoreOpen(false);
-                startTransition(() => {
-                  highlight(href);
-                  router.push(destination);
-                });
-              } : undefined} />}>
+        render={props => (
+          <NextLink {...props as ComponentProps<'a'>} href={destination} title={label}
+            onNavigate={event => {
+              event.preventDefault();
+              setMoreOpen(false);
+              startTransition(() => {
+                highlight(href);
+                router.push(destination);
+              });
+            }} />
+        )}>
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
           <path d={icon} />
         </svg>
