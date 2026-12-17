@@ -25,7 +25,7 @@ export function describeChange(change: DemoChange, before: WorkspaceState, after
     case 'guest-edit': return [{ module: 'reservations', action: 'Updated guest profile', target: change.id, details: [] }];
     case 'note': return [{ module: 'reservations', action: 'Added internal note',
       target: 'guestId' in change.target ? change.target.guestId : change.target.reference, details: [] }];
-    case 'confirmation': return [{ module: 'reservations', action: 'Simulated confirmation', target: change.reference, details: [] }];
+    case 'confirmation': return [{ module: 'reservations', action: after.communications[0]?.testRecipient ? 'Requested test confirmation' : 'Simulated confirmation', target: change.reference, details: [] }];
     case 'read-notifications': return [];
     case 'category': {
       const old = categoriesFor(before.policy).find(item => item.id === change.id);

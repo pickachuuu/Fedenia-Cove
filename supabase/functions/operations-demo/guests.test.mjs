@@ -130,3 +130,55 @@ test('returning sample guests have paid, completed stays after profile creation'
     assert.equal(stay.deposits.reduce((sum, payment) => sum + payment.amount, 0), stay.total);
   }
 });
+
+test('confirmed edits create one snapshot per material change and keep the first confirmation', () => {
+  const { save, state } = fixture();
+  const { reference } = save({ kind: 'create', draft });
+  const edit = fields => save({ kind: 'edit', reference, draft: { ...draft, ...fields } });
+  assert.equal(save({ kind: 'payment', reference, payment: { amount: 200000, reference: 'PRIVATE' } }).error, undefined);
+  const original = state().communications[0];
+  assert.equal(edit({ guest: { ...guest, name: 'Corrected' } }).error, undefined);
+  assert.equal(state().communications.length, 1);
+  const revised = { partySize: 1, departure: '2027-03-14' };
+  assert.equal(edit(revised).error, undefined);
+  assert.equal(edit(revised).error, undefined);
+  assert.equal(state().communications.length, 2);
+  const update = state().communications[0];
+  assert.equal(update.kind, 'update');
+  assert.equal(update.status, 'simulated');
+  assert.match(update.subject, /^Booking update/);
+  assert.match(update.body, /Guests: 2 → 1/);
+  assert.match(update.body, /Departure: .* → /);
+  assert.doesNotMatch(update.body, /PRIVATE/);
+  assert.equal(edit({ ...revised, partySize: 2 }).error, undefined);
+  assert.equal(state().communications.length, 3);
+  assert.equal(state().communications[1], update);
+  assert.equal(state().communications[2], original);
+  assert.notEqual(state().communications[0].id, update.id);
+});
+
+test('cancellation creates a separate notice once, without payment or refund statements', () => {
+  const { save, state } = fixture();
+  const { reference } = save({ kind: 'create', draft });
+  save({ kind: 'payment', reference, payment: { amount: 200000, reference: 'PRIVATE' } });
+  assert.equal(save({ kind: 'cancel', reference }).error, undefined);
+  assert.ok(save({ kind: 'cancel', reference }).error);
+  const [notice, original] = state().communications;
+  assert.equal(state().communications.length, 2);
+  assert.equal(original.kind, 'confirmation');
+  assert.equal(notice.kind, 'cancellation');
+  assert.equal(notice.status, 'simulated');
+  assert.equal(notice.recipient, guest.email);
+  assert.match(notice.body, /has been cancelled/);
+  assert.match(notice.body, /Original arrival/);
+  assert.doesNotMatch(notice.body, /PRIVATE|refund|balance|paid|confirmed/i);
+});
+
+test('pending bookings skip invalid cancellation addresses and no-shows do not create mail', () => {
+  for (const kind of ['cancel', 'no-show']) {
+    const { save, state } = fixture();
+    const { reference } = save({ kind: 'create', draft: { ...draft, guest: { ...guest, email: '' } } });
+    assert.equal(save({ kind, reference }).error, undefined);
+    assert.deepEqual(state().communications.map(m => m.status), kind === 'cancel' ? ['skipped'] : []);
+  }
+});

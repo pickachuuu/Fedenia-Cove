@@ -1,4 +1,4 @@
-import { makeConfirmation, confirmationError } from '../_shared/demo/communications.ts';
+import { bookingCancellation, bookingUpdate, makeConfirmation, confirmationError } from '../_shared/demo/communications.ts';
 import { sameContact } from '../_shared/demo/preview-data.ts';
 import type { DemoChange } from '../_shared/demo/commands.ts';
 import { categoriesFor, changeCategory, applyPolicy, availableUnits } from '../_shared/demo/preview-data.ts';
@@ -80,13 +80,23 @@ export function applyChange(store: Workspace, change: DemoChange, canSearch = tr
     return { error: 'Select the matching guest or create a separate profile.' };
   }
   const result = applyCommand(store, change);
-  if (result.error || !['create', 'edit', 'payment'].includes(change.kind)) return result;
+  if (result.error || !['create', 'edit', 'payment', 'cancel'].includes(change.kind)) return result;
   const reference = result.reference ?? ('reference' in change ? change.reference : undefined);
   const booking = store.getState().reservations.find(item => item.reference === reference);
-  if (booking?.status === 'confirmed' && booking.guestId &&
-    !before.reservations.some(item => item.reference === reference && item.status === 'confirmed') &&
-    !before.communications.some(item => item.reference === reference && item.origin === 'automatic')) {
-    const record = makeConfirmation(booking, before.actor, 'automatic', crypto.randomUUID());
+  if (!booking?.guestId) return result;
+  const previous = before.reservations.find(item => item.reference === reference);
+  let record;
+  if (change.kind === 'cancel' && booking.status === 'cancelled') {
+    record = bookingCancellation(booking, before.actor);
+  } else if (booking.status !== 'confirmed') {
+    return result;
+  } else if (previous?.status === 'confirmed') {
+    if (change.kind === 'edit') record = bookingUpdate(previous, booking, before.actor);
+  } else if (!before.communications.some(item => item.reference === reference &&
+    item.origin === 'automatic' && (item.kind ?? 'confirmation') === 'confirmation')) {
+    record = makeConfirmation(booking, before.actor, 'automatic', crypto.randomUUID());
+  }
+  if (record) {
     store.setState({ communications: [record, ...before.communications] });
   }
   return result;
