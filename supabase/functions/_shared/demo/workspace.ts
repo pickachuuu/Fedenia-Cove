@@ -221,7 +221,7 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
         const status = quote.wholeResort && quote.deposit === 0 ? 'confirmed' : 'pending';
         const activity = entry('Reservation created');
         const reservation: Reservation = {
-          ...quote, reference, guest, guestId: id, source: 'staff', arrival, departure, schedule, expectedArrivalMinutes, partySize, status,
+          ...quote, reference, guest, guestId: id, emailScheduleStartedAt: activity.at, source: 'staff', arrival, departure, schedule, expectedArrivalMinutes, partySize, status,
           holdUntil: status === 'pending' ? quote.holdUntil : undefined,
           deposits: [], activity: [activity],
         };

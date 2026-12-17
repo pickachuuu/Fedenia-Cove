@@ -14,6 +14,10 @@ content_path = "./supabase/templates/staff-invite.html"
 # Resend authenticates with a signed webhook instead of a staff JWT.
 verify_jwt = false
 
+[functions.booking-schedule]
+# The database scheduler authenticates with a dedicated bearer secret.
+verify_jwt = false
+
 [auth.email.template.recovery]
 subject = "Your Fedenia Cove Operations reset code"
 content_path = "./supabase/templates/staff-recovery.html"
