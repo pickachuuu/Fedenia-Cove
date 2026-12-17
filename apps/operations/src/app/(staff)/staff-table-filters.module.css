@@ -125,16 +125,28 @@
 }
 
 .trigger {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
   min-height: 44px;
-  padding-inline: 0.875rem;
-  border: 1px solid var(--border);
-  border-radius: var(--field-radius);
+  min-width: 44px;
+  padding-inline: 0.75rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--sea-mist);
   color: var(--accent);
   font-size: 0.875rem;
   font-weight: 550;
 }
 
-.trigger[data-active] { border-color: var(--accent); background: var(--sea-mist); }
+.trigger[data-active], .trigger[data-pressed] { background: var(--accent); color: var(--accent-foreground); }
+.trigger[data-focus-visible] { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+@container staff-table-filters (width < 21rem) {
+  .trigger span { display: none; }
+}
 .sheet { max-height: 90dvh; padding-bottom: env(safe-area-inset-bottom); }
 .sheet .options { display: grid; gap: 1rem; padding-block: 0.5rem 1rem; }
 .options .filterButton { width: 100%; }
@@ -147,10 +159,19 @@
     flex: none;
     flex-wrap: nowrap;
     align-self: stretch;
-    padding-block: 0.5rem;
+    margin-inline: calc(-1 * var(--page-inset));
+    padding: 0.5rem var(--page-inset) 0.75rem;
     background: var(--surface);
     box-shadow: 0 1px 0 var(--border);
   }
   .toolbar .search { flex: 1 1 0; }
+  .searchControl {
+    border-color: transparent;
+    border-radius: 0.75rem;
+    background: var(--surface-secondary);
+    box-shadow: none;
+  }
+  .searchControl:focus-within { background: var(--surface); }
   .searchControl input { min-width: 0; }
+  .searchControl input::placeholder { color: var(--muted); }
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { Drawer } from '@heroui/react/drawer';
+import { StaffIcon } from './staff-icon';
 import { useMobile } from './use-mobile';
 import { Button } from '@heroui/react/button';
 import { Label } from '@heroui/react/label';
@@ -35,8 +36,10 @@ export function StaffTableFilters({ searchLabel, placeholder, search, onSearchCh
 
       {mobile && children ? (
         <Drawer isOpen={open} onOpenChange={setOpen}>
-          <Drawer.Trigger className={styles.trigger} data-active={!!onClear || undefined}>
-            Filters{onClear ? ' •' : ''}
+          <Drawer.Trigger className={styles.trigger} data-active={!!onClear || undefined}
+            aria-label={onClear ? 'Filters, search or filters applied' : 'Filters'}>
+            <StaffIcon name="filters" />
+            <span>Filters</span>
           </Drawer.Trigger>
           <Drawer.Backdrop>
             <Drawer.Content placement="bottom">

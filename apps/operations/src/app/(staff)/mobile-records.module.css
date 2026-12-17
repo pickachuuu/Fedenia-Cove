@@ -45,6 +45,7 @@
   cursor: pointer;
 }
 
+.row:first-child { border-top: 0; }
 .row:has(.open) { position: relative; }
 .open::after { content: ''; position: absolute; inset: 0; }
 .row > button:not(.open) { position: relative; z-index: 1; }

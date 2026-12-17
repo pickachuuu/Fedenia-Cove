@@ -394,7 +394,9 @@
 @media (width < 48rem) {
   .card.fullHeight { --tile-min-size: 0; }
   .card.fullHeight > .views { position: static; }
-  .viewPanel { container-type: normal; }
+  .card:has([role="search"]) { --register-inset: 0px; }
+  .viewPanel { container-type: normal; padding-inline: var(--register-inset); }
+  .viewNavigation { margin-inline: var(--register-inset); }
   /* Let the filter bar stick within the whole list, not its single-row wrapper. */
   .registerControls { display: contents; }
   .viewNavigation .viewList[data-orientation="horizontal"] {

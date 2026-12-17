@@ -112,6 +112,14 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* Searchable lists share the page gutter with the app header on phones. */
+  .page .tile:has([role="search"]) {
+    padding-inline: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
   .title { font-size: 1.5rem; }
   .tile h2 { font-size: 1rem; }
 }

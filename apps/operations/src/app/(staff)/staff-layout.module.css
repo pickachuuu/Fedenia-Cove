@@ -468,6 +468,8 @@
     background: var(--surface);
   }
 
+  .workspace:has(.content [role="search"]) .header { box-shadow: none; }
+
   /* Keep sticky list controls below the app header and bottom navigation. */
   .content { isolation: isolate; }
 
