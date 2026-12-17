@@ -123,3 +123,32 @@
     display: inline;
   }
 }
+
+.label:not(.options .label) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.trigger {
+  min-height: 44px;
+  padding-inline: 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: var(--field-radius);
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 550;
+}
+
+.trigger[data-active] { border-color: var(--accent); background: var(--sea-mist); }
+.sheet { max-height: 90dvh; padding-bottom: env(safe-area-inset-bottom); }
+.sheet .options { display: grid; gap: 1rem; padding-block: 0.5rem 1rem; }
+.options .filterButton { width: 100%; }
+.sheet :is(button, [role="button"]) { min-height: 44px; }
+@media (width < 48rem) {
+  .toolbar { flex-wrap: nowrap; }
+  .toolbar .search { flex: 1 1 0; }
+  .searchControl input { min-width: 0; }
+}

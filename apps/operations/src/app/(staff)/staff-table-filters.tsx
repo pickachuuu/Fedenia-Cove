@@ -1,11 +1,13 @@
 'use client';
 
+import { Drawer } from '@heroui/react/drawer';
+import { useMobile } from './use-mobile';
 import { Button } from '@heroui/react/button';
 import { Label } from '@heroui/react/label';
 import { ListBox } from '@heroui/react/list-box';
 import { SearchField } from '@heroui/react/search-field';
 import { Select } from '@heroui/react/select';
-import { useRef, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import styles from './staff-table-filters.module.css';
 
 export function StaffTableFilters({ searchLabel, placeholder, search, onSearchChange, onClear, children }: {
@@ -16,6 +18,8 @@ export function StaffTableFilters({ searchLabel, placeholder, search, onSearchCh
   onClear?: () => void;
   children?: ReactNode;
 }) {
+  const mobile = useMobile();
+  const [open, setOpen] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
 
   return (
@@ -29,7 +33,27 @@ export function StaffTableFilters({ searchLabel, placeholder, search, onSearchCh
         </SearchField.Group>
       </SearchField>
 
-      {children || onClear ? (
+      {mobile && children ? (
+        <Drawer isOpen={open} onOpenChange={setOpen}>
+          <Drawer.Trigger className={styles.trigger} data-active={!!onClear || undefined}>
+            Filters{onClear ? ' •' : ''}
+          </Drawer.Trigger>
+          <Drawer.Backdrop>
+            <Drawer.Content placement="bottom">
+              <Drawer.Dialog className={styles.sheet}>
+                <Drawer.Handle />
+                <Drawer.CloseTrigger />
+                <Drawer.Header><Drawer.Heading>Filters</Drawer.Heading></Drawer.Header>
+                <Drawer.Body className={styles.options}>{children}</Drawer.Body>
+                <Drawer.Footer>
+                  {onClear && <Button variant="outline" onPress={onClear}>Clear filters</Button>}
+                  <Button onPress={() => setOpen(false)}>Done</Button>
+                </Drawer.Footer>
+              </Drawer.Dialog>
+            </Drawer.Content>
+          </Drawer.Backdrop>
+        </Drawer>
+      ) : children || onClear ? (
         <div className={styles.filters}>
           {children}
           {onClear ? (
@@ -57,7 +81,7 @@ export function StaffTableFilterSelect({ label, shortLabel = label, options, val
 
   return (
     <Select className={styles.filter} value={value} onChange={(key) => onChange(String(key ?? 'all'))}>
-      <Label className="sr-only">{label}</Label>
+      <Label className={styles.label}>{label}</Label>
       <Select.Trigger className={styles.filterButton} data-filtered={isFiltered || undefined}>
         <Select.Value className={styles.filterValue}>
           {({ defaultChildren }) => isFiltered ? defaultChildren : (
@@ -84,5 +108,34 @@ export function StaffTableFilterSelect({ label, shortLabel = label, options, val
         </ListBox>
       </Select.Popover>
     </Select>
+  );
+}
+
+type Sort = { column: string | number; direction: 'ascending' | 'descending' };
+
+export function MobileSort({ options, sort, onChange }: {
+  options: Record<string, string>;
+  sort: Sort;
+  onChange(sort: Sort): void;
+}) {
+  const mobile = useMobile();
+  if (!mobile) return null;
+  return (
+    <>
+      <Select value={String(sort.column)} onChange={key => { if (key) onChange({ ...sort, column: key }); }}>
+        <Label>Sort by</Label>
+        <Select.Trigger><Select.Value /><Select.Indicator /></Select.Trigger>
+        <Select.Popover>
+          <ListBox>
+            {Object.entries(options).map(([key, name]) => (
+              <ListBox.Item id={key} key={key} textValue={name}>{name}<ListBox.ItemIndicator /></ListBox.Item>
+            ))}
+          </ListBox>
+        </Select.Popover>
+      </Select>
+      <Button variant="outline" onPress={() => onChange({ ...sort, direction: sort.direction === 'ascending' ? 'descending' : 'ascending' })}>
+        {sort.direction === 'ascending' ? '↑ Ascending' : '↓ Descending'}
+      </Button>
+    </>
   );
 }
