@@ -50,6 +50,28 @@ export type AccommodationId = AccommodationType['id'];
 export type Quantities = Partial<Record<AccommodationId, number>>;
 export type Stay = { schedule?: Schedule; arrival: string; departure: string };
 export type Guest = { name: string; email: string; phone: string };
+export type GuestProfile = Guest & { id: string; createdAt: string; updatedAt: string; actor: string };
+export type GuestNote = { id: string; actor: string; at: string; body: string } &
+  ({ guestId: string; reference?: never } | { reference: string; guestId?: never });
+
+function phoneKey(phone: string) {
+  const digits = phone.replace(/\D/g, '');
+  return digits.replace(/^0(?=9\d{9}$)/, '63');
+}
+
+export function matchesGuest(guest: Guest, query: string) {
+  const key = query.trim().toLowerCase();
+  const digits = phoneKey(key);
+  return guest.name.toLowerCase().includes(key) || guest.email.toLowerCase().includes(key)
+    || (!!digits && /^[+()\d\s-]+$/.test(key) && phoneKey(guest.phone).includes(digits));
+}
+
+export function sameContact(a: Guest, b: Guest) {
+  const phone = phoneKey(a.phone);
+  return (!!phone && phone === phoneKey(b.phone)) ||
+    (!!a.email.trim() && a.email.trim().toLowerCase() === b.email.trim().toLowerCase());
+}
+
 export type BookingStatus = 'pending' | 'confirmed' | 'cancelled' | 'no_show' | 'expired';
 export type BookingSource = 'staff' | 'website';
 export type StayAction = 'check-in' | 'check-out';
@@ -70,6 +92,7 @@ export const resortCapacity = (rooms: readonly AccommodationType[]) => rooms.fil
 export type Reservation = Stay & Quote & {
   reference: string;
   guest: Guest;
+  guestId?: string;
   source: BookingSource;
   expectedArrivalMinutes?: number;
   partySize: number;
@@ -626,7 +649,11 @@ export function sampleReservations(startDate: string): Reservation[] {
     const depositAt = isCheckedIn ? new Date(`${arrival}T00:00:00+08:00`).toISOString() : at;
     return withExampleHistory({
       reference: `SAMPLE-${String(index + 1).padStart(3, '0')}`,
-      guest: { name, email: '', phone: '' },
+      guest: {
+        name,
+        email: name.toLowerCase().replaceAll(' ', '.') + '@example.test',
+        phone: '0900 000 ' + String(index + 1).padStart(4, '0'),
+      },
       source,
       arrival,
       departure: addDays(startDate, start + length),

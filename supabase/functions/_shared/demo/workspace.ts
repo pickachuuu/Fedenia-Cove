@@ -1,18 +1,24 @@
+import type { Communication } from './communications.ts';
+import type { GuestNote, GuestProfile } from './preview-data.ts';
 import { sampleRooms } from './room-inventory.ts';
 import { createStore } from 'zustand/vanilla';
 import {
   reservationNotification, sampleReservationNotifications, type ReservationNotification, type ReservationNotificationEvent,
 } from './reservation-notifications.ts';
 import {
-  defaultPolicy, type ResortPolicy, type AccommodationType, amountReceived, bookingStatusChange, depositSummary, formatArrivalTime, formatMoney, isClosedBooking, nextStayAction,
+  addDays, defaultPolicy, type ResortPolicy, type AccommodationType, amountReceived, bookingStatusChange, depositSummary, formatArrivalTime, formatMoney, isClosedBooking, nextStayAction,
   offlineDepositMessage, offlinePaymentMessage, quoteStay, remainingBalance, reservationStayChanged,
   reservationExceptions, sampleReservations, stayActivityChanges, stayStatusLabel,
   type Activity, type ActivityChange, type Guest, type Quantities, type Reservation, type ReservationException, type Stay, type StayAction, type WholeResortTerms,
 } from './preview-data.ts';
 
-export type ReservationDraft = Stay & { guest: Guest; partySize: number; quantities: Quantities; expectedArrivalMinutes?: number; wholeResort?: WholeResortTerms };
+export type ReservationDraft = Stay & { guest: Guest; guestId?: string; separateGuest?: boolean; note?: string; partySize: number; quantities: Quantities; expectedArrivalMinutes?: number; wholeResort?: WholeResortTerms };
 export type CheckoutPayment = { amount: number; reference: string };
 export type WorkspaceState = {
+  actor: string;
+  guests: GuestProfile[];
+  notes: GuestNote[];
+  communications: Communication[];
   startDate: string;
   policy: ResortPolicy;
   rooms: AccommodationType[];
@@ -159,7 +165,15 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
     }
 
     const examples = preview ? sampleReservations(startDate) : [];
+    const guests: GuestProfile[] = [];
+    const now = new Date().toISOString();
+    for (const booking of examples) {
+      const id = crypto.randomUUID();
+      booking.guestId = id;
+      guests.push({ ...booking.guest, id, actor: 'Preview', createdAt: now, updatedAt: now });
+    }
     return {
+      actor, guests, notes: [], communications: [],
       startDate,
       policy: defaultPolicy,
       reservations: examples,
@@ -171,7 +185,7 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
         }));
       },
       expireHolds,
-      createReservation({ guest, arrival, departure, schedule, partySize, quantities, expectedArrivalMinutes, wholeResort }) {
+      createReservation({ guest, guestId, note, arrival, departure, schedule, partySize, quantities, expectedArrivalMinutes, wholeResort }) {
         expireHolds();
         const { reservations } = get();
         if (!guest.name) return { error: 'Enter the lead guest’s name.' };
@@ -179,15 +193,19 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
         const quote = quoteStay({ arrival, departure, schedule }, partySize, quantities, reservations, undefined, wholeResort, get().rooms, get().policy);
         if ('error' in quote) return { error: quote.error };
 
+        if (guestId && !get().guests.some(item => item.id === guestId)) return { error: 'Guest profile unavailable.' };
+        const id = guestId ?? crypto.randomUUID();
         const reference = `SAMPLE-${String(reservations.length + 1).padStart(3, '0')}`;
         const status = quote.wholeResort && quote.deposit === 0 ? 'confirmed' : 'pending';
         const activity = entry('Reservation created');
         const reservation: Reservation = {
-          ...quote, reference, guest, source: 'staff', arrival, departure, schedule, expectedArrivalMinutes, partySize, status,
+          ...quote, reference, guest, guestId: id, source: 'staff', arrival, departure, schedule, expectedArrivalMinutes, partySize, status,
           holdUntil: status === 'pending' ? quote.holdUntil : undefined,
           deposits: [], activity: [activity],
         };
         set((state) => ({
+          guests: guestId ? state.guests : [{ ...guest, id, actor, createdAt: activity.at, updatedAt: activity.at }, ...state.guests],
+          notes: note ? [{ id: crypto.randomUUID(), reference, body: note, actor, at: activity.at }, ...state.notes] : state.notes,
           reservations: [reservation, ...reservations],
           notifications: [reservationNotification(reservation, { kind: 'created', at: activity.at }), ...state.notifications],
         }));

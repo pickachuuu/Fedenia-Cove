@@ -1,3 +1,5 @@
+import { makeConfirmation, confirmationError } from '../_shared/demo/communications.ts';
+import { sameContact } from '../_shared/demo/preview-data.ts';
 import type { DemoChange } from '../_shared/demo/commands.ts';
 import { categoriesFor, changeCategory, applyPolicy, availableUnits } from '../_shared/demo/preview-data.ts';
 import { validateRoom } from '../_shared/demo/room-inventory.ts';
@@ -9,7 +11,13 @@ type RoomChange = Extract<DemoChange, { kind: 'room' | 'block' | 'release' }>;
 type Workspace = ReturnType<typeof createWorkspace>;
 
 export function allowed(change: DemoChange, role: string, permissions: readonly StaffPermission[]) {
+  const has = (key: StaffPermission) => permissions.includes(key);
   switch (change.kind) {
+    case 'guest-edit': return has('guests.view') && has('guests.edit');
+    case 'note': return 'guestId' in change.target
+      ? has('guests.view') && has('guests.notes.view') && has('guests.notes.manage')
+      : has('reservations.view') && has('reservations.notes.view') && has('reservations.notes.manage');
+    case 'confirmation': return has('reservations.view') && has('communications.view') && has('communications.send');
     case 'category':
     case 'policy':
     case 'room':
@@ -19,7 +27,8 @@ export function allowed(change: DemoChange, role: string, permissions: readonly 
     case 'read-notifications':
       return permissions.includes('reservations.view');
     case 'create':
-      return permissions.includes('reservations.view') && permissions.includes('reservations.create');
+      return has('reservations.view') && has('reservations.create') && (!change.draft.guestId || has('guests.view'))
+        && (!change.draft.note || (has('reservations.notes.view') && has('reservations.notes.manage')));
     default:
       if ('payment' in change && change.payment && !canPerformReservationAction(permissions, 'payment')) return false;
       return canPerformReservationAction(permissions, change.kind);
@@ -64,9 +73,53 @@ function editRoom(store: Workspace, change: RoomChange) {
   store.setState({ rooms: rooms.map((item) => item === room ? { ...room, blocks } : item) });
 }
 
-export function applyChange(store: Workspace, change: DemoChange): { error?: string; reference?: string } {
+export function applyChange(store: Workspace, change: DemoChange, canSearch = true) {
+  const before = store.getState();
+  if (canSearch && change.kind === 'create' && !change.draft.guestId && !change.draft.separateGuest
+    && before.guests.some(item => sameContact(item, change.draft.guest))) {
+    return { error: 'Select the matching guest or create a separate profile.' };
+  }
+  const result = applyCommand(store, change);
+  if (result.error || !['create', 'edit', 'payment'].includes(change.kind)) return result;
+  const reference = result.reference ?? ('reference' in change ? change.reference : undefined);
+  const booking = store.getState().reservations.find(item => item.reference === reference);
+  if (booking?.status === 'confirmed' && booking.guestId &&
+    !before.reservations.some(item => item.reference === reference && item.status === 'confirmed') &&
+    !before.communications.some(item => item.reference === reference && item.origin === 'automatic')) {
+    const record = makeConfirmation(booking, before.actor, 'automatic', crypto.randomUUID());
+    store.setState({ communications: [record, ...before.communications] });
+  }
+  return result;
+}
+
+function applyCommand(store: Workspace, change: DemoChange): { error?: string; reference?: string } {
   const state = store.getState();
   switch (change.kind) {
+    case 'guest-edit': {
+      const profile = state.guests.find(item => item.id === change.id);
+      if (!profile) return { error: 'Guest profile unavailable.' };
+      store.setState({ guests: state.guests.map(item => item === profile
+        ? { ...profile, ...change.guest, updatedAt: new Date().toISOString() } : item) });
+      return {};
+    }
+    case 'note': {
+      const target = change.target;
+      const exists = 'guestId' in target ? state.guests.some(item => item.id === target.guestId)
+        : state.reservations.some(item => item.reference === target.reference);
+      if (!exists) return { error: 'This record is no longer available.' };
+      store.setState({ notes: [{ ...target, id: crypto.randomUUID(), actor: state.actor,
+        at: new Date().toISOString(), body: change.body }, ...state.notes] });
+      return {};
+    }
+    case 'confirmation': {
+      const booking = state.reservations.find(item => item.reference === change.reference);
+      if (!booking?.guestId) return { error: 'Reservation unavailable.' };
+      const error = confirmationError(booking);
+      if (error) return { error };
+      if (state.communications.some(item => item.id === change.id)) return { error: 'Already simulated.' };
+      store.setState({ communications: [makeConfirmation(booking, state.actor, 'manual', change.id), ...state.communications] });
+      return {};
+    }
     case 'room':
     case 'block':
     case 'release':

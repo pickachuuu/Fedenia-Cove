@@ -13,7 +13,11 @@ const rate = z.union([
   z.object({ kind: z.enum(['overnight', 'day']), start: minute, end: minute, price: amount }),
   z.object({ kind: z.enum(['fixed', 'hourly']), hours, price: amount }),
 ]);
+const noteBody = z.string().trim().min(1).max(2000);
 const draft = z.object({
+  guestId: identifier.optional(),
+  separateGuest: z.boolean().optional(),
+  note: noteBody.optional(),
   ...stay,
   schedule: z.object({ kind: z.enum(['overnight', 'day', 'fixed', 'hourly']), start: minute, end: minute }).optional(),
   guest: z.object({
@@ -37,6 +41,11 @@ const exclusive = z.object({
   day: z.object({ start: minute, end: minute, guests: z.int().positive(), price: amount }).optional(),
 });
 const change = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('guest-edit'), id: identifier, guest: draft.shape.guest }),
+  z.object({ kind: z.literal('note'), body: noteBody, target: z.union([
+    z.strictObject({ guestId: identifier }), z.strictObject({ reference: identifier }),
+  ]) }),
+  z.object({ kind: z.literal('confirmation'), reference: identifier, id: z.uuid() }),
   z.object({ kind: z.literal('create'), draft }),
   z.object({ kind: z.literal('edit'), reference: identifier, draft }),
   z.object({ kind: z.literal('payment'), reference: identifier, payment }),
@@ -62,6 +71,6 @@ export const demoRequest = z.union([
 
 export type DemoChange = z.infer<typeof change>;
 export type DemoRequest = z.infer<typeof demoRequest>;
-export type DemoData = Pick<WorkspaceState, 'rooms' | 'reservations' | 'notifications'> & { policy?: WorkspaceState['policy'] };
+export type DemoData = Pick<WorkspaceState, 'rooms' | 'reservations' | 'notifications' | 'guests' | 'notes' | 'communications'> & { policy?: WorkspaceState['policy'] };
 export type DemoSnapshot = DemoData & { version: number; startDate: string };
 export type DemoResponse = { snapshot: DemoSnapshot; reference?: string } | { error: string; stale?: boolean };

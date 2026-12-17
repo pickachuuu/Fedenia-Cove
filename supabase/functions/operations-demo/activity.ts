@@ -22,6 +22,10 @@ function rates(space?: AccommodationType) {
 // Only keep operational fields. Guest contacts and receipt references stay on the reservation.
 export function describeChange(change: DemoChange, before: WorkspaceState, after: WorkspaceState): ActivityEvent[] {
   switch (change.kind) {
+    case 'guest-edit': return [{ module: 'reservations', action: 'Updated guest profile', target: change.id, details: [] }];
+    case 'note': return [{ module: 'reservations', action: 'Added internal note',
+      target: 'guestId' in change.target ? change.target.guestId : change.target.reference, details: [] }];
+    case 'confirmation': return [{ module: 'reservations', action: 'Simulated confirmation', target: change.reference, details: [] }];
     case 'read-notifications': return [];
     case 'category': {
       const old = categoriesFor(before.policy).find(item => item.id === change.id);
@@ -90,6 +94,9 @@ export function describeChange(change: DemoChange, before: WorkspaceState, after
         events.push({ module: 'payments', action: 'Updated booking charges', target,
           details: [...difference('Total', formatMoney(old.total), formatMoney(booking.total)),
             ...difference('Required deposit', formatMoney(old.deposit), formatMoney(booking.deposit))] });
+      }
+      if (change.kind === 'create' && change.draft.note) {
+        events.push({ module: 'reservations', action: 'Added internal note', target, details: [] });
       }
       return events;
     }
