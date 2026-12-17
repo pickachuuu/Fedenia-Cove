@@ -1,0 +1,99 @@
+.gallery, .canvas {
+  background: #000;
+  min-block-size: 100dvh;
+}
+
+.gallery {
+  color: white;
+  padding: clamp(1rem, 4vw, 4rem);
+}
+
+.gallery h1 {
+  font-size: clamp(2rem, 4vw, 3.5rem);
+  font-weight: 550;
+  letter-spacing: -.045em;
+}
+
+.gallery header p {
+  color: #aaa;
+  font-size: .875rem;
+}
+
+.gallery h2 {
+  margin-block: 3rem 1.25rem;
+  padding-block-end: .75rem;
+  border-bottom: 1px solid #333;
+  font-size: 1.125rem;
+  font-weight: 550;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 94rem;
+  gap: 2rem;
+}
+
+.grid article {
+  position: relative;
+  min-inline-size: 0;
+}
+
+.gallery .open {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  align-items: flex-start;
+  border: 1px solid #292929;
+  border-radius: .75rem;
+  background: transparent;
+  color: white;
+  white-space: normal;
+  text-align: start;
+}
+
+.caption {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  width: 100%;
+  height: 3rem;
+  padding-inline: 1rem;
+  border-radius: .75rem .75rem 0 0;
+  background: #101010;
+  font-size: .875rem;
+}
+
+.caption span {
+  color: #a0bde4;
+  font-variant-numeric: tabular-nums;
+}
+
+.caption svg { margin-inline-start: auto; }
+
+.gallery .open:is(:hover, [data-focus-visible]) {
+  border-color: #a0bde4;
+}
+
+.preview {
+  box-sizing: content-box;
+  padding-top: 3rem;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.preview iframe {
+  width: 133.3333%;
+  height: 133.3333%;
+  transform: scale(.75);
+  transform-origin: top left;
+  color-scheme: dark;
+  border: 0;
+}
+
+@media (max-width: 60rem) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+}

@@ -1,6 +1,6 @@
 'use client';
 
-import { Button } from '@heroui/react/button';
+import { Button, buttonVariants } from '@heroui/react/button';
 import { Popover } from '@heroui/react/popover';
 import { Switch } from '@heroui/react/switch';
 import { useTransition } from 'react';
@@ -30,6 +30,9 @@ export function DevTools({ empty }: { empty: boolean }) {
             </Switch.Content>
           </Switch>
           <p>Use sample details only. Switching back discards temporary records. Invitations won’t send email.</p>
+          <a className={buttonVariants({ variant: 'outline', size: 'sm' })} href="/modals" target="_blank" rel="noopener">
+            Open modal gallery
+          </a>
         </Popover.Dialog>
       </Popover.Content>
     </Popover>
