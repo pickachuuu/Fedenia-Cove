@@ -6,7 +6,7 @@ export function configuredMailbox(value?: string) {
   return z.email().safeParse(value?.trim()).data;
 }
 
-type Delivery = { status: 'accepted'; providerId: string } | { status: 'failed' | 'unknown'; reason: string };
+type Delivery = { status: 'accepted'; providerId: string } | { status: 'failed' | 'unknown'; reason: string; retryable?: boolean };
 
 export async function sendTestConfirmation(message: Communication, key: string | undefined, testMailbox: string | undefined,
   request: typeof fetch = fetch): Promise<Delivery> {
@@ -30,6 +30,8 @@ export async function sendTestConfirmation(message: Communication, key: string |
       }),
     });
     if (!response.ok) {
+      // Only a definite rate-limit refusal can reopen a scheduled slot.
+      if (response.status === 429) return { status: 'failed', reason: 'Resend returned HTTP 429.', retryable: true };
       return { status: response.status >= 500 ? 'unknown' : 'failed', reason: 'Resend returned HTTP ' + response.status + '.' };
     }
     const data = await response.json();
@@ -38,4 +40,18 @@ export async function sendTestConfirmation(message: Communication, key: string |
     // Network failure may happen after Resend has accepted the message.
   }
   return { status: 'unknown', reason: 'Could not verify acceptance. Check Resend before retrying.' };
+}
+
+// Retry persistence only. Never repeat the provider request after an uncertain outcome.
+export async function saveDeliveryResult(write: () => PromiseLike<{ error: unknown; data: unknown }>) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const { error, data } = await write();
+      if (!error) return data === true;
+    } catch {
+      // A transport failure may also occur after the write committed.
+    }
+    if (!attempt) await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  return false;
 }

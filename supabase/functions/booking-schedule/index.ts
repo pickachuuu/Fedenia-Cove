@@ -2,7 +2,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import { timingSafeEqual } from 'node:crypto';
 import { dueEmails, scheduledMessage } from '../_shared/demo/email-templates.ts';
 import type { Reservation } from '../_shared/demo/preview-data.ts';
-import { configuredMailbox, sendTestConfirmation } from '../operations-demo/resend.ts';
+import { configuredMailbox, saveDeliveryResult, sendTestConfirmation } from '../operations-demo/resend.ts';
 
 Deno.serve(async req => {
   const secret = Deno.env.get('BOOKING_SCHEDULE_KEY');
@@ -42,8 +42,10 @@ Deno.serve(async req => {
       processed++;
       if (message.status === 'skipped') continue;
       const outcome = await sendTestConfirmation(message, apiKey, mailbox);
-      const saved = await admin.rpc('finish_demo_confirmation', { ...args, p_id: message.id, p_result: outcome });
-      if (saved.error || !saved.data || outcome.status !== 'accepted') errors++;
+      const saved = await saveDeliveryResult(() => admin.rpc('finish_demo_confirmation', {
+        ...args, p_id: message.id, p_result: outcome,
+      }));
+      if (!saved || outcome.status !== 'accepted') errors++;
       await new Promise(resolve => setTimeout(resolve, 600));
     } catch {
       errors++;

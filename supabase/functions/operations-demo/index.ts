@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { templateKinds, scheduleKinds } from '../_shared/demo/email-templates.ts';
 import { testTemplate } from './template-test.ts';
-import { configuredMailbox, sendTestConfirmation } from './resend.ts';
+import { configuredMailbox, saveDeliveryResult, sendTestConfirmation } from './resend.ts';
 import { staffSnapshot } from '../_shared/demo/snapshot.ts';
 import { today } from '@internationalized/date';
 import { staffEndpoint, TeamError } from '../_shared/team.ts';
@@ -120,11 +120,11 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
     // Commit the reservation first. A failed or stale save must never trigger an email.
     if (pending) {
       const outcome = await sendTestConfirmation(pending, bookingKey, testMailbox);
-      const { error, data } = await admin.rpc('finish_demo_confirmation', {
+      const savedResult = await saveDeliveryResult(() => admin.rpc('finish_demo_confirmation', {
         p_property_id: propertyId, p_id: pending.id, p_result: outcome,
-      });
-      if (error || !data) {
-        console.error('Booking email status not saved', { id: pending.id, code: error?.code });
+      }));
+      if (!savedResult) {
+        console.error('Booking email status not saved', { id: pending.id });
       } else {
         Object.assign(pending, outcome);
         saved.version++;

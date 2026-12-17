@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sendTestConfirmation } from './resend.ts';
+import { saveDeliveryResult, sendTestConfirmation } from './resend.ts';
 import { bookingEmailHtml } from '../_shared/demo/booking-email.ts';
 
 const testMailbox = 'tester@example.test';
@@ -51,6 +51,22 @@ test('rejects are distinct from network uncertainty and do not expose provider e
       return Response.json({message:'secret'}, {status:response});
     });
     assert.equal(outcome.status, status);
+    assert.equal(!!outcome.retryable,response===429);
     assert.doesNotMatch(JSON.stringify(outcome), /secret/);
   }
+});
+
+test('retry only a transient status write, stop after the second failure or a denied state change',async()=>{
+  let attempts=0;
+  assert.ok(await saveDeliveryResult(async()=>{
+    if(++attempts===1) throw Error('lost response');
+    return {error:null,data:true};
+  }));
+  assert.equal(attempts,2);
+  attempts=0;
+  assert.equal(await saveDeliveryResult(async()=>{attempts++; return {error:'offline',data:null};}),false);
+  assert.equal(attempts,2);
+  attempts=0;
+  assert.equal(await saveDeliveryResult(async()=>{attempts++; return {error:null,data:false};}),false);
+  assert.equal(attempts,1);
 });
