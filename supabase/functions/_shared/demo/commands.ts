@@ -72,5 +72,5 @@ export const demoRequest = z.union([
 export type DemoChange = z.infer<typeof change>;
 export type DemoRequest = z.infer<typeof demoRequest>;
 export type DemoData = Pick<WorkspaceState, 'rooms' | 'reservations' | 'notifications' | 'guests' | 'notes' | 'communications'> & { policy?: WorkspaceState['policy'] };
-export type DemoSnapshot = DemoData & { version: number; startDate: string };
+export type DemoSnapshot = DemoData & { testRecipient?: string; version: number; startDate: string };
 export type DemoResponse = { snapshot: DemoSnapshot; reference?: string } | { error: string; stale?: boolean };

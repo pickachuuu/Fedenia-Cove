@@ -1,3 +1,4 @@
+import { configuredMailbox, sendTestConfirmation } from './resend.ts';
 import { staffSnapshot } from '../_shared/demo/snapshot.ts';
 import { today } from '@internationalized/date';
 import { staffEndpoint, TeamError } from '../_shared/team.ts';
@@ -15,6 +16,8 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
     throw new TeamError(403, 'You don’t have access to booking data.');
   }
   const body = await request.json().catch(() => null);
+  const testMailbox = configuredMailbox(Deno.env.get('BOOKING_TEST_RECIPIENT'));
+  const bookingKey = testMailbox && Deno.env.get('RESEND_BOOKINGS_API_KEY');
   const parsed = demoRequest.safeParse(body?.guestRequest ?? body?.inventoryRequest ?? body?.ratedRequest ?? body);
   if (!parsed.success) throw new TeamError(400, 'Check the details and try again.');
   const input = parsed.data;
@@ -72,6 +75,12 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
     const result = applyChange(store, change, permissions.includes('guests.view'));
     if (result.error) return { error: result.error };
     const { rooms, reservations, notifications, guests, notes, communications } = store.getState();
+    // Only attempt a newly generated email. Loading a workspace never sends its history.
+    const pending = bookingKey && communications.find(item => item.status === 'simulated' && !before.communications.includes(item));
+    if (pending) {
+      pending.status = 'pending';
+      pending.testRecipient = testMailbox;
+    }
     const changes = change.kind === 'read-notifications' ? { id: change.id } : {
       guests: guests.filter(item => !saved.guests.includes(item)),
       notes: notes.filter(item => !saved.notes.includes(item)),
@@ -85,9 +94,24 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
     // The policy RPC writes the catalog and inventory together under one property lock.
     if (!await save(saved.version, 'policy' in changes ? 'policy' : change.kind, changes)) return stale;
     if (change.kind !== 'read-notifications') saved.version++;
+    // Commit the reservation first. A failed or stale save must never trigger an email.
+    if (pending) {
+      const outcome = await sendTestConfirmation(pending, bookingKey, testMailbox);
+      const { error, data } = await admin.rpc('finish_demo_confirmation', {
+        p_property_id: propertyId, p_id: pending.id, p_result: outcome,
+      });
+      if (error || !data) {
+        console.error('Booking email status not saved', { id: pending.id, code: error?.code });
+      } else {
+        Object.assign(pending, outcome);
+        saved.version++;
+      }
+    }
   }
 
-  return { snapshot: staffSnapshot(store.getState(), saved.version, permissions) };
+  const snapshot = staffSnapshot(store.getState(), saved.version, permissions);
+  if (bookingKey && permissions.includes('communications.view')) snapshot.testRecipient = testMailbox;
+  return { snapshot };
 });
 
 Deno.serve(handler);
