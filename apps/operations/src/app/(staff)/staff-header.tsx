@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertDialog } from '@heroui/react/alert-dialog';
+import { Confirmation } from '../../components/dialogs/dialog';
 import { Button, buttonVariants } from '@heroui/react/button';
 import { Description } from '@heroui/react/description';
 import { Dropdown } from '@heroui/react/dropdown';
@@ -13,8 +13,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useStore } from 'zustand';
 import { formatDate } from '../../features/reservations/preview-data';
-import { useId, useState } from 'react';
-import { useFormStatus } from 'react-dom';
+import { useTransition, useState } from 'react';
+
 import resortImage from '../../../../website/src/assets/hero-resort-render.webp';
 import { NotificationInbox } from '../../features/notifications/notification-inbox';
 import { NewReservationIcon, useReservationPreview } from '../../features/reservations/reservation-preview';
@@ -145,7 +145,6 @@ function StaffProfile({ firstName }: { firstName: string | null }) {
   const permissions = useStaffPermissions();
   const [profileOpen, setProfileOpen] = useState(false);
   const [confirmationOpen, setConfirmationOpen] = useState(false);
-  const descriptionId = useId();
 
   return (
     <>
@@ -176,31 +175,16 @@ function StaffProfile({ firstName }: { firstName: string | null }) {
         </Popover.Content>
       </Popover>
       {confirmationOpen ? (
-        <AlertDialog.Backdrop isOpen onOpenChange={setConfirmationOpen}>
-          <AlertDialog.Container size="sm" placement="center">
-            <AlertDialog.Dialog aria-describedby={descriptionId}>
-              <AlertDialog.Header><AlertDialog.Heading>Sign out of Operations?</AlertDialog.Heading></AlertDialog.Header>
-              <AlertDialog.Body className="mt-1">
-                <p id={descriptionId}>You’ll need to sign in again to access Operations.</p>
-              </AlertDialog.Body>
-              <form action={signOut} className="mt-5">
-                <SignOutActions onCancel={() => setConfirmationOpen(false)} />
-              </form>
-            </AlertDialog.Dialog>
-          </AlertDialog.Container>
-        </AlertDialog.Backdrop>
+        <SignOutDialog action={signOut} onClose={() => setConfirmationOpen(false)} />
       ) : null}
     </>
   );
 }
 
-function SignOutActions({ onCancel }: { onCancel: () => void }) {
-  const { pending } = useFormStatus();
-
-  return (
-    <AlertDialog.Footer>
-      <Button type="button" variant="outline" onPress={onCancel} isDisabled={pending} autoFocus>Cancel</Button>
-      <Button type="submit" variant="primary" isPending={pending}>Sign out</Button>
-    </AlertDialog.Footer>
-  );
+export function SignOutDialog({ action, onClose }: { action(): void | Promise<void>; onClose(): void }) {
+  const [busy, startTransition] = useTransition();
+  return <Confirmation icon="security" title="Sign out of Operations?" action="Sign out" close={onClose}
+    busy={busy} save={async () => { startTransition(action); return undefined; }}>
+    <p>You’ll need to sign in again to access Operations.</p>
+  </Confirmation>;
 }

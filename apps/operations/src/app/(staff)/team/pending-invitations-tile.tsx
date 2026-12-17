@@ -1,7 +1,7 @@
 'use client';
 
 import { LoadErrorState } from '../../../components/load-error-state';
-import { AlertDialog } from '@heroui/react/alert-dialog';
+import { Confirmation } from '../../../components/dialogs/dialog';
 import { Button } from '@heroui/react/button';
 import { Dropdown } from '@heroui/react/dropdown';
 import { toast } from '@heroui/react/toast';
@@ -125,33 +125,22 @@ export function PendingInvitationsTile({ preview, invitations, roles, unavailabl
         </ul>
       ) : <p className={table.empty}>No pending invitations.</p>}
       {selected && (revoking || selected.status !== 'setup_started') ? (
-        <AlertDialog.Backdrop isOpen onOpenChange={(open) => { if (!open && !busy) setSelection(null); }}>
-          <AlertDialog.Container placement="center" size="sm">
-            <AlertDialog.Dialog>
-              <AlertDialog.Header>
-                <AlertDialog.Heading>
-                  {revoking ? 'Revoke invitation?' : selected.status === 'not_sent' ? 'Send invitation?' : 'Resend invitation?'}
-                </AlertDialog.Heading>
-              </AlertDialog.Header>
-              <AlertDialog.Body>
-                <p className={styles.invitationMessage}>
-                  {revoking ? (
-                    <>This invitation will no longer give <strong>{selected.email}</strong> access to the resort.</>
-                  ) : (
-                    <>Send a new setup link to <strong>{selected.email}</strong> for the {roleLabels.get(selected.role) ?? selected.role} role?</>
-                  )}
-                </p>
-              </AlertDialog.Body>
-              <AlertDialog.Footer>
-                <Button autoFocus variant="outline" isDisabled={busy} onPress={() => setSelection(null)}>Cancel</Button>
-                <Button variant={revoking ? 'danger' : 'primary'} isPending={busy} onPress={confirm}>
-                  {revoking ? 'Revoke invitation' : 'Send invitation'}
-                </Button>
-              </AlertDialog.Footer>
-            </AlertDialog.Dialog>
-          </AlertDialog.Container>
-        </AlertDialog.Backdrop>
+        <InvitationDialog email={selected.email} roleLabel={roleLabels.get(selected.role) ?? selected.role}
+          revoking={revoking} unsent={selected.status === 'not_sent'} busy={busy}
+          onClose={() => setSelection(null)} confirm={confirm} />
       ) : null}
     </Card>
   );
+}
+
+export function InvitationDialog({ email, roleLabel, revoking, unsent, busy, onClose, confirm }: {
+  email: string; roleLabel: string; revoking: boolean; unsent: boolean; busy: boolean;
+  onClose(): void; confirm(): void;
+}) {
+  const title = revoking ? 'Revoke invitation' : unsent ? 'Send invitation' : 'Resend invitation';
+  return <Confirmation icon="team" title={title} action={title} danger={revoking} busy={busy}
+    close={onClose} save={async () => { confirm(); return undefined; }}>
+    {revoking ? <p>The invitation will no longer give <strong>{email}</strong> access to the resort.</p>
+      : <p>Send {unsent ? 'a' : 'a new'} setup link to <strong>{email}</strong> for the {roleLabel} role?</p>}
+  </Confirmation>;
 }
