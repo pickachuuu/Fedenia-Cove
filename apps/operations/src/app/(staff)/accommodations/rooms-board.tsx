@@ -1,5 +1,7 @@
 ﻿'use client';
 
+import { useMobile } from '../use-mobile';
+import list from '../mobile-records.module.css';
 import { EmptyState } from '../../../components/empty-state';
 import { Button } from '@heroui/react/button';
 import { Card } from '@heroui/react/card';
@@ -55,6 +57,7 @@ function Availability({ rooms, reservations, today }: {
 }
 
 export function RoomsBoard({ canManage, availableToday }: { canManage: boolean; availableToday: boolean }) {
+  const mobile = useMobile();
   const { enabled, previewId, workspace } = useReservationPreview();
   const rooms = useStore(workspace, (state) => state.rooms);
   const reservations = useStore(workspace, (state) => state.reservations);
@@ -123,34 +126,60 @@ export function RoomsBoard({ canManage, availableToday }: { canManage: boolean; 
                   onChange={(value) => { setFilter(value); setOffset(0); }} />
               </StaffTableFilters>
               <Table variant="secondary" className={table.table} style={{ '--room-page-size': pageSize } as CSSProperties}>
-                <Table.ScrollContainer className={table.scroll}>
-                  <Table.Content aria-label="Rooms & facilities" className={table.content}>
-                    <Table.Header>
-                      <Table.Column isRowHeader className={`${table.column} ${styles.name}`}>Item</Table.Column>
-                      <Table.Column className={table.column}>Units</Table.Column>
-                      <Table.Column className={table.column}>Guests</Table.Column>
-                      <Table.Column className={`${table.column} ${styles.rate}`}>Rates</Table.Column>
-                      <Table.Column className={table.column}>Tonight</Table.Column>
-                      {canManage ? <Table.Column className={`${table.column} ${styles.action}`}>Action</Table.Column> : null}
-                    </Table.Header>
-                    <Table.Body renderEmptyState={() => <p className={table.empty}>No items match your filters.</p>}>
-                      {visibleRooms.map(({ room, available }) => (
-                        <Table.Row key={room.id} id={room.id} className={table.row}>
-                          <Table.Cell className={table.cell}><strong>{compactAccommodationName(room.name)}</strong><br /><small>{labels.get(categoryId(room))}</small>
-                            <small className={styles.mobileDetails}>{room.capacity} {room.capacity === 1 ? 'unit' : 'units'} &middot; {room.occupancy} guests each</small>
-                          </Table.Cell>
-                          <Table.Cell className={table.cell}>{room.capacity}</Table.Cell>
-                          <Table.Cell className={table.cell}>{room.occupancy}</Table.Cell>
-                          <Table.Cell className={table.cell}>{ratesFor(room).map(rate =>
-                            <div key={rate.kind} className={styles.price}>{formatMoney(rate.price)} / {rateSuffix(rate)}</div>)}</Table.Cell>
-                          <Table.Cell className={table.cell}><span className={available ? styles.free : table.secondary}>{available === null ? 'Timed only' : available + ' / ' + room.capacity}</span></Table.Cell>
-                          {canManage ? <Table.Cell className={table.cell}><Button className={styles.edit} aria-haspopup="dialog" size="sm" variant="outline"
-                            aria-label={`Edit ${compactAccommodationName(room.name)}`} onPress={() => setEditor({ kind: 'room', room })}><StaffIcon name="edit" /><span>Edit</span></Button></Table.Cell> : null}
-                        </Table.Row>
-                      ))}
-                    </Table.Body>
-                  </Table.Content>
-                </Table.ScrollContainer>
+                {mobile ? (
+                  <ul className={list.rows} aria-label="Rooms and facilities">
+                    {!visibleRooms.length && <li role="status" className={table.empty}>No items match your filters.</li>}
+                    {visibleRooms.map(({ room, available }) => (
+                      <li key={room.id} className={list.row}>
+                        <div className={list.line}>
+                          <strong>{compactAccommodationName(room.name)}</strong>
+                          {canManage && (
+                            <Button variant="outline" aria-haspopup="dialog" aria-label={`Edit ${compactAccommodationName(room.name)}`}
+                              onPress={() => setEditor({ kind: 'room', room })}><StaffIcon name="edit" />Edit</Button>
+                          )}
+                        </div>
+                        <span className={list.meta}>{labels.get(categoryId(room))} · {room.capacity} {room.capacity === 1 ? 'unit' : 'units'} · {room.occupancy} guests each</span>
+                        <div className={list.line}>
+                          <div>{ratesFor(room).map(rate => (
+                            <div key={rate.kind} className={styles.price}>{formatMoney(rate.price)} / {rateSuffix(rate)}</div>
+                          ))}</div>
+                          <span className={available ? styles.free : list.meta}>
+                            {available === null ? 'Timed only' : `${available} available tonight`}
+                          </span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <Table.ScrollContainer className={table.scroll}>
+                    <Table.Content aria-label="Rooms & facilities" className={table.content}>
+                      <Table.Header>
+                        <Table.Column isRowHeader className={`${table.column} ${styles.name}`}>Item</Table.Column>
+                        <Table.Column className={table.column}>Units</Table.Column>
+                        <Table.Column className={table.column}>Guests</Table.Column>
+                        <Table.Column className={`${table.column} ${styles.rate}`}>Rates</Table.Column>
+                        <Table.Column className={table.column}>Tonight</Table.Column>
+                        {canManage ? <Table.Column className={`${table.column} ${styles.action}`}>Action</Table.Column> : null}
+                      </Table.Header>
+                      <Table.Body renderEmptyState={() => <p className={table.empty}>No items match your filters.</p>}>
+                        {visibleRooms.map(({ room, available }) => (
+                          <Table.Row key={room.id} id={room.id} className={table.row}>
+                            <Table.Cell className={table.cell}><strong>{compactAccommodationName(room.name)}</strong><br /><small>{labels.get(categoryId(room))}</small>
+                              <small className={styles.mobileDetails}>{room.capacity} {room.capacity === 1 ? 'unit' : 'units'} &middot; {room.occupancy} guests each</small>
+                            </Table.Cell>
+                            <Table.Cell className={table.cell}>{room.capacity}</Table.Cell>
+                            <Table.Cell className={table.cell}>{room.occupancy}</Table.Cell>
+                            <Table.Cell className={table.cell}>{ratesFor(room).map(rate =>
+                              <div key={rate.kind} className={styles.price}>{formatMoney(rate.price)} / {rateSuffix(rate)}</div>)}</Table.Cell>
+                            <Table.Cell className={table.cell}><span className={available ? styles.free : table.secondary}>{available === null ? 'Timed only' : available + ' / ' + room.capacity}</span></Table.Cell>
+                            {canManage ? <Table.Cell className={table.cell}><Button className={styles.edit} aria-haspopup="dialog" size="sm" variant="outline"
+                              aria-label={`Edit ${compactAccommodationName(room.name)}`} onPress={() => setEditor({ kind: 'room', room })}><StaffIcon name="edit" /><span>Edit</span></Button></Table.Cell> : null}
+                          </Table.Row>
+                        ))}
+                      </Table.Body>
+                    </Table.Content>
+                  </Table.ScrollContainer>
+                )}
                 <StaffTableFooter pageSize={pageSize} ariaLabel="Item pages" label="item" total={matches.length}
                   page={first / pageSize + 1} onPageChange={(value) => setOffset((value - 1) * pageSize)} />
               </Table>

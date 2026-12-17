@@ -278,3 +278,29 @@
   .weekNav { font-size: .75rem; gap: .25rem; }
   .breakdown thead th { vertical-align: top; }
 }
+
+@media (width < 48rem) {
+  .board .panel { padding: var(--panel-inset); }
+  .maintenance > ul { grid-auto-rows: auto; }
+  .block { padding-block: 0.875rem; }
+  .line > button { flex: 1 0 auto; }
+  .roomTypes .line > button { flex-grow: 0; }
+  .rateGroup > button { white-space: normal; }
+}
+
+@media (width < 48rem) {
+  .availability .chart { flex: none; min-height: 0; height: 10rem; }
+  .chart .column[data-active] { box-shadow: inset 0 -2px var(--accent); }
+  .nightSummary {
+    display: grid;
+    grid-template-columns: 1fr 1.35fr 1fr;
+    text-align: center;
+    padding-block: 0.75rem;
+    background: var(--sea-mist);
+    border-radius: var(--field-radius);
+    font-variant-numeric: tabular-nums;
+  }
+  .nightSummary dt { font-size: 0.75rem; color: var(--muted); }
+  .nightSummary dd { color: var(--accent); font-size: 1.125rem; font-weight: 600; }
+  .nightSummary div + div { border-inline-start: 1px solid var(--border); }
+}

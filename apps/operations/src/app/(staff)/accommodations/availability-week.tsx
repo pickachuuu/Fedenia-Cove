@@ -1,3 +1,4 @@
+import { useMobile } from '../use-mobile';
 import { Button } from '@heroui/react/button';
 import { useState } from 'react';
 import { addDays, overnightUnits, ratesFor, type AccommodationType, type Reservation } from '../../../features/reservations/preview-data';
@@ -33,10 +34,11 @@ function UnitStack({ night, total }: { night: Night; total: number }) {
 }
 
 export function AvailabilityWeek({ week: { days, total }, today }: { week: Week; today: string }) {
+  const mobile = useMobile();
   const [selected, setSelected] = useState<number>();
   const [focused, setFocused] = useState<number>();
   const [hovered, setHovered] = useState<number>();
-  const active = hovered ?? focused ?? selected;
+  const active = hovered ?? focused ?? selected ?? (mobile ? 0 : undefined);
   const night = days[active ?? 0];
   const dateLabel = (arrival: string) => shortDate.format(new Date(arrival));
   return (
@@ -50,35 +52,43 @@ export function AvailabilityWeek({ week: { days, total }, today }: { week: Week;
         {days.map((day, index) => (
           <Button key={day.arrival} variant="ghost" className={styles.column} type="button"
             aria-label={`${dateLabel(day.arrival)}, ${day.available} available, ${day.booked} booked or held, ${day.blocked} blocked`}
-            aria-pressed={selected === index} data-active={active === index || undefined}
+            aria-pressed={(mobile ? active : selected) === index} data-active={active === index || undefined}
             onHoverStart={() => setHovered(index)} onHoverEnd={() => setHovered(undefined)}
             onFocus={event => { if (event.target.matches(':focus-visible')) setFocused(index); }} onBlur={() => setFocused(undefined)}
-            onPress={() => setSelected(current => current === index ? undefined : index)}>
+            onPress={() => setSelected(current => !mobile && current === index ? undefined : index)}>
             <UnitStack night={day} total={total} />
             <span>{weekday.format(new Date(day.arrival))}</span>
           </Button>
         ))}
       </div>
-      <table className={styles.breakdown}>
-        <caption className="sr-only">Overnight units by date and booking status</caption>
-        <thead><tr>
-          <th scope="col">Date</th>
-          <th scope="col"><i className={styles.available} />Available</th>
-          <th scope="col"><i className={styles.booked} />Booked or held</th>
-          <th scope="col"><i className={styles.blocked} />Blocked</th>
-        </tr></thead>
-        <tbody>{days.map((day, index) => (
-          <tr key={day.arrival} data-active={active === index || undefined}
-            onPointerEnter={event => { if (event.pointerType === 'mouse') setHovered(index); }}
-            onPointerLeave={() => setHovered(undefined)}>
-            <th scope="row">
-              <span className={styles.dayName}>{weekday.format(new Date(day.arrival))}, </span>
-              <time dateTime={day.arrival}>{dateLabel(day.arrival)}</time>
-            </th>
-            <td>{day.available}</td><td>{day.booked}</td><td>{day.blocked}</td>
-          </tr>
-        ))}</tbody>
-      </table>
+      {mobile ? (
+        <dl className={styles.nightSummary} aria-live="polite" aria-label={`Overnight units for ${dateLabel(night.arrival)}`}>
+          <div><dt>Available</dt><dd>{night.available}</dd></div>
+          <div><dt>Booked or held</dt><dd>{night.booked}</dd></div>
+          <div><dt>Blocked</dt><dd>{night.blocked}</dd></div>
+        </dl>
+      ) : (
+        <table className={styles.breakdown}>
+          <caption className="sr-only">Overnight units by date and booking status</caption>
+          <thead><tr>
+            <th scope="col">Date</th>
+            <th scope="col"><i className={styles.available} />Available</th>
+            <th scope="col"><i className={styles.booked} />Booked or held</th>
+            <th scope="col"><i className={styles.blocked} />Blocked</th>
+          </tr></thead>
+          <tbody>{days.map((day, index) => (
+            <tr key={day.arrival} data-active={active === index || undefined}
+              onPointerEnter={event => { if (event.pointerType === 'mouse') setHovered(index); }}
+              onPointerLeave={() => setHovered(undefined)}>
+              <th scope="row">
+                <span className={styles.dayName}>{weekday.format(new Date(day.arrival))}, </span>
+                <time dateTime={day.arrival}>{dateLabel(day.arrival)}</time>
+              </th>
+              <td>{day.available}</td><td>{day.booked}</td><td>{day.blocked}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      )}
     </>
   );
 }
