@@ -140,7 +140,17 @@
 .options .filterButton { width: 100%; }
 .sheet :is(button, [role="button"]) { min-height: 44px; }
 @media (width < 48rem) {
-  .toolbar { flex-wrap: nowrap; }
+  .toolbar {
+    position: sticky;
+    inset-block-start: calc(var(--staff-header-height) + var(--list-tabs-height, 0px));
+    z-index: 2;
+    flex: none;
+    flex-wrap: nowrap;
+    align-self: stretch;
+    padding-block: 0.5rem;
+    background: var(--surface);
+    box-shadow: 0 1px 0 var(--border);
+  }
   .toolbar .search { flex: 1 1 0; }
   .searchControl input { min-width: 0; }
 }

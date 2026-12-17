@@ -389,6 +389,7 @@
 @media (width < 48rem) {
   .layout {
     --sidebar-width: 0px;
+    --staff-header-height: calc(3.5rem + env(safe-area-inset-top));
     --mobile-nav-height: calc(4rem + env(safe-area-inset-bottom));
   }
 
@@ -444,7 +445,7 @@
   }
 
   .header {
-    min-block-size: calc(3.5rem + env(safe-area-inset-top));
+    flex-wrap: nowrap;
     margin: 0;
     padding: env(safe-area-inset-top) 0.5rem 0 1rem;
     border-radius: 0;
@@ -467,7 +468,13 @@
     background: var(--surface);
   }
 
+  /* Keep sticky list controls below the app header and bottom navigation. */
+  .content { isolation: isolate; }
+
   .workspace :is(input, textarea) { font-size: 1rem; }
   .workspace :is(button, [role="tab"]) { min-block-size: 44px; }
-  .workspace :is(button, a, input, textarea) { scroll-margin-block: 5rem; }
+  .workspace :is(button, a, input, textarea) {
+    scroll-margin-block-start: calc(var(--staff-header-height) + var(--list-tabs-height, 0px) + 4.25rem);
+    scroll-margin-block-end: calc(var(--mobile-nav-height) + 0.5rem);
+  }
 }

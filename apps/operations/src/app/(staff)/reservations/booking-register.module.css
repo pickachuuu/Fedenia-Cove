@@ -395,10 +395,24 @@
   .card.fullHeight { --tile-min-size: 0; }
   .card.fullHeight > .views { position: static; }
   .viewPanel { container-type: normal; }
+  /* Let the filter bar stick within the whole list, not its single-row wrapper. */
+  .registerControls { display: contents; }
   .viewNavigation .viewList[data-orientation="horizontal"] {
     display: flex;
     width: max-content;
     gap: 0.25rem;
   }
   .viewNavigation .viewList [role="tab"] { flex: none; white-space: nowrap; padding-inline: 0.75rem; }
+}
+
+@media (width < 48rem) and (height >= 36rem) {
+  .views:has(> .viewNavigation) { --list-tabs-height: 2.75rem; }
+
+  .views > .viewNavigation {
+    position: sticky;
+    inset-block-start: var(--staff-header-height);
+    z-index: 3;
+    block-size: var(--list-tabs-height);
+    background: var(--surface);
+  }
 }
