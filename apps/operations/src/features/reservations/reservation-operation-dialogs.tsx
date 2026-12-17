@@ -23,12 +23,12 @@ export function PaymentDialog({ reservation, onClose, onSave }: {
   const amount = parseDepositAmount(draft.amount);
   const valid = amount !== undefined && amount > 0 && amount <= balance;
   return <StaffDialog icon="payments" title={title} subtitle={reservation.guest.name + ' · ' + reservation.reference}
-    form={form} close={onClose} save={async () => valid ? onSave(amount, draft.reference.trim()) : 'Check the payment amount.'} action={title}>
+    form={form} disabled={!valid} close={onClose} save={async () => valid ? onSave(amount, draft.reference.trim()) : 'Check the payment amount.'} action={title}>
     <div className={s.amounts}>
       {due > 0 && <div>Deposit due<strong>{formatMoney(due)}</strong></div>}
       <div>Balance due<strong>{formatMoney(balance)}</strong></div>
     </div>
-    <Field label="Amount (₱)" inputMode="decimal"
+    <Field label="Amount (₱)" inputMode="decimal" validationBehavior="aria"
       validate={() => valid ? undefined : 'Enter a positive amount up to the balance, with at most two decimal places.'}
       value={draft.amount} set={amount => update({ amount })} />
     <Field label="Payment reference" validate={referenceError} placeholder="Receipt or transfer reference" value={draft.reference} set={reference => update({ reference })} />

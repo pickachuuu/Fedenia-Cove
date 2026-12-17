@@ -231,10 +231,10 @@ export function StaffDialog({ icon, title, subtitle, form, close, save, action, 
   </>;
 }
 
-export function Field({ label, value, set, type = 'text', validate, ...props }: {
+export function Field({ label, value, set, type = 'text', validate, validationBehavior, ...props }: {
   label: string; value: string; set(value: string): void; validate?(value: string): string | undefined;
-} & Pick<ComponentProps<typeof Input>, 'min' | 'max' | 'placeholder' | 'maxLength' | 'inputMode' | 'type'>) {
-  return <TextField fullWidth value={value} onChange={set} type={type} validate={validate}>
+} & Pick<ComponentProps<typeof TextField>, 'validationBehavior'> & Pick<ComponentProps<typeof Input>, 'min' | 'max' | 'placeholder' | 'maxLength' | 'inputMode' | 'type'>) {
+  return <TextField fullWidth value={value} onChange={set} type={type} validationBehavior={validationBehavior} validate={validate}>
     <Label>{label}</Label><Input {...props} /><FieldError />
   </TextField>;
 }
