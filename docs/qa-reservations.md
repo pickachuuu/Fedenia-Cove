@@ -2,7 +2,7 @@
 
 Run `node --test supabase/functions/operations-demo/{reservation-audit,inventory,rates}.test.mjs` in Bash or Zsh from the repository root. The tests use fictional in-memory bookings. They do not send mail, modify the shared demo, or charge anyone.
 
-**Result** — 19 passed, 3 known failing assertions marked TODO, 0 unexpected failures. The same results held under Asia/Manila, UTC and America/Los_Angeles. A successful exit code alone does not clear the TODOs.
+**Result** — All 22 checks passed. The 11 reservation audit cases also passed under Asia/Manila, UTC and America/Los_Angeles.
 
 ## Verified
 
@@ -12,15 +12,15 @@ Run `node --test supabase/functions/operations-demo/{reservation-audit,inventory
 - [x] Check duplicate payment references, overpayment, deposit threshold, checkout balance, no-show, undo check-in and cancellation.
 - [x] Check payment one millisecond before a hold deadline and rejection at expiry. Repeated expiry releases inventory only once.
 
-## Reproduced defects
+## Regression checks
 
-- [ ] **Deposit after edit.** Pay ₱2,000 on a ₱8,000 two-night stay. Shorten to one ₱4,000 night. The remaining deposit becomes zero but the regular reservation stays pending without a confirmation. Reevaluate the threshold for regular stays in `workspace.ts` as well as exclusive packages.
-- [ ] **Early check-in.** Confirm a booking arriving tomorrow. The UI hides check-in, yet the shared command accepts it. Enforce the property date at the command boundary.
-- [ ] **Completed stay.** Fully pay ₱8,000, check in and check out. Extending the reservation by one night changes the total to ₱12,000. Reject stay edits after checkout while allowing explicitly supported contact corrections.
+- [x] Pay ₱2,000 on an ₱8,000 two-night stay. Shortening it to one ₱4,000 night confirms the booking. Repeating the edit produces no duplicate confirmation.
+- [x] Reject check-in and checkout before arrival. Reject moving a checked-in guest’s arrival to a future date.
+- [x] Fully pay ₱8,000, check in and check out. Reject an extra night and an arrival time change. Permit a contact correction while preserving the original total.
 
-Remove each TODO marker when its assertion passes. Decide whether staff should be able to move a future reservation entirely into the past. Creation rejects past arrival, but editing currently allows it.
+Decide whether staff should be able to move a future reservation entirely into the past. Creation rejects past arrival, but editing currently allows it.
 
 ## Separate integration checks
 
-- [ ] Race two authenticated sessions for the final unit and verify exactly one committed booking. Repeat against a closure or capacity reduction, reload both sessions and check for orphaned guest or communication records.
-- [ ] Race a payment against hold expiry using database time, then verify balances, inventory, notification history and stale-save behavior. The in-memory tests establish sequential behavior only.
+- [x] [Local PostgreSQL](qa-checklist.md) tested two simultaneous connections for one unit, booking versus closure, stale retries and expiry committed before delayed payment.
+- [ ] Repeat with actual hosted sessions. Verify the cutoff when no expiry worker has yet saved the expired state.
