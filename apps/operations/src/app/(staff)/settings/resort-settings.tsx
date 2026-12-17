@@ -1,5 +1,6 @@
 'use client';
 
+import { EmailTemplates } from './email-templates';
 import { SettingsSkeleton } from './settings-skeleton';
 import { CategorySettings } from './category-settings';
 import { Button } from '@heroui/react/button';
@@ -83,5 +84,5 @@ export function ResortSettings() {
     </div>
     {error && <p role="alert">{error}</p>}
     <Button className={styles.save} type="submit" isDisabled={saving}>Save settings</Button>
-  </Form><CategorySettings /></div>;
+  </Form><div className={styles.settingsSide}><CategorySettings /><EmailTemplates /></div></div>;
 }
