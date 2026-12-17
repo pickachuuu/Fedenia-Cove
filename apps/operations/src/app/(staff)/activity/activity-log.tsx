@@ -14,6 +14,7 @@ import { useReservationPreview } from '../../../features/reservations/reservatio
 import { bookingSourceLabels } from '../../../features/reservations/preview-data';
 import { bookingEvents, type BookingEvent } from './booking-events';
 import { EmptyState } from '../../../components/empty-state';
+import { ActivitySkeleton } from '../staff-loading';
 import { moduleIcons } from '../module-icons';
 import { StaffTableFilterSelect, StaffTableFilters } from '../staff-table-filters';
 import page from '../staff-page.module.css';
@@ -136,7 +137,7 @@ function GlobalLog(props: LogProps) {
             <LoadErrorState title="Couldn’t load booking activity" onRetry={refresh} isRetrying={refreshing} />
           </div>
         )}
-        {!loadFailed && (pending ? <p role="status">Loading booking activity…</p>
+        {!loadFailed && (pending ? <ActivitySkeleton />
           : !matches.length && <p className={styles.empty} role="status">{filtered ? 'No booking events match your filters.' : 'No booking activity yet.'}</p>)}
         <Timeline rows={matches.slice(0, limit)} canViewBookings={props.canViewBookings} />
         {matches.length > limit && (
@@ -191,7 +192,7 @@ function StaffLog(props: LogProps) {
         <StaffTableFilterSelect label="Date range" options={{ 1: 'Today', 7: 'Last 7 days', 30: 'Last 30 days' }}
           value={filters.days} onChange={days => setFilters(current => ({ ...current, days }))} />
       </StaffTableFilters>
-      {isPending && <p role="status">Loading activity…</p>}
+      {isPending && <ActivitySkeleton />}
       {isError && !rows.length && (
         <div className={styles.empty}>
           <LoadErrorState title="Couldn’t load activity" onRetry={() => void refetch()} isRetrying={isFetching} />

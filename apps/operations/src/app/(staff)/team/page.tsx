@@ -1,4 +1,6 @@
 import { Metric, StaffMetrics } from '../staff-metrics';
+import { Suspense } from 'react';
+import StaffLoading from '../staff-loading';
 import type { Metadata } from 'next';
 import { invokeTeam } from '../../../features/team/team-api';
 import type { Team } from '../../../features/team/types';
@@ -16,6 +18,14 @@ export const metadata: Metadata = { title: 'Team' };
 
 export default async function TeamPage() {
   const session = await requireStaffPage('/team');
+  return (
+    <Suspense fallback={<StaffLoading />}>
+      <TeamData session={session} />
+    </Suspense>
+  );
+}
+
+async function TeamData({ session }: { session: Awaited<ReturnType<typeof requireStaffPage>> }) {
   const canCreateStaff = session.permissions.includes('team.create_staff');
   const canManageRoles = session.permissions.includes('team.manage_roles');
   const showInviteTile = canCreateStaff || canManageRoles;

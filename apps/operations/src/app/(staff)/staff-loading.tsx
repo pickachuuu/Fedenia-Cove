@@ -49,6 +49,23 @@ function Panel({ rows, chart, calendar }: { rows: number; chart?: boolean; calen
   );
 }
 
+export function ActivitySkeleton() {
+  return (
+    <div className={styles.body} role="status">
+      <span className="sr-only">Loading activity</span>
+      {Array.from({ length: 6 }, (_, i) => (
+        <div key={i} className="mb-6 flex gap-3">
+          <Skeleton className="size-2 rounded-full" />
+          <div className="flex-1">
+            <Skeleton className="mb-2 h-3 w-32 rounded" />
+            <Skeleton className="h-4 w-2/3 rounded" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function StaffLoading() {
   const path = usePathname();
   const params = useSearchParams();
@@ -66,7 +83,7 @@ export default function StaffLoading() {
     (params.get('view') === 'calendar' || !permissions.includes('reservations.view')));
   const reservations = calendar || path === '/reservations';
   const dashboard = path === '/';
-  const title = path === '/guests' ? 'Guests' : path === '/activity' ? 'Activity log' : dashboard ? 'Dashboard' : reservations ? 'Reservations' : path === '/team' ? 'Team' : 'Spaces';
+  const title = path === '/guests' ? 'Guests' : dashboard ? 'Dashboard' : reservations ? 'Reservations' : path === '/team' ? 'Team' : 'Spaces';
 
   return (
     <section className={page.page} role="status">
@@ -76,20 +93,7 @@ export default function StaffLoading() {
         <Skeleton className="h-8 w-1/4 max-w-40 rounded-full" />
       </div>
       <div aria-hidden="true" className={`${page.grid} ${styles.body}`}>
-        {path === '/activity' ? (
-          <div className={page.tile}>
-            <Skeleton className="mb-6 h-9 w-full rounded-lg" />
-            {Array.from({ length: 6 }, (_, i) => (
-              <div key={i} className="mb-6 flex gap-3">
-                <Skeleton className="size-2 rounded-full" />
-                <div className="flex-1">
-                  <Skeleton className="mb-2 h-3 w-32 rounded" />
-                  <Skeleton className="h-4 w-2/3 rounded" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : path === '/guests' ? <Panel rows={8} /> : reservations ? (
+        {path === '/guests' ? <Panel rows={8} /> : reservations ? (
           <>
             <Skeleton className="h-10 w-48 max-w-full rounded-t-lg" />
             <Panel rows={calendar ? 12 : 8} calendar={calendar} />
