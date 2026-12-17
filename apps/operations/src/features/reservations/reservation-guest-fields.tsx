@@ -1,36 +1,14 @@
-import { FieldError } from '@heroui/react/field-error';
-import { Input } from '@heroui/react/input';
-import { Label } from '@heroui/react/label';
-import { TextField } from '@heroui/react/textfield';
+import { Field } from '../../components/dialogs/dialog';
+import s from '../../components/dialogs/dialog.module.css';
 import type { Guest } from './preview-data';
-import styles from './reservation-dialog.module.css';
 
-export function readReservationGuest(form: FormData): Guest {
-  return {
-    name: String(form.get('name') ?? '').trim(),
-    email: String(form.get('email') ?? '').trim(),
-    phone: String(form.get('phone') ?? '').trim(),
-  };
-}
-
-export function ReservationGuestFields({ guest }: { guest?: Guest }) {
-  return (
-    <>
-      <TextField name="name" defaultValue={guest?.name} isRequired>
-        <Label>Lead guest</Label>
-        <Input autoComplete="off" />
-        <FieldError />
-      </TextField>
-      <TextField name="email" type="email" defaultValue={guest?.email}>
-        <Label>Email <span className={styles.optional}>(optional)</span></Label>
-        <Input autoComplete="off" />
-        <FieldError>Enter a valid email address.</FieldError>
-      </TextField>
-      <TextField name="phone" type="tel" defaultValue={guest?.phone}>
-        <Label>Contact number <span className={styles.optional}>(optional)</span></Label>
-        <Input autoComplete="off" />
-        <FieldError />
-      </TextField>
-    </>
-  );
+export function ReservationGuestFields({ guest, onChange }: { guest: Guest; onChange(patch: Partial<Guest>): void }) {
+  return <>
+    <Field label="Lead guest" maxLength={256} validate={value => value.trim() ? undefined : 'Enter the lead guest’s name.'}
+      value={guest.name} set={name => onChange({ name })} />
+    <div className={s.pair}>
+      <Field label="Email (optional)" type="email" value={guest.email} set={email => onChange({ email })} />
+      <Field label="Contact number (optional)" type="tel" maxLength={64} value={guest.phone} set={phone => onChange({ phone })} />
+    </div>
+  </>;
 }

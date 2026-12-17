@@ -25,13 +25,13 @@ type ReservationPreviewValue = {
   retryLoad?: () => void;
   refreshBookings(): Promise<boolean>;
   canCreate: boolean;
-  openCreation(): void;
+  openCreation(guestId?: string): void;
   dismissSaveNotice(): void;
   showSaveNotice(message: string): void;
   workspace: ReturnType<typeof createDemoStore>;
 };
 
-const ReservationPreviewContext = createContext<ReservationPreviewValue | null>(null);
+export const ReservationPreviewContext = createContext<ReservationPreviewValue | null>(null);
 
 export function ReservationPreview({ children, enabled, previewId, propertyDate }: {
   children: ReactNode;
@@ -43,6 +43,7 @@ export function ReservationPreview({ children, enabled, previewId, propertyDate 
   const pathname = usePathname();
   const permissions = useStaffPermissions();
   const canCreate = permissions.includes('reservations.view') && permissions.includes('reservations.create');
+  const [guestId, setGuestId] = useState<string>();
   const [isOpen, setOpen] = useState(false);
   const saveNotice = useRef<string>(undefined);
   const [workspace] = useState(() => createDemoStore(propertyDate));
@@ -120,9 +121,10 @@ export function ReservationPreview({ children, enabled, previewId, propertyDate 
     workspace,
     dismissSaveNotice,
     showSaveNotice,
-    openCreation() {
+    openCreation(id?: string) {
       if (!ready || !canCreate) return;
       dismissSaveNotice();
+      setGuestId(id);
       setOpen(true);
     },
   }), [shared, ready, previewId, isError, refetch, save, canCreate, workspace, dismissSaveNotice, showSaveNotice]);
@@ -142,6 +144,7 @@ export function ReservationPreview({ children, enabled, previewId, propertyDate 
       {children}
       {ready && canCreate && isOpen ? (
         <NewReservationDialog
+          initialGuestId={guestId}
           temporary={!!previewId}
           propertyDate={propertyDate}
           workspace={workspace}
@@ -157,11 +160,13 @@ function NewReservationDialog({ workspace, ...props }: {
   workspace: ReturnType<typeof createDemoStore>;
 } & Omit<React.ComponentProps<typeof ReservationDialog>, 'rooms' | 'reservations' | 'reservation'>) {
   const reservations = useStore(workspace, (state) => state.reservations);
+  const profiles = useStore(workspace, state => state.guests);
   const policy = useStore(workspace, state => state.policy);
   const rooms = useStore(workspace, (state) => state.rooms);
+  const guest = useStore(workspace, state => state.guests?.find(item => item.id === props.initialGuestId));
   // Keep the revision that supplied the displayed quote until the dialog closes.
   const [onSave] = useState(() => props.onSave);
-  return <ReservationDialog {...props} onSave={onSave} policy={policy} rooms={rooms} reservations={reservations} />;
+  return <ReservationDialog {...props} profiles={profiles} initialGuest={guest} onSave={onSave} policy={policy} rooms={rooms} reservations={reservations} />;
 }
 
 export function useReservationPreview() {
@@ -184,7 +189,7 @@ export function NewReservationButton({ className }: { className?: string }) {
 
   return (
     <div className={className}>
-      <Button variant="primary" isDisabled={!enabled} onPress={openCreation} aria-haspopup="dialog"
+      <Button variant="primary" isDisabled={!enabled} onPress={() => openCreation()} aria-haspopup="dialog"
         aria-describedby={enabled ? undefined : 'reservation-preview-only'}>
         <NewReservationIcon />
         New reservation

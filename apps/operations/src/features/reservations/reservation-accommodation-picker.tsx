@@ -1,14 +1,11 @@
 import { Button } from '@heroui/react/button';
-import { ButtonGroup } from '@heroui/react/button-group';
 import { Checkbox } from '@heroui/react/checkbox';
-import { Drawer } from '@heroui/react/drawer';
 import { Label } from '@heroui/react/label';
-import { ListBox } from '@heroui/react/list-box';
-import { SearchField } from '@heroui/react/search-field';
-import { Select } from '@heroui/react/select';
-import { useRef, useState } from 'react';
-import { categoryId, type Category, nights, duration, rateSuffix, scheduleLabel, type Rate, formatDate, formatMoney, type AccommodationId, type AccommodationType, type Stay } from './preview-data';
-import styles from './reservation-stay.module.css';
+import { useState } from 'react';
+import { categoryId, type Category, rateSuffix, type Rate, formatMoney, type AccommodationId, type AccommodationType, type Stay } from './preview-data';
+import { Field } from '../../components/dialogs/dialog';
+import { Choice } from './choice';
+import s from '../../components/dialogs/dialog.module.css';
 
 export type AccommodationOption = {
   type: AccommodationType;
@@ -28,7 +25,6 @@ export function ReservationAccommodationPicker({ categories, options, stay, sele
   const roomTypes = [{ id: 'all', label: 'All categories' }, ...categories
     .filter(item => options.some(option => categoryId(option.type) === item.id))
     .map(item => ({ id: item.id, label: item.name }))];
-  const listBody = useRef<HTMLDivElement>(null);
   const [search, setSearch] = useState('');
   const [roomType, setRoomType] = useState('all');
   const [availableOnly, setAvailableOnly] = useState(false);
@@ -40,104 +36,37 @@ export function ReservationAccommodationPicker({ categories, options, stay, sele
       && words.every((word) => searchableName.includes(word));
   });
 
-  function resetScroll() {
-    if (listBody.current) listBody.current.scrollTop = 0;
-  }
-
-  function changeSearch(value: string) {
-    setSearch(value);
-    resetScroll();
-  }
-
-  return (
-    <Drawer>
-      <Button type="button" size="sm" variant="outline">Choose units</Button>
-      <Drawer.Backdrop variant="transparent">
-        <Drawer.Content placement="right">
-          <Drawer.Dialog className={styles.pickerPanel}>
-            <Drawer.Header className={styles.pickerHeader}>
-              <Drawer.Heading>Choose units</Drawer.Heading>
-              <p>{stay ? `${formatDate(stay.arrival)} – ${formatDate(stay.departure)} · ${scheduleLabel(stay)}` : 'Choose stay dates to see which units are available.'}</p>
-              <SearchField fullWidth value={search} onChange={changeSearch} onSubmit={changeSearch}>
-                <Label className="sr-only">Search inventory</Label>
-                <SearchField.Group>
-                  <SearchField.SearchIcon />
-                  <SearchField.Input placeholder="Search inventory" />
-                  <SearchField.ClearButton />
-                </SearchField.Group>
-              </SearchField>
-              <div className={styles.pickerFilters}>
-                <Select value={roomType} onChange={(key) => {
-                  setRoomType(String(key ?? 'all'));
-                  resetScroll();
-                }}>
-                  <Label className="sr-only">Category</Label>
-                  <Select.Trigger>
-                    <Select.Value />
-                    <Select.Indicator />
-                  </Select.Trigger>
-                  <Select.Popover>
-                    <ListBox items={roomTypes}>
-                      {({ id, label }) => <ListBox.Item id={id}>{label}<ListBox.ItemIndicator /></ListBox.Item>}
-                    </ListBox>
-                  </Select.Popover>
-                </Select>
-                <Checkbox isSelected={availableOnly && !!stay} isDisabled={!stay} onChange={(value) => {
-                  setAvailableOnly(value);
-                  resetScroll();
-                }}>
-                  <Checkbox.Content>
-                    <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
-                    <Label>Available only</Label>
-                  </Checkbox.Content>
-                </Checkbox>
-              </div>
-            </Drawer.Header>
-            <Drawer.Body className={styles.pickerBody} ref={listBody}>
-              {matchingOptions.length === 0 ? (
-                <p role="status" className={styles.noMatches}>No matching units.</p>
-              ) : (
-                <ul className={styles.options} aria-label="Inventory options" role="list">
-                  {matchingOptions.map(({ type, rate, name, available, quantity }) => (
-                    <li key={type.id} className={styles.option} data-selected={quantity > 0 || undefined}>
-                      <div className={styles.optionDetails}>
-                        <span className={styles.optionName}>{name}</span>
-                        <span className={styles.optionMeta}>
-                          {type.occupancy} guests · {rate ? formatMoney(rate.price) + ' / ' + rateSuffix(rate) : 'Original rate'}
-                          {rate?.kind === 'overnight' && (type.minimumNights ?? 1) > 1 && ' · ' + type.minimumNights + ' nights minimum'}
-                          {rate?.kind === 'hourly' && ' · ' + rate.hours + ' h minimum'}
-                        </span>
-                        {available !== null ? (
-                          <span className={styles.availability} data-unavailable={quantity > available || undefined}>
-                            {available ? `${available} available` : rate?.kind === 'overnight' && stay && nights(stay) < (type.minimumNights ?? 1)
-                              ? 'Extend the stay' : rate?.kind === 'hourly' && stay && duration(stay) < rate.hours
-                              ? 'Increase the visit length' : 'Sold out'}
-                          </span>
-                        ) : null}
-                      </div>
-                      <ButtonGroup aria-label={`${name} quantity`} size="sm" variant="ghost" className={styles.stepper}>
-                        <Button type="button" isIconOnly aria-label={`Remove one ${name}`} isDisabled={quantity === 0}
-                          onPress={() => onChangeQuantity(type.id, -1, available)}>
-                          <span aria-hidden="true">−</span>
-                        </Button>
-                        <span className={styles.quantity}>{quantity}</span>
-                        <Button type="button" isIconOnly aria-label={`Add one ${name}`} isDisabled={available === null || quantity >= available}
-                          onPress={() => onChangeQuantity(type.id, 1, available)}>
-                          <span aria-hidden="true">+</span>
-                        </Button>
-                      </ButtonGroup>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Drawer.Body>
-            <Drawer.Footer className={styles.pickerFooter}>
-              <p className={styles.summaryHeading} aria-live="polite">{selection}</p>
-              <Button type="button" slot="close">Done</Button>
-            </Drawer.Footer>
-          </Drawer.Dialog>
-        </Drawer.Content>
-      </Drawer.Backdrop>
-    </Drawer>
-  );
+  return <>
+    <div className={s.row}><h3>Choose units</h3><span className={s.note} aria-live="polite">{selection}</span></div>
+    <div className={s.pair}>
+      <Field label="Search spaces" value={search} set={setSearch} placeholder="Search by name" />
+      <Choice label="Category" popoverClassName={s.choiceMenu} value={roomType} set={setRoomType}
+        options={Object.fromEntries(roomTypes.map(item => [item.id, item.label]))} />
+    </div>
+    <Checkbox isSelected={availableOnly} onChange={setAvailableOnly}>
+      <Checkbox.Content>
+        <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
+        <Label>Available only</Label>
+      </Checkbox.Content>
+    </Checkbox>
+    {!matchingOptions.length && <p role="status">No matching units.</p>}
+    <ul className={s.units} aria-label="Inventory options">
+      {matchingOptions.map(({ type, rate, name, available, quantity }) => (
+        <li key={type.id}>
+          <div><strong>{name}</strong><p className={s.note}>
+            {rate ? formatMoney(rate.price) + ' / ' + rateSuffix(rate) : 'Original rate'} · {type.occupancy} guests · {available} available
+            {rate?.kind === 'overnight' && (type.minimumNights ?? 1) > 1 && ' · ' + type.minimumNights + ' nights minimum'}
+            {rate?.kind === 'hourly' && ' · ' + rate.hours + ' h minimum'}
+          </p></div>
+          <div className={s.quantity}>
+            <Button type="button" variant="outline" size="sm" isIconOnly aria-label={'Remove ' + name} isDisabled={!quantity}
+              onPress={() => onChangeQuantity(type.id, -1, available)}>−</Button>
+            {quantity}
+            <Button type="button" variant="outline" size="sm" isIconOnly aria-label={'Add ' + name} isDisabled={quantity >= (available ?? 0)}
+              onPress={() => onChangeQuantity(type.id, 1, available)}>+</Button>
+          </div>
+        </li>
+      ))}
+    </ul>
+  </>;
 }

@@ -1,94 +1,35 @@
 'use client';
 
+import { ReservationGuestFields } from './reservation-guest-fields';
+import { GuestPicker } from '../guests/guest-picker';
+import { TextField } from '@heroui/react/textfield';
+import { TextArea } from '@heroui/react/textarea';
+import { Label } from '@heroui/react/label';
+import { useStaffPermissions } from '../../lib/staff-permissions-context';
+import { sameContact } from './preview-data';
+import { Field, Review, StaffDialog, useDraft, useSteps } from '../../components/dialogs/dialog';
+import s from '../../components/dialogs/dialog.module.css';
+import { type GuestProfile, formatArrivalTime, rateLabels } from './preview-data';
 import { bookingPlans, planKey, visitStay } from './booking-rates';
-import { StayTimeField } from './stay-time-field';
+import { StayDateRange, type DateRange } from './stay-date-range';
+import { BookingDatePicker } from './booking-date-picker';
+import { ExpectedArrival, StayTimeField } from './stay-time-field';
 import { Choice } from './choice';
 import { defaultPolicy, type ResortPolicy, resortSchedule, nights, overnight, clockTime, duration, matchesRate, ratesFor, sameSchedule, scheduleLabel } from './preview-data';
-import { Button } from '@heroui/react/button';
-import { DateField } from '@heroui/react/date-field';
-import { DateRangePicker } from '@heroui/react/date-range-picker';
-import { FieldError } from '@heroui/react/field-error';
-import { Form } from '@heroui/react/form';
-import { Input } from '@heroui/react/input';
-import { Label } from '@heroui/react/label';
-import { Modal } from '@heroui/react/modal';
-import { RangeCalendar } from '@heroui/react/range-calendar';
-import { TextField } from '@heroui/react/textfield';
-import { TimeField } from '@heroui/react/time-field';
-import { parseDate, Time, type CalendarDate } from '@internationalized/date';
-import { useId, useState, type FormEvent } from 'react';
+import { parseDate, Time } from '@internationalized/date';
+import { useState } from 'react';
 import { type AccommodationType, amountReceived, availableUnits, compactAccommodationName, formatDate, formatMoney, isClosedBooking,
   parseDepositAmount, quantitiesForUnits, quoteStay, resortCapacity, categoriesFor, exclusiveProblem, wholeResortLabel,
   type AccommodationId, type Quantities, type Reservation, type Stay, type WholeResortTerms } from './preview-data';
 import { ReservationAccommodationPicker } from './reservation-accommodation-picker';
-import dialog from './reservation-dialog.module.css';
-import { readReservationGuest, ReservationGuestFields } from './reservation-guest-fields';
-import styles from './reservation-stay.module.css';
 import type { ReservationDraft } from './workspace';
-
-type DateRange = { start: CalendarDate; end: CalendarDate };
 
 function toStay({ start, end }: DateRange): Stay {
   return { arrival: start.toString(), departure: end.toString() };
 }
 
-function StayDateRange({ minimumDate, isDisabled, value, onChange }: {
-  minimumDate?: CalendarDate;
-  isDisabled: boolean;
-  value: DateRange | null;
-  onChange(value: DateRange | null): void;
-}) {
-  return (
-    <DateRangePicker value={value} onChange={onChange} minValue={minimumDate} isRequired isDisabled={isDisabled}
-      validate={(range) => range && range.start.compare(range.end) >= 0 ? 'Check-out must be after check-in.' : null}>
-      <Label>Check-in and check-out</Label>
-      <DateField.Group fullWidth>
-        <DateField.InputContainer>
-          <DateField.Input slot="start">
-            {(segment) => <DateField.Segment segment={segment} />}
-          </DateField.Input>
-          <DateRangePicker.RangeSeparator />
-          <DateField.Input slot="end">
-            {(segment) => <DateField.Segment segment={segment} />}
-          </DateField.Input>
-        </DateField.InputContainer>
-        <DateField.Suffix>
-          <DateRangePicker.Trigger aria-label="Choose stay dates">
-            <DateRangePicker.TriggerIndicator />
-          </DateRangePicker.Trigger>
-        </DateField.Suffix>
-      </DateField.Group>
-      <FieldError />
-      <DateRangePicker.Popover placement="bottom start">
-        <RangeCalendar aria-label="Stay dates">
-          <RangeCalendar.Header>
-            <RangeCalendar.YearPickerTrigger>
-              <RangeCalendar.YearPickerTriggerHeading />
-              <RangeCalendar.YearPickerTriggerIndicator />
-            </RangeCalendar.YearPickerTrigger>
-            <RangeCalendar.NavButton slot="previous" />
-            <RangeCalendar.NavButton slot="next" />
-          </RangeCalendar.Header>
-          <RangeCalendar.Grid>
-            <RangeCalendar.GridHeader>
-              {(day) => <RangeCalendar.HeaderCell>{day}</RangeCalendar.HeaderCell>}
-            </RangeCalendar.GridHeader>
-            <RangeCalendar.GridBody>
-              {(date) => <RangeCalendar.Cell date={date} />}
-            </RangeCalendar.GridBody>
-          </RangeCalendar.Grid>
-          <RangeCalendar.YearPickerGrid>
-            <RangeCalendar.YearPickerGridBody>
-              {({ year }) => <RangeCalendar.YearPickerCell year={year} />}
-            </RangeCalendar.YearPickerGridBody>
-          </RangeCalendar.YearPickerGrid>
-        </RangeCalendar>
-      </DateRangePicker.Popover>
-    </DateRangePicker>
-  );
-}
-
-export function ReservationDialog({ policy = defaultPolicy, temporary, rooms, propertyDate, reservations, reservation, onCancel, onSave }: {
+export function ReservationDialog({ profiles = [], policy = defaultPolicy, temporary, initialGuestId, initialGuest, rooms, propertyDate, reservations, reservation, onCancel, onSave }: {
+  profiles?: GuestProfile[];
   policy?: ResortPolicy;
   rooms: AccommodationType[];
   propertyDate: string;
@@ -96,10 +37,19 @@ export function ReservationDialog({ policy = defaultPolicy, temporary, rooms, pr
   reservation?: Reservation;
   onCancel(): void;
   temporary?: boolean;
+  initialGuestId?: string;
+  initialGuest?: GuestProfile;
   onSave(draft: ReservationDraft): Promise<string | undefined>;
 }) {
-  const descriptionId = useId();
-  const accommodationId = useId();
+  const permissions = useStaffPermissions();
+  const lookup = !reservation && permissions.includes('guests.view') && profiles.length > 0;
+  const steps = useSteps(!!reservation);
+  const contact = reservation?.guest ?? initialGuest;
+  const { draft: d, update, form } = useDraft({
+    guestId: initialGuestId, separateGuest: false, note: '',
+    name: contact?.name ?? '', email: contact?.email ?? '', phone: contact?.phone ?? '',
+  });
+  const { setError } = form;
   const wholeResortCapacity = resortCapacity(rooms);
   const [today] = useState(() => parseDate(propertyDate));
   const [dates, setDates] = useState<DateRange | null>(() => reservation
@@ -125,7 +75,6 @@ export function ReservationDialog({ policy = defaultPolicy, temporary, rooms, pr
     const minutes = reservation?.expectedArrivalMinutes;
     return minutes === undefined ? null : new Time(Math.floor(minutes / 60), minutes % 60);
   });
-  const [error, setError] = useState('');
   const closed = reservation && isClosedBooking(reservation.status);
   const bookedTypes = new Set(reservation?.units.map(({ type }) => type));
   const { choices, initial } = bookingPlans(inventory, policy, reservation?.units.some(unit => inventory.some(item => item.id === unit.type)) ? reservation : undefined);
@@ -179,14 +128,13 @@ export function ReservationDialog({ policy = defaultPolicy, temporary, rooms, pr
   const conflict = isWholeResort && stay && !closed ? exclusiveProblem(stay, Number(guestCount), rooms, reservations, policy, reservation) : undefined;
   const quote = !closed && stay && (isWholeResort ? terms !== undefined : roomCount > 0)
     ? quoteStay(stay, Number(guestCount), quantities, reservations, reservation, terms, rooms, policy) : null;
-  const message = error || (!conflict && quote && 'error' in quote ? quote.error : '');
+  const message = quote && 'error' in quote ? quote.error : undefined;
   const price = quote && 'total' in quote ? quote : null;
   const received = reservation ? amountReceived(reservation) : 0;
   const hasSelection = isWholeResort || roomCount > 0;
-  const total = price?.total ?? (closed && reservation ? reservation.total : hasSelection ? null : 0);
-  const depositDue = price ? Math.max(0, price.deposit - received) : hasSelection ? null : 0;
-  const totalLabel = total === null ? '—' : formatMoney(total);
-  const depositLabel = closed ? 'Not applicable' : depositDue === null ? '—' : formatMoney(depositDue);
+  const details = JSON.stringify({ mode, dates, visitDate, key, time, hours, guestCount, arrivalTime, customTotal,
+    customDeposit, holdUntil, quantities: Object.entries(quantities).filter(([, count]) => count) });
+  const [original] = useState(details);
 
   function changeQuantity(id: AccommodationId, delta: number, available: number | null) {
     setQuantities((current) => {
@@ -197,185 +145,144 @@ export function ReservationDialog({ policy = defaultPolicy, temporary, rooms, pr
     setError('');
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (conflict) return;
-    const form = new FormData(event.currentTarget);
-    const guest = readReservationGuest(form);
-
-    if (!guest.name || !stay || !hasSelection || (isWholeResort && !terms) || (holdDate && !holdValue)) {
-      if (!guest.name) setError('Enter the lead guest’s name.');
-      else if (!stay) setError(timed ? 'Choose a date, start time and 1–24 whole hours.' : 'Choose a check-in date and a later check-out date.');
-      else if (isWholeResort && !terms) setError('Enter a package total and deposit in pesos, with up to two decimal places.');
-      else if (holdDate && !holdValue) setError('Enter a valid hold expiry.');
-      else setError('Choose at least one unit.');
-      return;
+  const guest = { name: d.name.trim(), phone: d.phone.trim(), email: d.email.trim() };
+  const guests = Number(guestCount);
+  function validate(index: number) {
+    if (index === 0) {
+      if (!stay || (!reservation && stay.arrival < propertyDate)) return timed
+        ? 'Choose a valid visit date and time.' : 'Choose a check-in date and a later checkout date.';
+      if (!Number.isSafeInteger(guests) || guests < 1) return 'Enter a whole number of guests greater than zero.';
+      if (conflict) return conflict;
     }
+    if (index === 1 && !closed) {
+      if (isWholeResort && !terms) return 'Enter a package total and deposit in pesos, with up to two decimal places.';
+      if (isWholeResort && holdDate && !holdValue) return 'Enter a valid hold expiry.';
+      if (!hasSelection) return 'Choose at least one unit.';
+      if (message) return message;
+    }
+    if (index === 2) {
+      if (lookup && !d.guestId && !d.separateGuest && profiles.some(profile => sameContact(profile, guest))) {
+        return 'Select the matching guest or create a separate profile.';
+      }
+      if (!guest.name) return 'Enter the lead guest’s name.';
+      if (guest.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guest.email)) return 'Enter a valid email address.';
+    }
+  }
 
-    const problem = await onSave({
+  async function save() {
+    if (!stay) return 'Check the stay dates.';
+    return onSave({
       ...stay,
       guest,
+      guestId: d.guestId, separateGuest: d.separateGuest, note: d.note.trim() || undefined,
       partySize: Number(guestCount),
       quantities: isWholeResort ? {} : quantities,
       wholeResort: terms,
       expectedArrivalMinutes: closed && reservation ? reservation.expectedArrivalMinutes : timed ? stay.schedule?.start : arrivalTime ? arrivalTime.hour * 60 + arrivalTime.minute : undefined,
     });
-    if (problem) setError(problem);
   }
 
-  return (
-    <Modal.Backdrop isOpen isDismissable={false} onOpenChange={(open) => { if (!open) onCancel(); }}>
-      <Modal.Container scroll="inside">
-        <Modal.Dialog className={styles.dialog} aria-describedby={descriptionId}>
-          <Form onSubmit={submit} className={`${dialog.form} ${styles.form}`}>
-            <Modal.Header className={dialog.header}>
-              <Modal.Heading>{reservation ? 'Edit reservation' : 'New reservation'}</Modal.Heading>
-              <p id={descriptionId} className="text-sm text-muted">
-                {reservation ? `${reservation.guest.name} · ${reservation.reference}` : temporary ? 'Temporary booking. Use sample guest details.' : 'Use sample guest details. Changes are shared with staff.'}
-                {closed ? <span className="block">Stay details are read-only for this reservation.</span> : null}
-              </p>
-            </Modal.Header>
-            <Modal.Body className={styles.body}>
-              <div className={styles.columns}>
-                <div className={`${dialog.fields} ${styles.fields}`}>
-                  {!closed && <Choice label="Booking type" value={mode} options={{
-                    ...(!rooms.length || rooms.some(item => !item.facility) ? { stay: 'Accommodation' } : {}),
-                    ...(rooms.some(item => item.facility) ? { facility: 'Facility' } : {}),
-                    ...(wholeResortCapacity || mode === 'exclusive' ? { exclusive: 'Entire resort · Overnight' } : {}),
-                    ...(dayPackage || savedDay ? { event: 'Entire resort · Day use' } : {}),
-                  }} set={value => {
-                    if (value === mode) return;
-                    setMode(value);
-                    setKey('');
-                    const nextItems = rooms.filter(item => !!item.facility === (value === 'facility'));
-                    setHours(String(Math.min(24, ...nextItems.flatMap(ratesFor).flatMap(rate => rate.kind === 'hourly' ? [rate.hours] : []))));
-                    setQuantities({});
-                    setPackageTotal(undefined);
-                    setPackageDeposit(undefined);
-                    setHoldUntil('');
-                    setError('');
-                  }} />}
-                  {!isWholeResort && !closed && choices.size > 1 && <Choice label="Stay rate" value={planKey(plan)}
-                    options={Object.fromEntries([...choices.keys()].map(label => [label, label]))}
-                    set={value => { setKey(value); setQuantities({}); setError(''); }} />}
-                  {timed ? <>
-                    <label>Visit date<Input type="date" value={visitDate} disabled={closed} min={reservation ? undefined : propertyDate}
-                      onChange={event => { setVisitDate(event.target.value); setError(''); }} /></label>
-                    {!isWholeResort && plan.kind !== 'day' && <div className={styles.packageAmounts}>
-                      <StayTimeField label="Start time" initial={time} disabled={closed}
-                        onChange={value => { setTime(value); setError(''); }} />
-                      {plan.kind === 'hourly' && <label>Hours<Input type="number" min={1} max={24} value={hours} disabled={closed}
-                        onChange={event => { setHours(event.target.value); setError(''); }} /></label>}
-                    </div>}
-                    <p className={styles.optionMeta} aria-live="polite">{stay ? scheduleLabel(stay) + (stay.departure !== stay.arrival ? ' next day' : '') : 'Select a valid visit time.'}</p>
-                  </> : <StayDateRange minimumDate={reservation ? undefined : today} isDisabled={closed ?? false}
-                    value={dates} onChange={(next) => {
-                    setDates(next);
-                    setError('');
-                  }} />}
-                  {!timed && (choices.size === 1 || isWholeResort || closed) && stay && <p className={styles.optionMeta}>{scheduleLabel(stay)}</p>}
-                  <div className={styles.stayFields} data-cancelled={closed || undefined}>
-                    <TextField name="guests" type="number" value={guestCount} isRequired isDisabled={closed} onChange={(value) => {
-                      setGuestCount(value);
-                      setError('');
-                    }}>
-                      <Label>Guests</Label>
-                      <Input className={styles.stayControl} min={1} />
-                      <FieldError />
-                    </TextField>
-                    {!closed && !timed ? (
-                      <TimeField value={arrivalTime} onChange={setArrivalTime} hourCycle={12} granularity="minute" fullWidth>
-                        <Label>Expected arrival <span className={dialog.optional}>(optional)</span></Label>
-                        <TimeField.Group className={styles.stayControl} fullWidth>
-                          <TimeField.Input>
-                            {(segment) => <TimeField.Segment segment={segment} />}
-                          </TimeField.Input>
-                          {arrivalTime ? (
-                            <TimeField.Suffix>
-                              <Button type="button" size="sm" variant="ghost" aria-label="Clear expected arrival"
-                                className={dialog.clearTime} onPress={() => setArrivalTime(null)}>
-                                Clear
-                              </Button>
-                            </TimeField.Suffix>
-                          ) : null}
-                        </TimeField.Group>
-                        <FieldError />
-                      </TimeField>
-                    ) : null}
-                  </div>
-                  <ReservationGuestFields guest={reservation?.guest} />
-                </div>
-                <section className={styles.rooms} aria-labelledby={accommodationId}>
-                  <div className={styles.roomsHeader}>
-                    <h3 className={styles.roomsHeading} id={accommodationId}>{isWholeResort ? 'Exclusive use' : mode === 'facility' ? 'Facilities' : 'Accommodation'}</h3>
-                    {!closed && !isWholeResort ? (
-                      <ReservationAccommodationPicker key={mode + key} categories={categoriesFor(policy)} options={options} stay={stay} selection={selection} onChangeQuantity={changeQuantity} />
-                    ) : null}
-                  </div>
-                  {isWholeResort && !closed ? (
-                    <div className={styles.packageFields}>
-                      {stay ? (
-                        <p className={styles.exclusiveAvailability} data-conflict={Boolean(conflict)} aria-live="polite">
-                          {conflict ?? 'Available for exclusive use. All rooms and facilities will be blocked for this period.'}
-                        </p>
-                      ) : null}
-                      <details className={styles.optionMeta}>
-                        <summary>Included inventory · {unitCount} {unitCount === 1 ? 'unit' : 'units'}</summary>
-                        {rooms.map(item => <p key={item.id}>{item.capacity} × {compactAccommodationName(item.name)}</p>)}
-                      </details>
-                      <div className={styles.packageAmounts}>
-                        <TextField name="packageTotal" value={packageTotal} isRequired onChange={(value) => { setPackageTotal(value); setError(''); }}>
-                          <Label>Package total (₱)</Label><Input inputMode="decimal" /><FieldError />
-                        </TextField>
-                        <TextField name="packageDeposit" value={packageDeposit} isRequired onChange={(value) => { setPackageDeposit(value); setError(''); }}>
-                          <Label>Required deposit (₱)</Label><Input inputMode="decimal" /><FieldError />
-                        </TextField>
-                      </div>
-                      <p className={styles.optionMeta}>{depositAmount === 0 ? 'Zero deposit confirms the booking immediately.' :
-                        'Adjust the quote as agreed. Without an expiry, a pending booking holds all inventory until confirmed or cancelled.'}</p>
-                      {canSetHold ? (
-                        <TextField name="holdUntil" type="datetime-local" value={holdUntil} onChange={(value) => { setHoldUntil(value); setError(''); }}>
-                          <Label>Hold expires (Manila time, optional)</Label><Input /><FieldError />
-                        </TextField>
-                      ) : null}
-                    </div>
-                  ) : null}
-                  <div className={styles.summary} aria-live="polite">
-                    <p className={styles.summaryHeading}>{isWholeResort ? mode === 'event' ? `Day use · Up to ${dayPackage?.guests ?? reservation?.partySize} guests` : `${wholeResortLabel} · Sleeps ${wholeResortCapacity}` : selection}</p>
-                    {selected.length ? (
-                      <ul className={styles.selectedRooms} role="list" aria-label="Selected rooms">
-                        {selected.map(({ type, name, quantity }) => (
-                          <li key={type.id}>
-                            <span>{name}</span>
-                            <span className={styles.selectedQuantity}>× {quantity}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-                    <dl className={styles.quote}>
-                      {reservation && price && price.total !== reservation.total ? (
-                        <div><dt>Previous stay total</dt><dd>{formatMoney(reservation.total)}</dd></div>
-                      ) : null}
-                      <div><dt>Stay total</dt><dd>{totalLabel}</dd></div>
-                      {received > 0 ? <div><dt>{price && received > price.deposit ? 'Payments received' : 'Deposit received'}</dt><dd>{formatMoney(received)}</dd></div> : null}
-                      <div className={styles.depositDue}>
-                        <dt>Deposit due</dt>
-                        <dd>{depositLabel}</dd>
-                      </div>
-                      {price && received > price.total ? <div><dt>Overpayment</dt><dd>{formatMoney(received - price.total)}</dd></div> : null}
-                    </dl>
-                  </div>
-                  {message ? <p role="status" className={styles.validation}>{message}</p> : null}
-                </section>
-              </div>
-            </Modal.Body>
-            <Modal.Footer className={styles.footer}>
-              <Button variant="secondary" onPress={onCancel}>Cancel</Button>
-              <Button type="submit" isDisabled={!!conflict}>{reservation ? 'Save changes' : 'Create reservation'}</Button>
-            </Modal.Footer>
-          </Form>
-        </Modal.Dialog>
-      </Modal.Container>
-    </Modal.Backdrop>
-  );
+  const staySummary = stay && <>{formatDate(stay.arrival)}{stay.arrival !== stay.departure && ' – ' + formatDate(stay.departure)}
+    {' · '}{guests} {guests === 1 ? 'guest' : 'guests'}<br />{scheduleLabel(stay)}
+    {!timed && arrivalTime && ' · Expected at ' + formatArrivalTime(arrivalTime.hour * 60 + arrivalTime.minute)}</>;
+  const spaces = isWholeResort ? 'Entire resort' + (terms?.holdUntil ? ' · Hold until ' + holdUntil.replace('T', ' ') + ' Manila time' : '')
+    : selected.map(({ type, quantity, name }) => <p key={type.id}>{quantity} × {name}</p>);
+  const labels = ['Stay', 'Spaces', 'Guest', 'Review'];
+  return <StaffDialog icon="reservations" title={reservation ? 'Edit reservation' : 'New reservation'}
+    subtitle={reservation ? reservation.guest.name + ' · ' + reservation.reference :
+      temporary ? 'Temporary booking. Use sample guest details.' : 'Use sample guest details. Changes are shared with staff.'}
+    form={{ ...form, dirty: form.dirty || details !== original }} close={onCancel} save={save}
+    steps={{ ...steps, labels, validate }} action={reservation ? 'Save changes' : 'Create reservation'}
+    summary={price || closed ? <div className={s.summary} aria-live="polite">
+      {reservation && price && price.total !== reservation.total && <span>Previous total <strong>{formatMoney(reservation.total)}</strong></span>}
+      <span>Stay total <strong>{formatMoney(price?.total ?? reservation!.total)}</strong></span>
+      {received > 0 && <span>Received <strong>{formatMoney(received)}</strong></span>}
+      {price && (received > price.total ? <span>Overpayment <strong>{formatMoney(received - price.total)}</strong></span>
+        : <span>Deposit due <strong>{formatMoney(Math.max(0, price.deposit - received))}</strong></span>)}
+    </div> : null}>
+    {closed && <p className={s.note}>Stay details are read-only for this reservation.</p>}
+    {closed && steps.step === 0 && <p>{staySummary}</p>}
+    {closed && steps.step === 1 && <div>{spaces}</div>}
+    {!closed && steps.step === 0 && <>
+      <h3>Stay details</h3>
+      <div className={s.pair}>
+        <Choice popoverClassName={s.choiceMenu} label="Booking type" value={mode} options={{
+          ...(!rooms.length || rooms.some(item => !item.facility) ? { stay: 'Accommodation' } : {}),
+          ...(rooms.some(item => item.facility) ? { facility: 'Facility' } : {}),
+          ...(wholeResortCapacity || mode === 'exclusive' ? { exclusive: 'Entire resort · Overnight' } : {}),
+          ...(dayPackage || savedDay ? { event: 'Entire resort · Day use' } : {}),
+        }} set={value => {
+          if (value === mode) return;
+          setMode(value);
+          setKey('');
+          const nextItems = rooms.filter(item => !!item.facility === (value === 'facility'));
+          setHours(String(Math.min(24, ...nextItems.flatMap(ratesFor).flatMap(rate => rate.kind === 'hourly' ? [rate.hours] : []))));
+          setQuantities({});
+          setPackageTotal(undefined);
+          setPackageDeposit(undefined);
+          setHoldUntil('');
+          setError('');
+        }} />
+        {!isWholeResort && choices.size > 1 ? <Choice popoverClassName={s.choiceMenu} label="Stay rate" value={planKey(plan)}
+          options={Object.fromEntries([...choices.keys()].map(label => [label, label]))}
+          set={value => { setKey(value); setQuantities({}); setError(''); }} /> :
+          <div className={s.rate}><strong>Stay rate</strong><span>{isWholeResort ? timed ? 'Day use' : 'Overnight' : rateLabels[plan.kind]}</span></div>}
+      </div>
+      {timed ? <>
+        <BookingDatePicker label="Visit date" value={visitDate} minimum={reservation ? undefined : propertyDate}
+          onChange={value => { setVisitDate(value); setError(''); }} />
+        {!isWholeResort && plan.kind !== 'day' && <div className={s.pair}>
+          <StayTimeField label="Start time" initial={time} onChange={value => { setTime(value); setError(''); }} />
+          {plan.kind === 'hourly' && <Field label="Hours" type="number" min={1} max={24} value={hours}
+            set={value => { setHours(value); setError(''); }} />}
+        </div>}
+      </> : <StayDateRange minimumDate={reservation ? undefined : today} isDisabled={form.pending}
+        value={dates} onChange={next => { setDates(next); setError(''); }} />}
+      <div className={s.pair}>
+        <Field label="Guests" type="number" min={1} value={guestCount} set={value => { setGuestCount(value); setError(''); }} />
+        {!timed && <ExpectedArrival value={arrivalTime} onChange={setArrivalTime} />}
+      </div>
+      {stay && <p className={s.note}>{scheduleLabel(stay)}{timed ? stay.departure !== stay.arrival && ' next day'
+        : ' · ' + nights(stay) + (nights(stay) === 1 ? ' night' : ' nights')} · Manila time</p>}
+    </>}
+    {!closed && steps.step === 1 && (isWholeResort ? <>
+      <h3>Exclusive use</h3>
+      <p className={s.note}>{mode === 'event' ? 'Day use · Up to ' + (dayPackage?.guests ?? reservation?.partySize) + ' guests'
+        : wholeResortLabel + ' · Sleeps ' + wholeResortCapacity}. All spaces will be reserved for this stay.</p>
+      <details className={s.note}>
+        <summary>Included inventory · {unitCount} {unitCount === 1 ? 'unit' : 'units'}</summary>
+        {rooms.map(item => <p key={item.id}>{item.capacity} × {compactAccommodationName(item.name)}</p>)}
+      </details>
+      <div className={s.pair}>
+        <Field label="Package total (₱)" inputMode="decimal" value={packageTotal} set={value => { setPackageTotal(value); setError(''); }} />
+        <Field label="Required deposit (₱)" inputMode="decimal" value={packageDeposit} set={value => { setPackageDeposit(value); setError(''); }} />
+      </div>
+      <p className={s.note}>{depositAmount === 0 ? 'Zero deposit confirms the booking immediately.' :
+        'Without an expiry, a pending booking holds all inventory until confirmed or cancelled.'}</p>
+      {canSetHold && <BookingDatePicker label="Hold expires (Manila time, optional)" includeTime value={holdUntil}
+        onChange={value => { setHoldUntil(value); setError(''); }} />}
+    </> : <ReservationAccommodationPicker categories={categoriesFor(policy)} options={options} stay={stay}
+      selection={selection} onChangeQuantity={changeQuantity} />)}
+    {steps.step === 2 && <>
+      <h3>Guest details</h3>
+      {lookup && <GuestPicker profiles={profiles} contact={guest} selected={d.guestId} separate={d.separateGuest}
+        choose={item => update({ guestId: item?.id, separateGuest: false, name: item?.name ?? '',
+          email: item?.email ?? '', phone: item?.phone ?? '' })}
+        onSeparate={() => update({ separateGuest: true })} />}
+      {reservation && <p className={s.note}>Contact changes apply to this booking only.</p>}
+      <ReservationGuestFields guest={d} onChange={patch => update('name' in patch ? patch : { ...patch, separateGuest: false })} />
+      {!reservation && permissions.includes('reservations.notes.view') && permissions.includes('reservations.notes.manage') && (
+        <TextField value={d.note} onChange={note => update({ note })}>
+          <Label>Reservation note (optional, staff only)</Label>
+          <TextArea rows={2} maxLength={2000} fullWidth />
+        </TextField>
+      )}
+    </>}
+    {steps.step === 3 && <Review edit={steps.edit} sections={[
+      ['Stay details', staySummary, closed],
+      ['Spaces', spaces, closed],
+      ['Guest details', <>{[guest.name, guest.email, guest.phone].filter(Boolean).join(' · ')}
+        {d.note.trim() && <p>Staff note · {d.note}</p>}</>],
+    ]} />}
+  </StaffDialog>;
 }
