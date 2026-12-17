@@ -193,3 +193,13 @@
     grid-area: invitations;
   }
 }
+
+@media (width < 48rem) {
+  .inviteForm, .rolePicker, .permissionActions, .roleForm, .rolesLayout, .invitationRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .invitationRow { padding-block: 1rem; }
+  .invitationDetails { min-width: 0; }
+  .roleForm > button { justify-self: stretch; }
+  .permissionCheckbox { min-height: 44px; }
+}

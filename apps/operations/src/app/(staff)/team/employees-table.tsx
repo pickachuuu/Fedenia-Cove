@@ -1,6 +1,8 @@
 'use client';
 
 import { LoadErrorState } from '../../../components/load-error-state';
+import { useMobile } from '../use-mobile';
+import list from '../mobile-records.module.css';
 import { EmptyState } from '../../../components/empty-state';
 import { Button } from '@heroui/react/button';
 import { useStaffPermissions } from '../../../lib/staff-permissions-context';
@@ -24,6 +26,7 @@ export function EmployeesTable({ members, roles, error }: {
   roles: TeamRoleOption[];
   error?: string;
 }) {
+  const mobile = useMobile();
   const canInvite = useStaffPermissions().includes('team.create_staff');
   const [filters, setFilters] = useState(emptyFilters);
   const roleLabels = new Map(roles.map(({ role, label }) => [role, label]));
@@ -57,35 +60,53 @@ export function EmployeesTable({ members, roles, error }: {
             <StaffTableFilterSelect label="Status" options={statusLabels} value={filters.status}
               onChange={(status) => setFilters({ ...filters, status })} />
           </StaffTableFilters>
-          <Table variant="secondary" className={table.table}>
-            <Table.ScrollContainer className={table.scroll}>
-              <Table.Content aria-labelledby="employees-heading" className={table.content}>
-                <Table.Header>
-                  <Table.Column id="employee" isRowHeader className={`${table.column} ${styles.employeeColumn}`}>Employee</Table.Column>
-                  <Table.Column id="role" className={table.column}>Role</Table.Column>
-                  <Table.Column id="status" className={`${table.column} ${styles.employeeStatusColumn}`}>Status</Table.Column>
-                </Table.Header>
-                <Table.Body renderEmptyState={() => (
-                  <p className={table.empty} role="status">No employees match your filters.</p>
-                )}>
-                  {rows.map(({ id, name, email, role, isActive }) => (
-                    <Table.Row key={id} id={id} className={table.row}>
-                      <Table.Cell className={table.cell}>
-                        <span className={table.primary}>{name?.trim() || 'Name not set'}</span>
-                        {email ? <span className={table.secondary}>{email}</span> : null}
-                      </Table.Cell>
-                      <Table.Cell className={table.cell}>{roleLabels.get(role) ?? role}</Table.Cell>
-                      <Table.Cell className={table.cell}>
-                        <Chip size="sm" variant="soft" color={isActive ? 'success' : 'default'}>
-                          <Chip.Label>{isActive ? statusLabels.active : statusLabels.inactive}</Chip.Label>
-                        </Chip>
-                      </Table.Cell>
-                    </Table.Row>
-                  ))}
-                </Table.Body>
-              </Table.Content>
-            </Table.ScrollContainer>
-          </Table>
+          {mobile ? (
+            <ul className={list.rows} aria-label="Employees">
+              {!rows.length && <li className={table.empty} role="status">No employees match your filters.</li>}
+              {rows.map(({ id, name, email, role, isActive }) => (
+                <li key={id} className={list.row}>
+                  <div className={list.line}>
+                    <strong>{name?.trim() || 'Name not set'}</strong>
+                    <Chip size="sm" variant="soft" color={isActive ? 'success' : 'default'}>
+                      <Chip.Label>{isActive ? statusLabels.active : statusLabels.inactive}</Chip.Label>
+                    </Chip>
+                  </div>
+                  {email && <span>{email}</span>}
+                  <span className={list.meta}>{roleLabels.get(role) ?? role}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Table variant="secondary" className={table.table}>
+              <Table.ScrollContainer className={table.scroll}>
+                <Table.Content aria-labelledby="employees-heading" className={table.content}>
+                  <Table.Header>
+                    <Table.Column id="employee" isRowHeader className={`${table.column} ${styles.employeeColumn}`}>Employee</Table.Column>
+                    <Table.Column id="role" className={table.column}>Role</Table.Column>
+                    <Table.Column id="status" className={`${table.column} ${styles.employeeStatusColumn}`}>Status</Table.Column>
+                  </Table.Header>
+                  <Table.Body renderEmptyState={() => (
+                    <p className={table.empty} role="status">No employees match your filters.</p>
+                  )}>
+                    {rows.map(({ id, name, email, role, isActive }) => (
+                      <Table.Row key={id} id={id} className={table.row}>
+                        <Table.Cell className={table.cell}>
+                          <span className={table.primary}>{name?.trim() || 'Name not set'}</span>
+                          {email ? <span className={table.secondary}>{email}</span> : null}
+                        </Table.Cell>
+                        <Table.Cell className={table.cell}>{roleLabels.get(role) ?? role}</Table.Cell>
+                        <Table.Cell className={table.cell}>
+                          <Chip size="sm" variant="soft" color={isActive ? 'success' : 'default'}>
+                            <Chip.Label>{isActive ? statusLabels.active : statusLabels.inactive}</Chip.Label>
+                          </Chip>
+                        </Table.Cell>
+                      </Table.Row>
+                    ))}
+                  </Table.Body>
+                </Table.Content>
+              </Table.ScrollContainer>
+            </Table>
+          )}
         </>
       )}
     </Card>
