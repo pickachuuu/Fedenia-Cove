@@ -103,3 +103,30 @@ test('exclusive bookings generate one automatic confirmation on creation or qual
     assert.equal(state().communications[0].origin, 'automatic');
   }
 });
+
+test('sample guests have contacts, linked stays, notes and a simulated confirmation', () => {
+  const state = createWorkspace(arrival, 'Test', true).getState();
+  assert.ok(state.reservations.every(item => state.guests.some(profile => profile.id === item.guestId)));
+  assert.ok(state.reservations.filter(item => item.guestId === state.guests[0].id && item.checkedOutAt).length >= 2);
+  assert.ok(state.guests.every(profile => profile.email.endsWith('@example.test') && profile.phone));
+  const ari = state.guests.find(profile => profile.name === 'Ari Gomez');
+  assert.ok(state.notes.some(note => note.guestId === ari.id));
+  assert.deepEqual(state.communications.map(message => [message.guestId, message.recipient, message.status, message.origin]),
+    [[ari.id, ari.email, 'simulated', 'manual']]);
+  const empty = createWorkspace(arrival, 'Test', false).getState();
+  assert.deepEqual([empty.guests, empty.notes, empty.communications], [[], [], []]);
+});
+
+test('returning sample guests have paid, completed stays after profile creation', () => {
+  const { guests, reservations } = createWorkspace(arrival, 'Test', true).getState();
+  const past = reservations.filter(item => item.checkedOutAt);
+  const returning = new Set(past.map(item => item.guestId));
+  assert.ok(returning.size >= 10 && returning.size < guests.length);
+  assert.ok(returning.has(guests.find(guest => guest.name === 'Ari Gomez').id));
+  assert.equal(new Set(reservations.map(item => item.reference)).size, reservations.length);
+  for (const stay of past) {
+    assert.ok(guests.find(guest => guest.id === stay.guestId).createdAt <= stay.deposits[0].at);
+    assert.ok(stay.checkedInAt < stay.checkedOutAt && stay.departure < arrival);
+    assert.equal(stay.deposits.reduce((sum, payment) => sum + payment.amount, 0), stay.total);
+  }
+});

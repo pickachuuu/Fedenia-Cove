@@ -1,4 +1,4 @@
-import type { Communication } from './communications.ts';
+import { makeConfirmation, type Communication } from './communications.ts';
 import type { GuestNote, GuestProfile } from './preview-data.ts';
 import { sampleRooms } from './room-inventory.ts';
 import { createStore } from 'zustand/vanilla';
@@ -8,7 +8,7 @@ import {
 import {
   addDays, defaultPolicy, type ResortPolicy, type AccommodationType, amountReceived, bookingStatusChange, depositSummary, formatArrivalTime, formatMoney, isClosedBooking, nextStayAction,
   offlineDepositMessage, offlinePaymentMessage, quoteStay, remainingBalance, reservationStayChanged,
-  reservationExceptions, sampleReservations, stayActivityChanges, stayStatusLabel,
+  reservationExceptions, samplePastStays, sampleReservations, stayActivityChanges, stayStatusLabel,
   type Activity, type ActivityChange, type Guest, type Quantities, type Reservation, type ReservationException, type Stay, type StayAction, type WholeResortTerms,
 } from './preview-data.ts';
 
@@ -172,8 +172,30 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
       booking.guestId = id;
       guests.push({ ...booking.guest, id, actor: 'Preview', createdAt: now, updatedAt: now });
     }
+    if (preview) {
+      for (const stay of samplePastStays(startDate, examples)) {
+        const profile = guests.find(guest => guest.id === stay.guestId)!;
+        const booked = stay.deposits[0].at;
+        if (booked < profile.createdAt) profile.createdAt = booked;
+        examples.push(stay);
+      }
+    }
+    const notes: GuestNote[] = [];
+    const communications: Communication[] = [];
+    for (const booking of examples) {
+      if (!booking.guestId) continue;
+      if (booking.reference === 'SAMPLE-001') {
+        notes.push({ id: crypto.randomUUID(), guestId: booking.guestId, actor: 'Preview', at: now,
+          body: 'Prefers a quiet villa away from the pool. Please arrange an extra pillow.' });
+      }
+      if (booking.reference === 'SAMPLE-025') {
+        notes.push({ id: crypto.randomUUID(), guestId: booking.guestId, actor: 'Preview', at: now,
+          body: 'Prefers email for booking updates. Asked about an airport pickup.' });
+        communications.push(makeConfirmation(booking, 'Preview', 'manual', crypto.randomUUID()));
+      }
+    }
     return {
-      actor, guests, notes: [], communications: [],
+      actor, guests, notes, communications,
       startDate,
       policy: defaultPolicy,
       reservations: examples,

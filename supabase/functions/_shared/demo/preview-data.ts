@@ -670,3 +670,39 @@ export function sampleReservations(startDate: string): Reservation[] {
     }, startDate);
   });
 }
+
+// Explicit sample references link repeat visits without matching guests by contact details.
+export function samplePastStays(startDate: string, bookings: Reservation[]): Reservation[] {
+  const visits: [booking: number, daysAgo: number, nights: number][] = [
+    [1, 172, 3], [1, 46, 2], [25, 108, 2], [25, 23, 3], [21, 56, 2],
+    [32, 91, 1], [27, 72, 3], [4, 137, 4], [8, 35, 2], [10, 84, 2],
+    [16, 193, 3], [20, 62, 1], [30, 124, 2], [31, 14, 3], [36, 47, 2],
+    [8, 203, 3], [25, 246, 2], [33, 158, 2],
+  ];
+  return visits.map(([number, daysAgo, length], index) => {
+    const original = bookings.find(item => item.reference === 'SAMPLE-' + String(number).padStart(3, '0'));
+    if (!original?.guestId) throw new Error('Missing guest for sample stay ' + number);
+    const { guest, guestId, units, partySize, source } = original;
+    const reference = 'SAMPLE-' + String(bookings.length + index + 1).padStart(3, '0');
+    const arrival = addDays(startDate, -daysAgo);
+    const departure = addDays(arrival, length);
+    const booked = new Date(addDays(arrival, -7 - index) + 'T10:30:00+08:00').toISOString();
+    const checkedInAt = new Date(arrival + 'T14:30:00+08:00').toISOString();
+    const checkedOutAt = new Date(departure + 'T10:45:00+08:00').toISOString();
+    const total = units.reduce((sum, unit) => sum + unit.nightlyPrice * length, 0);
+    const deposit = Math.round(total / 2);
+    return {
+      reference, guest, guestId, units, partySize, source, arrival, departure, checkedInAt, checkedOutAt,
+      status: 'confirmed', total, deposit,
+      deposits: [
+        { amount: deposit, at: booked, paymentReference: reference + '-DEP' },
+        { amount: total - deposit, at: checkedInAt, paymentReference: reference + '-BAL' },
+      ],
+      activity: [
+        { actor: 'Preview', at: checkedOutAt, message: 'Guest checked out' },
+        { actor: 'Preview', at: checkedInAt, message: 'Guest checked in' },
+        { actor: 'Preview', at: booked, message: sampleLoadedMessage },
+      ],
+    };
+  });
+}
