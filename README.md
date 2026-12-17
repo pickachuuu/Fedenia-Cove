@@ -45,7 +45,15 @@ npm run dev:operations
 
 Copy `apps/operations/.env.example` to `apps/operations/.env.local` and fill in the Supabase URL and publishable key. `OPERATIONS_PROPERTY_ID` identifies the Fedenia Cove property seeded by the staff access migration.
 
-Operations uses a shared database demo in development. For a local or staging production build, set `OPERATIONS_PREVIEW_RESERVATIONS=true`. Apply the Operations migrations through `20261215000200_staff_activity.sql` and deploy the `operations-demo`, `activity-log` and `team-update` Edge Functions with the same `OPERATIONS_PROPERTY_ID` as the Team functions. The first authorized visit seeds the private `operations_demo` schema once per property. Room changes, bookings, payment examples and closures persist across reloads. Use fictional guest details and payment references.
+Operations uses a shared database demo in development. For a local or staging production build, set `OPERATIONS_PREVIEW_RESERVATIONS=true`. Apply the Operations migrations through `20261217000100_demo_guests.sql` and deploy the `operations-demo`, `activity-log` and `team-update` Edge Functions with the same `OPERATIONS_PROPERTY_ID` as the Team functions. The first authorized visit seeds the private `operations_demo` schema once per property. Room changes, bookings, payment examples and closures persist across reloads. Use fictional guest details and payment references.
+
+### Guests and simulated confirmations
+
+Apply the guest migration before deploying `operations-demo` and `team-update`, then update Operations. The migration preserves each existing booking as a separate guest profile. While creating a reservation, use **Guest → Search existing guests** to link future stays. Email and Philippine mobile matches prompt for a choice. Editing the booking contact leaves the profile unchanged, and editing a profile leaves past bookings unchanged.
+
+Open **Guests** for reservation history and guest notes. Use **Reservations → Notes** for booking-specific information. Both views include communication history for authorized roles. Configure access in **Team → Roles & permissions**.
+
+The demo records one simulated confirmation when a booking first becomes confirmed. Without a valid booking email it records a skipped attempt. After correcting the booking email, preview and simulate a confirmation from **Communication**. Resends use the current booking contact and preserve earlier previews. No email provider is called.
 
 ### Staff activity
 
