@@ -15,5 +15,9 @@
     "build:website": "npm run build --workspace=@fedenia/website",
     "build:operations": "npm run build --workspace=@fedenia/operations",
     "preview": "npm run preview --workspace=@fedenia/website"
+  },
+  "devDependencies": {
+    "pg": "8.23.1",
+    "playwright": "1.62.1"
   }
 }
