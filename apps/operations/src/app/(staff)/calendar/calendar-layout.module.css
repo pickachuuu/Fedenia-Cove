@@ -465,11 +465,21 @@
 @media (width < 48rem) {
   .availability { min-width: 0; }
   .scroll {
-    overflow-x: auto;
+    max-block-size: max(10rem, calc(100svh - var(--staff-header-height) - var(--mobile-nav-height) - 1rem));
+    overflow: auto;
+    overscroll-behavior-y: auto;
+    scroll-padding-block-start: 3.75rem;
     scroll-padding-inline-start: 7rem;
     overscroll-behavior-x: contain;
   }
 
+  .timeline thead th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+  }
+
+  .timeline thead .accommodationHeading { z-index: 3; }
   .accommodationColumn { inline-size: 7rem; }
   .timeline { min-width: 34rem; }
   .timeline .booking { min-block-size: 44px; }
