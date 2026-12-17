@@ -110,11 +110,15 @@ export function StaffRoleControls({ roles, members, unavailable }: {
     return { target: role.role, message: 'Role saved.' };
   }, null);
 
-  function togglePermission(id: EditableStaffPermission, selected: boolean, dependent: readonly { id: EditableStaffPermission }[] = []) {
+  function togglePermission(id: EditableStaffPermission, selected: boolean) {
+    const removed = new Set<EditableStaffPermission>([id]);
+    for (const group of staffPermissionGroups) {
+      if ('requires' in group && group.requires === id) removed.add(group.view.id);
+      if (removed.has(group.view.id)) group.actions.forEach(action => removed.add(action.id));
+    }
     setDraft((current) => ({
       ...current,
-      permissions: selected ? [...current.permissions, id] : current.permissions.filter((permission) =>
-        permission !== id && !dependent.some((action) => action.id === permission)),
+      permissions: selected ? [...current.permissions, id] : current.permissions.filter(permission => !removed.has(permission)),
     }));
   }
 
@@ -147,13 +151,15 @@ export function StaffRoleControls({ roles, members, unavailable }: {
                       <FieldError />
                     </TextField>
                     <div className={styles.permissionGroups}>
-                      {staffPermissionGroups.map(({ label, view, actions }) => {
+                      {staffPermissionGroups.map(group => {
+                        const { label, view, actions } = group;
+                        const requiresView = 'requires' in group && !draft.permissions.includes(group.requires);
                         const canView = draft.permissions.includes(view.id);
                         return (
                           <fieldset key={view.id} className={styles.permissionGroup}>
                             <legend>{label}</legend>
-                            <PermissionCheckbox permission={view} selected={canView} disabled={isPending}
-                              onChange={(selected) => togglePermission(view.id, selected, actions)} />
+                            <PermissionCheckbox permission={view} selected={canView} disabled={isPending || requiresView}
+                              onChange={(selected) => togglePermission(view.id, selected)} />
                             {actions.length ? (
                               <div className={styles.permissionActions}>
                                 {actions.map((action) => (

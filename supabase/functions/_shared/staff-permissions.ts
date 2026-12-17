@@ -11,6 +11,14 @@ const reservationStaffPermissions = [
   'reservations.check_out',
   'reservations.mark_no_show',
   'reservations.undo_check_in',
+  'guests.view',
+  'guests.edit',
+  'guests.notes.view',
+  'guests.notes.manage',
+  'reservations.notes.view',
+  'reservations.notes.manage',
+  'communications.view',
+  'communications.send',
 ] as const;
 
 const staffPermissions = {
@@ -60,6 +68,22 @@ export const staffPermissionGroups = [
       { id: 'reservations.mark_no_show', label: 'Mark no-shows' },
       { id: 'reservations.undo_check_in', label: 'Undo check-in' },
     ],
+  },
+  {
+    label: 'Guests', view: { id: 'guests.view', label: 'View guest profiles' },
+    actions: [{ id: 'guests.edit', label: 'Edit guest profiles' }],
+  },
+  {
+    label: 'Guest notes', requires: 'guests.view', view: { id: 'guests.notes.view', label: 'View guest notes' },
+    actions: [{ id: 'guests.notes.manage', label: 'Add guest notes' }],
+  },
+  {
+    label: 'Reservation notes', requires: 'reservations.view', view: { id: 'reservations.notes.view', label: 'View reservation notes' },
+    actions: [{ id: 'reservations.notes.manage', label: 'Add reservation notes' }],
+  },
+  {
+    label: 'Communication', requires: 'reservations.view', view: { id: 'communications.view', label: 'View communication history' },
+    actions: [{ id: 'communications.send', label: 'Resend confirmations' }],
   },
   { label: 'Calendar', view: { id: 'calendar.view', label: 'View calendar' }, actions: [] },
   { label: 'Rooms', view: { id: 'accommodations.view', label: 'View rooms' }, actions: [] },
