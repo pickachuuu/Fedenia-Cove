@@ -14,7 +14,7 @@ import { ReservationDialog } from './reservation-dialog';
 import type { ReservationDraft } from './workspace';
 
 function createDemoStore(startDate: string) {
-  return createStore<DemoSnapshot>(() => ({ startDate, version: 0, rooms: [], reservations: [], notifications: [] }));
+  return createStore<DemoSnapshot>(() => ({ startDate, version: 0, guests: [], notes: [], communications: [], rooms: [], reservations: [], notifications: [] }));
 }
 
 type ReservationPreviewValue = {
@@ -50,7 +50,7 @@ export function ReservationPreview({ children, enabled, previewId, propertyDate 
   const saving = useRef(false);
   const version = useStore(workspace, (state) => state.version);
   const reservations = useStore(workspace, (state) => state.reservations);
-  const shared = enabled && (permissions.includes('reservations.view') ||
+  const shared = enabled && (permissions.includes('guests.view') || permissions.includes('reservations.view') ||
     permissions.includes('calendar.view') || permissions.includes('accommodations.view'));
 
   const ready = shared && version > 0;

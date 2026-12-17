@@ -1,5 +1,6 @@
 'use server';
 
+import { staffSnapshot } from '../../../../../supabase/functions/_shared/demo/snapshot';
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { requireStaffSession } from '../../lib/require-staff-session';
 import { describeChange } from '../../../../../supabase/functions/operations-demo/activity';
@@ -13,7 +14,7 @@ export async function requestDemo(body: DemoRequest, expectedPreview: string | n
   if (id !== expectedPreview) return { error: 'Workspace changed. Reload before continuing.' };
   if (id) {
     const session = await requireStaffSession();
-    if (!session.permissions.some((permission) => ['reservations.view', 'calendar.view', 'accommodations.view'].includes(permission))) {
+    if (!session.permissions.some((permission) => ['guests.view', 'reservations.view', 'calendar.view', 'accommodations.view'].includes(permission))) {
       return { error: 'Booking data is unavailable for this role.' };
     }
     const parsed = demoRequest.safeParse(body);
@@ -29,13 +30,12 @@ export async function requestDemo(body: DemoRequest, expectedPreview: string | n
       if (!allowed(input.change, session.role, session.permissions)) return { error: 'Action not permitted.' };
       if (input.version !== preview.version) return { error: 'Temporary records changed. Please try again.', stale: true };
       const before = store.getState();
-      const { error } = applyChange(store, input.change);
+      const { error } = applyChange(store, input.change, session.permissions.includes('guests.view'));
       if (error) return { error };
       logTemporary(preview, session.actor, describeChange(input.change, before, store.getState()));
       preview.version++;
     }
-    const { startDate, policy, rooms, reservations, notifications } = store.getState();
-    return { snapshot: { startDate, policy, rooms, reservations, notifications, version: preview.version } };
+    return { snapshot: staffSnapshot(store.getState(), preview.version, session.permissions) };
   }
 
   const config = getAuthConfig();
@@ -46,8 +46,8 @@ export async function requestDemo(body: DemoRequest, expectedPreview: string | n
   const { data: { session } } = await client.auth.getSession();
   if (!session) return { error: 'Sign in again to access the shared demo.' };
   const { data, error } = await client.functions.invoke<DemoResponse>('operations-demo', {
-    // Reject inventory writes on older handlers that would discard category or package fields.
-    body: 'change' in body && ['policy', 'room', 'category', 'create', 'edit'].includes(body.change.kind) ? { inventoryRequest: body } : body,
+    // Older handlers must reject commands instead of silently dropping profile or note fields.
+    body: { guestRequest: body },
     headers: { Authorization: `Bearer ${session.access_token}` },
   });
   if (error instanceof FunctionsHttpError) {
