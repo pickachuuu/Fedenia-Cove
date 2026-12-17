@@ -28,7 +28,6 @@ export default async function StaffLayout({ children }: { children: ReactNode })
             <Image src={emblem} alt="Fedenia Cove" width={36} height={36} className={styles.emblem} loading="eager" />
           </div>
           <StaffNavigation isAdmin={session.role === 'resort_admin'} />
-          {process.env.NODE_ENV === 'development' && <DevTools empty={!!preview} />}
         </aside>
         <div className={styles.workspace}>
           <ReservationPreview key={JSON.stringify([session.actor, preview])} previewId={preview} enabled={previewEnabled} propertyDate={propertyDate}>
@@ -36,6 +35,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
             <main className={styles.content}><StaffContent>{children}</StaffContent></main>
           </ReservationPreview>
         </div>
+        {process.env.NODE_ENV === 'development' && <DevTools empty={!!preview} />}
       </div>
     </StaffPermissionsProvider>
   );
