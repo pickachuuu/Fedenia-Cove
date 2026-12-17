@@ -1,3 +1,6 @@
+import { z } from 'zod';
+import { templateKinds, scheduleKinds } from '../_shared/demo/email-templates.ts';
+import { testTemplate } from './template-test.ts';
 import { configuredMailbox, sendTestConfirmation } from './resend.ts';
 import { staffSnapshot } from '../_shared/demo/snapshot.ts';
 import { today } from '@internationalized/date';
@@ -18,6 +21,26 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
   const body = await request.json().catch(() => null);
   const testMailbox = configuredMailbox(Deno.env.get('BOOKING_TEST_RECIPIENT'));
   const bookingKey = testMailbox && Deno.env.get('RESEND_BOOKINGS_API_KEY');
+  if (body?.emailSettings) {
+    if (role !== 'resort_admin' || !permissions.includes('communications.view')) throw new TeamError(403, 'Admin access required.');
+    const input = z.discriminatedUnion('action', [
+      z.strictObject({ action: z.literal('settings') }),
+      z.strictObject({ action: z.literal('toggle'), kind: z.enum(scheduleKinds), enabled: z.boolean() }),
+      z.strictObject({ action: z.literal('test'), kind: z.enum(templateKinds), id: z.uuid(), day: z.iso.date() }),
+    ]).safeParse(body.emailSettings);
+    if (!input.success) throw new TeamError(400, 'Invalid email settings request.');
+    const command = input.data;
+    if (command.action !== 'settings' && !permissions.includes('communications.send')) throw new TeamError(403, 'Email permission required.');
+    if (command.action === 'test') {
+      if (!testMailbox || !bookingKey) return { error: 'Test email is not configured.' };
+      if (command.day !== today('Asia/Manila').toString()) return { error: 'Reload to preview today’s sample.' };
+      return testTemplate(admin, propertyId, command.kind, command.day, command.id, testMailbox, bookingKey);
+    }
+    const { data, error } = await admin.rpc('demo_email_settings', { p_property_id: propertyId,
+      ...(command.action === 'toggle' ? { p_kind: command.kind, p_enabled: command.enabled } : {}) });
+    if (error || !data) throw new TeamError(503, 'Email settings are unavailable.');
+    return data;
+  }
   const parsed = demoRequest.safeParse(body?.guestRequest ?? body?.inventoryRequest ?? body?.ratedRequest ?? body);
   if (!parsed.success) throw new TeamError(400, 'Check the details and try again.');
   const input = parsed.data;
