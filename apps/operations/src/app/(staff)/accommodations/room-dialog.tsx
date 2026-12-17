@@ -1,306 +1,246 @@
-﻿'use client';
+'use client';
 
-import { Dropdown } from '@heroui/react/dropdown';
-import { Switch } from '@heroui/react/switch';
+import { useState } from 'react';
+import { useStore } from 'zustand';
+import { useReservationPreview } from '../../../features/reservations/reservation-preview';
+import { parseDate } from '@internationalized/date';
+import { StayDateRange } from '../../../features/reservations/stay-date-range';
+import { addDays, availableUnits, formatDate, type RoomBlock } from '../../../features/reservations/preview-data';
 import { Button } from '@heroui/react/button';
-import { Form } from '@heroui/react/form';
-import { Input } from '@heroui/react/input';
-import { Label } from '@heroui/react/label';
+import { Switch } from '@heroui/react/switch';
 import { StayTimeField } from '../../../features/reservations/stay-time-field';
 import { Choice } from '../../../features/reservations/choice';
-import { Modal } from '@heroui/react/modal';
-import { TextField } from '@heroui/react/textfield';
-import { toast } from '@heroui/react/toast';
-import { useRef, useState, type FormEvent } from 'react';
-import { useStore } from 'zustand';
-import {
-  categoriesFor, categoryId, type Category, defaultPolicy, formatArrivalTime, hasCustomCleaning, hasCustomHours, rateLabels, ratesFor, overnight, type Rate, type RateKind, clockTime, readTime, addDays, availableUnits, compactAccommodationName, formatDate, parseDepositAmount, readDate,
-  type AccommodationType, type RoomBlock,
-} from '../../../features/reservations/preview-data';
+import { categoriesFor, categoryId, hasCustomCleaning, hasCustomHours, type ResortPolicy, clockTime, ratesFor, compactAccommodationName, defaultPolicy, formatMoney, parseDepositAmount,
+  rateLabels, readTime, validateRates, type AccommodationType, type Reservation, type Rate, type RateKind } from '../../../features/reservations/preview-data';
 import { validateRoom } from '../../../features/reservations/room-inventory';
-import { useReservationPreview } from '../../../features/reservations/reservation-preview';
-import dialog from '../../../features/reservations/reservation-dialog.module.css';
-import styles from './accommodations-layout.module.css';
+import { Field, Review, StaffDialog, useDraft, useSteps, Confirmation } from '../../../components/dialogs/dialog';
+import s from '../../../components/dialogs/dialog.module.css';
 
 export type Editor = { kind: 'room'; room?: AccommodationType } | { kind: 'block' }
   | { kind: 'release'; room: AccommodationType; block: RoomBlock };
 
-function newRate(kind: RateKind): Rate {
-  if (kind === 'day') return { kind, start: 480, end: 1020, price: 0 };
-  if (kind === 'overnight') return { ...overnight, price: 0 };
-  return { kind, hours: kind === 'fixed' ? 6 : 1, price: 0 };
-}
-
-type NewCategory = Pick<Category, 'name' | 'facility'>;
-
-function CategoryEditor({ categories, initial, onUse, onCancel }: {
-  categories: Category[];
-  initial: NewCategory;
-  onUse(category: NewCategory): void;
-  onCancel?: () => void;
-}) {
-  const [name, setName] = useState(initial.name);
-  const [facility, setFacility] = useState(initial.facility);
-  const [error, setError] = useState('');
-  function useCategory() {
-    const trimmed = name.trim().replace(/\s+/g, ' ');
-    if (!trimmed) return setError('Enter a category name.');
-    const existing = categories.find(item => item.name.toLowerCase() === trimmed.toLowerCase());
-    if (existing) return setError(existing.archived
-      ? 'This category is archived. Restore it in Resort settings.'
-      : 'This category already exists. Choose it from the list.');
-    onUse({ name: trimmed, facility });
-  }
-
-  return <section className={styles.rateGroup} aria-label="New category">
-    <div className={styles.pair}>
-      <TextField value={name} maxLength={48} isRequired isInvalid={!!error}
-        onChange={value => { setName(value); setError(''); }}>
-        <Label>Category name</Label>
-        <Input autoFocus placeholder={facility ? 'Event pavilion' : 'Suite'} onKeyDown={event => {
-          if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-            event.preventDefault();
-            useCategory();
-          }
-        }} />
-      </TextField>
-      <div className={styles.choice}>
-        <Choice label="Booking type" options={{ stay: 'Accommodation', venue: 'Facility' }}
-          value={facility ? 'venue' : 'stay'} set={value => setFacility(value === 'venue')} />
-      </div>
-    </div>
-    {error && <p role="alert" className={styles.categoryError}>{error}</p>}
-    <p className={styles.hint}>{facility ? 'For halls and venues rented by time or by day.' : 'For rooms and other spaces that can offer overnight stays.'}</p>
-    <div className={styles.categoryActions}>
-      {onCancel && <Button type="button" size="sm" variant="outline" onPress={onCancel}>Back to categories</Button>}
-      <Button type="button" size="sm" onPress={useCategory}>Use category</Button>
-    </div>
-  </section>;
-}
+type Save = ReturnType<typeof useReservationPreview>['save'];
 
 export function RoomDialog({ editor, close, onAdded }: { editor: Editor; close(): void; onAdded(): void }) {
   const { workspace, save: send, showSaveNotice } = useReservationPreview();
   const [saveChange] = useState(() => send);
   const { rooms, startDate: today, reservations } = useStore(workspace);
-  const [selected, setSelected] = useState(rooms[0]?.id ?? '');
-  const [kind, setKind] = useState('maintenance');
-  const [arrival, setArrival] = useState(today);
-  const [departure, setDeparture] = useState(addDays(today, 1));
-  const room = editor.kind === 'block' ? rooms.find(({ id }) => id === selected)! : editor.room;
-  const [plans, setPlans] = useState(() => room && editor.kind === 'room' ? ratesFor(room) : [newRate('overnight')]);
   const policy = useStore(workspace, state => state.policy ?? defaultPolicy);
-  const categories = categoriesFor(policy).filter(item => !item.archived);
-  const [category, setCategory] = useState(room ? categoryId(room) : categories[0]?.id ?? 'new');
-  const [newCategory, setNewCategory] = useState<NewCategory>();
-  const [editingCategory, setEditingCategory] = useState(editor.kind === 'room' && !categories.length);
-  const categoryButton = useRef<HTMLButtonElement>(null);
-  const facility = !!(category === 'new' ? newCategory : categories.find(item => item.id === category))?.facility;
-  function finishCategory() {
-    setEditingCategory(false);
-    requestAnimationFrame(() => categoryButton.current?.focus());
+  const save: Save = async change => {
+    const error = await saveChange(change);
+    if (error) return error;
+    if (editor.kind === 'room' && !editor.room) onAdded();
+    close();
+    showSaveNotice(editor.kind === 'room' ? editor.room ? 'Changes saved' : 'Space added'
+      : editor.kind === 'block' ? 'Room block saved' : editor.block.arrival > today ? 'Room block cancelled' : 'Rooms reopened');
+    return undefined;
+  };
+  const props = { rooms, reservations, today, close, save };
+  if (editor.kind === 'room') return <SpaceEditor {...props} room={editor.room} policy={policy} />;
+  if (editor.kind === 'block') return <BlockUnits {...props} />;
+  const { room, block } = editor;
+  const title = block.arrival > today ? 'Cancel block' : 'Reopen rooms';
+  return <Confirmation icon="spaces" title={title} subtitle={compactAccommodationName(room.name)} action={title} cancel="Keep block"
+    close={close} save={() => save({ kind: 'release', id: room.id, blockId: block.id })}>
+    <p>Release {block.units} {block.units === 1 ? 'unit' : 'units'} for booking from {formatDate(block.arrival < today ? today : block.arrival)} until {formatDate(block.departure)}?</p>
+    <p className={s.note}>Reason for block · {block.reason}</p>
+  </Confirmation>;
+}
+
+function Toggle({ label, value, set }: { label: string; value: boolean; set(next: boolean): void }) {
+  return <Switch isSelected={value} onChange={set} aria-label={label}>
+    <Switch.Content className="min-h-10 w-full">
+      <Switch.Control><Switch.Thumb /></Switch.Control>{label}
+    </Switch.Content>
+  </Switch>;
+}
+
+const kinds = Object.keys(rateLabels) as RateKind[];
+const blankRate = () => ({ price: '', start: '08:00', end: '17:00', hours: '1' });
+function spaceDraft(policy: ResortPolicy, room?: AccommodationType) {
+  const first = categoriesFor(policy).find(item => !item.archived);
+  const initial = {
+    name: '', category: first?.id ?? 'new', units: '1', occupancy: '2',
+    selected: [first?.facility ? 'day' : 'overnight'] as RateKind[],
+    rates: { overnight: blankRate(), day: blankRate(), hourly: blankRate(), fixed: blankRate() },
+    customHours: false, start: clockTime(policy.start), end: clockTime(policy.end),
+    nights: '1', customCleaning: false, cleaning: String(policy.cleaning),
+  };
+
+  if (!room) return initial;
+  const plans = ratesFor(room);
+  const rates = { ...initial.rates };
+  let start = clockTime(policy.start);
+  let end = clockTime(policy.end);
+  for (const plan of plans) {
+    const rate = { ...blankRate(), price: (plan.price / 100).toFixed(2) };
+    if ('hours' in plan) rate.hours = String(plan.hours);
+    else if (plan.kind === 'overnight') {
+      start = clockTime(plan.start);
+      end = clockTime(plan.end);
+    } else {
+      rate.start = clockTime(plan.start);
+      rate.end = clockTime(plan.end);
+    }
+    rates[plan.kind] = rate;
   }
-  function chooseCategory(id: string, draft = newCategory) {
-    setCategory(id);
-    if (id === 'new' ? draft?.facility : categories.find(item => item.id === id)?.facility) {
-      const timed = plans.filter(plan => plan.kind !== 'overnight');
-      setPlans(timed.length ? timed : [newRate('day')]);
+  return {
+    name: compactAccommodationName(room.name), category: categoryId(room), units: String(room.capacity),
+    occupancy: String(room.occupancy), selected: plans.map(plan => plan.kind), rates, start, end,
+    customHours: hasCustomHours(room), nights: String(room.minimumNights ?? 1),
+    customCleaning: hasCustomCleaning(room), cleaning: String(room.cleaning ?? policy.cleaning),
+  };
+}
+
+function SpaceEditor({ rooms, room, reservations, today, policy, close, save }: {
+  policy: ResortPolicy; save: Save; close(): void;
+  rooms: AccommodationType[]; room?: AccommodationType; reservations: Reservation[]; today: string;
+}) {
+  const steps = useSteps(!!room);
+  const { draft: d, update, form } = useDraft({ ...spaceDraft(policy, room), categoryName: '', facility: false });
+  const categories = categoriesFor(policy).filter(item => !item.archived || (room && item.id === categoryId(room)));
+  const newCategory = { name: d.categoryName.trim().replace(/\s+/g, ' '), facility: d.facility };
+  const category = categories.find(item => item.id === d.category) ?? newCategory;
+  const allowed = kinds.filter(kind => !category.facility || kind !== 'overnight');
+  const overnight = d.selected.includes('overnight');
+  const cleaning = d.customCleaning ? Number(d.cleaning) : policy.cleaning;
+  const start = d.customHours ? d.start : clockTime(policy.start);
+  const end = d.customHours ? d.end : clockTime(policy.end);
+  const rates = d.selected.map((kind): Rate => {
+    const rate = d.rates[kind];
+    const price = parseDepositAmount(rate.price) ?? 0;
+    if (kind === 'overnight') return { kind, price, start: readTime(start), end: readTime(end) };
+    if (kind === 'day') return { kind, price, start: readTime(rate.start), end: readTime(rate.end) };
+    return { kind, price, hours: Number(rate.hours) };
+  });
+
+  const values = {
+    category: d.category, name: room && d.name.trim() === compactAccommodationName(room.name) ? room.name : d.name.trim(),
+    capacity: Number(d.units), occupancy: Number(d.occupancy), rates, cleaning,
+    customHours: overnight && d.customHours, customCleaning: d.customCleaning,
+    minimumNights: overnight ? Number(d.nights) : 1,
+    nightlyPrice: rates.find(rate => rate.kind === 'overnight')?.price ?? 0,
+  };
+  function chooseCategory(id: string, customFacility = d.facility) {
+    const facility = id === 'new' ? customFacility : categories.find(item => item.id === id)?.facility;
+    const selection = facility ? d.selected.filter(kind => kind !== 'overnight') : d.selected;
+    update({ category: id, facility: customFacility, selected: selection.length ? selection : ['day'] });
+  }
+  function validate(index: number) {
+    if (index === 0) {
+      const name = d.name.trim().replace(/\s+/g, ' ').toLowerCase();
+      if (!name) return 'Enter a space name.';
+      if (d.category === 'new') {
+        if (!newCategory.name) return 'Enter a category name.';
+        const existing = categoriesFor(policy).find(item => item.name.toLowerCase() === newCategory.name.toLowerCase());
+        if (existing) return existing.archived ? 'Restore this archived category in Settings.' : 'This category already exists. Choose it from the list.';
+      } else if (!categories.some(item => item.id === d.category)) return 'Choose a category.';
+      if (rooms.some(other => other.id !== room?.id && compactAccommodationName(other.name).toLowerCase() === name)) return 'That space name already exists.';
+      if (![d.units, d.occupancy].every(n => Number.isInteger(+n) && +n >= 1 && +n <= 999)) return 'Enter 1 to 999 units and guests per unit.';
+    }
+    if (index === 1) return validateRates(rates.map(rate => rate.kind === 'overnight'
+      ? { ...rate, start: policy.start, end: policy.end } : rate), policy.cleaning);
+    if (index === 2) {
+      if (overnight && (!Number.isInteger(+d.nights) || +d.nights < 1 || +d.nights > 365)) return 'Choose a minimum stay of 1 to 365 nights.';
+      if (d.customCleaning && !d.cleaning.trim()) return 'Enter the cleaning time in minutes.';
+      return validateRoom({ ...room, ...values, id: room?.id ?? 'new', facility: category.facility }, rooms, reservations, today);
     }
   }
-  const [advanced, setAdvanced] = useState(false);
-  const [customHours, setCustomHours] = useState(() => !!room && hasCustomHours(room));
-  const [customCleaning, setCustomCleaning] = useState(() => !!room && hasCustomCleaning(room));
-  const nightPlan = plans.find(rate => rate.kind === 'overnight');
-  const hasNight = nightPlan?.kind === 'overnight';
-  const kinds = Object.keys(rateLabels).filter(kind => !facility || kind !== 'overnight') as RateKind[];
-  const unused = kinds.filter(kind => !plans.some(plan => plan.kind === kind));
-  const validDates = readDate(arrival) && readDate(departure) && arrival >= today && departure > arrival;
-  const available = validDates && room ? availableUnits(room, { arrival, departure }, reservations, undefined, true) : 0;
-  const title = editor.kind === 'release' ? (editor.block.arrival > today ? 'Cancel block' : 'Reopen rooms')
-    : editor.kind === 'block' ? 'Block units' : room ? 'Edit space' : 'Add space';
+  return <StaffDialog icon="spaces" title={room ? 'Edit space' : 'Add space'} close={close}
+    save={() => save({ kind: 'room', id: room?.id, ...values, newCategory: d.category === 'new' ? newCategory : undefined })} form={form} action={room ? 'Save changes' : 'Add space'}
+    steps={{ ...steps, labels: ['Details', 'Rates', 'Rules', 'Review'], validate }}>
+    {steps.step === 0 && <>
+      <h3>Space details</h3>
+      <div className={s.pair}>
+        <Field label="Name" validate={value => value.trim() ? undefined : 'Enter a space name.'} maxLength={60} placeholder="Garden suite" value={d.name} set={name => update({ name })} />
+        <Choice popoverClassName={s.choiceMenu} label="Category" value={d.category} set={chooseCategory} options={{ ...Object.fromEntries(categories.map(item => [item.id, item.name])), new: 'New category' }} />
+        {d.category === 'new' && <>
+          <Field label="Category name" value={d.categoryName} set={categoryName => update({ categoryName })} maxLength={48} />
+          <Choice label="Booking type" popoverClassName={s.choiceMenu} options={{ stay: 'Accommodation', facility: 'Facility' }}
+            value={d.facility ? 'facility' : 'stay'} set={value => chooseCategory('new', value === 'facility')} />
+        </>}
+        <Field label="Number of units" type="number" min={1} max={999} value={d.units} set={units => update({ units })} />
+        <Field label="Max guests per unit" type="number" min={1} max={999} value={d.occupancy} set={occupancy => update({ occupancy })} />
+      </div>
+      {category.facility && <p className={s.note}>Facilities use timed rates and do not count toward sleeping capacity.</p>}
+    </>}
+    {steps.step === 1 && <>
+      <h3>Rates</h3>
+      {d.selected.map((kind, i) => {
+        const rate = d.rates[kind];
+        function change(patch: Partial<typeof rate>) { update({ rates: { ...d.rates, [kind]: { ...rate, ...patch } } }); }
+        return <div className={i ? s.group : s.fields} key={kind}>
+          <div className={s.pair}>
+            <Choice popoverClassName={s.choiceMenu} label="Rate type" options={Object.fromEntries(allowed.filter(k => k === kind || !d.selected.includes(k)).map(k => [k, rateLabels[k]]))}
+              value={kind} set={value => update({ selected: d.selected.map(k => k === kind ? value as RateKind : k) })} />
+            <Field label={kind === 'hourly' ? 'Price per hour (₱)' : kind === 'overnight' ? 'Price per night (₱)' : 'Price per visit (₱)'}
+              inputMode="decimal" validate={value => parseDepositAmount(value) ? undefined : 'Enter a positive price with up to two decimal places.'} placeholder="0.00" value={rate.price} set={price => change({ price })} />
+          </div>
+          {kind === 'day' && <div className={s.pair}>
+            <StayTimeField label="Starts" initial={rate.start} onChange={value => change({ start: value.slice(0, 5) })} />
+            <StayTimeField label="Ends" initial={rate.end} onChange={value => change({ end: value.slice(0, 5) })} />
+          </div>}
+          {(kind === 'hourly' || kind === 'fixed') && <Field label={kind === 'hourly' ? 'Minimum hours' : 'Duration in hours'}
+            type="number" min={1} max={24} value={rate.hours} set={hours => change({ hours })} />}
+          {d.selected.length > 1 && <Button className="justify-self-start" type="button" size="sm" variant="outline"
+            onPress={() => update({ selected: d.selected.filter(k => k !== kind) })}>Remove rate</Button>}
+        </div>;
+      })}
+      {allowed.length > d.selected.length && <Button className="justify-self-start" type="button" variant="outline"
+        onPress={() => update({ selected: [...d.selected, allowed.find(k => !d.selected.includes(k))!] })}>Add another rate</Button>}
+    </>}
+    {steps.step === 2 && <>
+      <h3>Availability rules</h3>
+      {overnight && <>
+        <Field label="Minimum nights" type="number" min={1} max={365} value={d.nights} set={nights => update({ nights })} />
+        <Toggle label="Custom overnight times" value={d.customHours} set={customHours => update({ customHours })} />
+        {d.customHours ? <div className={s.pair}>
+          <StayTimeField label="Check-in" initial={d.start} onChange={value => update({ start: value.slice(0, 5) })} />
+          <StayTimeField label="Checkout" initial={d.end} onChange={value => update({ end: value.slice(0, 5) })} />
+        </div> : <p className={s.note}>Resort defaults · {start} check-in · {end} checkout</p>}
+      </>}
+      <Toggle label="Custom cleaning time" value={d.customCleaning} set={customCleaning => update({ customCleaning })} />
+      {d.customCleaning ? <Field label="Cleaning time (minutes)" type="number" min={0} max={1440} value={d.cleaning} set={cleaning => update({ cleaning })} />
+        : <p className={s.note}>Resort default · {cleaning} minutes after each stay</p>}
+    </>}
+    {steps.step === 3 && <Review edit={steps.edit} sections={[
+      ['Space details', d.name + ' · ' + category.name + ' · ' + d.units + ' × ' + d.occupancy + ' guests'],
+      ['Rates', rates.map(rate => <p key={rate.kind}>{rateLabels[rate.kind]} · {formatMoney(rate.price)}
+        {rate.kind === 'day' && ' · ' + clockTime(rate.start) + ' – ' + clockTime(rate.end)}
+        {'hours' in rate && (rate.kind === 'hourly' ? ' / hour · Minimum ' : ' · ') + rate.hours + ' h'}</p>)],
+      ['Availability rules', <>{overnight && <p>{start} check-in · {end} checkout · Minimum nights {d.nights}</p>}{cleaning} minutes for cleaning</>],
+    ]} />}
+  </StaffDialog>;
+}
 
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (editingCategory) return;
-    const form = new FormData(event.currentTarget);
-    const text = (key: string) => String(form.get(key) ?? '').trim();
-    let change: Parameters<typeof saveChange>[0];
-    let notice: string;
-    if (editor.kind === 'room') {
-      const rates: Rate[] = plans.map(({ kind }) => {
-        const price = parseDepositAmount(text(kind + 'Price')) ?? 0;
-        if (kind === 'overnight' && !customHours) return { kind, price, start: policy.start, end: policy.end };
-        return kind === 'day' || kind === 'overnight'
-          ? { kind, price, start: readTime(text(kind + 'Start')), end: readTime(text(kind + 'End')) }
-          : { kind, price, hours: Number(text(kind + 'Hours')) };
-      });
-      const updated = {
-        ...room, facility, category, id: room?.id ?? crypto.randomUUID(),
-        name: room && text('name') === compactAccommodationName(room.name) ? room.name : text('name'), capacity: Number(text('capacity')), occupancy: Number(text('occupancy')),
-        rates, customHours: hasNight && customHours, customCleaning,
-        minimumNights: hasNight ? Number(text('minimumNights')) : 1,
-        cleaning: !customCleaning ? policy.cleaning : text('cleaning') ? Number(text('cleaning')) : NaN,
-        nightlyPrice: rates.find(rate => rate.kind === 'overnight')?.price ?? 0,
-      };
-      if (!Number.isInteger(updated.minimumNights) || updated.minimumNights < 1 || updated.minimumNights > 365) {
-        setAdvanced(true);
-        toast.danger('Choose a minimum stay of 1 to 365 nights.');
-        return;
-      }
-      const error = validateRoom(updated, rooms, reservations, today);
-      if (error) { setAdvanced(true); toast.danger(error); return; }
-      change = { kind: 'room', id: room?.id, category,
-        newCategory: category === 'new' ? newCategory : undefined,
-        customHours: updated.customHours, customCleaning, minimumNights: updated.minimumNights,
-        name: updated.name, capacity: updated.capacity, occupancy: updated.occupancy, rates, cleaning: updated.cleaning, nightlyPrice: updated.nightlyPrice };
-      notice = room ? 'Changes saved' : 'Space added';
-    } else if (editor.kind === 'block' && room) {
-      if (!validDates) { toast.danger('Choose a start date today or later and a later reopening date.'); return; }
-      const units = Number(text('units'));
-      if (!Number.isInteger(units) || units < 1 || units > available) {
-        toast.danger(available ? `Choose between 1 and ${available} units.` : 'No units are free for the entire period.');
-        return;
-      }
-      if (!text('reason')) { toast.danger('Enter a reason for the block.'); return; }
-      change = { kind: 'block', id: room.id, block: { arrival, departure, units,
-        kind: kind === 'out' ? 'out' : 'maintenance', reason: text('reason') } };
-      notice = 'Room block saved';
-    } else if (editor.kind === 'release') {
-      change = { kind: 'release', id: editor.room.id, blockId: editor.block.id };
-      notice = editor.block.arrival > today ? 'Room block cancelled' : 'Rooms reopened';
-    } else return;
-    const error = await saveChange(change);
-    if (error) { toast.danger(error); return; }
-    if (!room) onAdded();
-    close();
-    showSaveNotice(notice);
-  }
-
-  return <Modal.Backdrop isOpen onOpenChange={(open) => { if (!open) close(); }}>
-    <Modal.Container scroll="inside" size={editor.kind === 'room' ? 'lg' : 'md'}>
-      <Modal.Dialog className={editor.kind === 'room' ? `${dialog.dialog} ${styles.editor}` : dialog.dialog}>
-        <Form className={dialog.form} onSubmit={save} validationBehavior="aria">
-          <Modal.Header className={dialog.header}><Modal.Heading>{title}</Modal.Heading></Modal.Header>
-          <Modal.Body className={dialog.fields}>
-            {editor.kind === 'room' ? <>
-              <h3 className={styles.sectionHeading}>Details</h3>
-              <TextField name="name" defaultValue={room ? compactAccommodationName(room.name) : undefined} maxLength={60} isRequired>
-                <Label>Name</Label><Input placeholder="Garden suite" />
-              </TextField>
-              {editingCategory ? <CategoryEditor categories={categoriesFor(policy)}
-                initial={newCategory ?? { name: '', facility }}
-                onCancel={categories.length || newCategory ? finishCategory : undefined}
-                onUse={draft => {
-                  setNewCategory(draft);
-                  chooseCategory('new', draft);
-                  finishCategory();
-                }} /> : <>
-                <div className={styles.categoryRow}>
-                  <Choice label="Category"
-                    options={{ ...Object.fromEntries(categories.map(item => [item.id, item.name])),
-                      ...(newCategory ? { new: newCategory.name } : {}) }}
-                    value={category} set={chooseCategory} />
-                  <Button ref={categoryButton} type="button" onPress={() => setEditingCategory(true)}>
-                    {newCategory ? 'Edit new category' : 'New category'}
-                  </Button>
-                </div>
-                {category === 'new' && <p className={styles.hint} role="status">This category will be created when you save the space.</p>}
-              </>}
-              {facility && <p className={styles.hint}>Facilities use timed rates. Their guests don’t count toward sleeping capacity.</p>}
-              <div className={styles.pair}>
-                <TextField name="capacity" defaultValue={String(room?.capacity ?? 1)} inputMode="numeric" isRequired>
-                  <Label>Number of units</Label><Input />
-                </TextField>
-                <TextField name="occupancy" defaultValue={String(room?.occupancy ?? 2)} inputMode="numeric" isRequired>
-                  <Label>Max guests per unit</Label><Input />
-                </TextField>
-              </div>
-              <h3 className={styles.sectionHeading}>Pricing</h3>
-              {plans.map(plan => {
-                const { kind } = plan;
-                return <fieldset key={kind} className={kind === 'overnight' ? styles.baseRate : styles.rateGroup}>
-                  <legend className="sr-only">{rateLabels[kind]} rate</legend>
-                  <div className={styles.pair}>
-                    <div className={styles.choice}>
-                      <Choice label="Rate type" value={kind}
-                        options={Object.fromEntries(kinds.filter(item => item === kind || unused.includes(item)).map(item => [item, rateLabels[item]]))}
-                        set={value => {
-                          if (value === kind) return;
-                          const next = value as RateKind;
-                          const original = room && ratesFor(room).find(rate => rate.kind === next);
-                          setPlans(plans.map(item => item.kind === kind ? original ?? newRate(next) : item));
-                        }} />
-                    </div>
-                    <TextField name={kind + 'Price'} defaultValue={plan.price ? (plan.price / 100).toFixed(2) : ''} inputMode="decimal" isRequired>
-                      <Label>{kind === 'overnight' ? 'Price per night' : kind === 'hourly' ? 'Price per hour' : 'Price per visit'} (PHP)</Label>
-                      <Input placeholder="0.00" />
-                    </TextField>
-                  </div>
-                  {plan.kind === 'day' && <div className={styles.pair}>
-                    <StayTimeField label="Starts" name="dayStart" initial={clockTime(plan.start)} />
-                    <StayTimeField label="Ends" name="dayEnd" initial={clockTime(plan.end)} />
-                  </div>}
-                  {'hours' in plan && <TextField name={kind + 'Hours'} defaultValue={String(plan.hours)} inputMode="numeric" isRequired>
-                    <Label>{kind === 'hourly' ? 'Minimum hours' : 'Duration in hours'}</Label><Input />
-                  </TextField>}
-                  {plans.length > 1 && <Button type="button" size="sm" variant="outline" aria-label={'Remove ' + rateLabels[kind]}
-                    onPress={() => setPlans(plans.filter(item => item.kind !== kind))}>Remove rate</Button>}
-                </fieldset>;
-              })}
-              {!!unused.length && <Dropdown>
-                <Button type="button" size="sm" variant="outline">+ Add another rate</Button>
-                <Dropdown.Popover placement="bottom start">
-                  <Dropdown.Menu aria-label="Additional rates">
-                    {unused.map(kind => <Dropdown.Item key={kind} id={kind}
-                      onAction={() => setPlans([...plans, newRate(kind)])}>{rateLabels[kind]}</Dropdown.Item>)}
-                  </Dropdown.Menu>
-                </Dropdown.Popover>
-              </Dropdown>}
-              <p className={styles.hint}>Rates share the same units. Existing bookings keep their prices.</p>
-              <Button type="button" variant="outline" aria-expanded={advanced} aria-controls="rate-options"
-                onPress={() => setAdvanced(!advanced)}>Advanced settings {advanced ? '−' : '+'}</Button>
-              <div className={styles.advanced} id="rate-options" hidden={!advanced}>
-                {hasNight && <>
-                  <Switch isSelected={customHours} onChange={setCustomHours}>
-                    <Switch.Control><Switch.Thumb /></Switch.Control><Switch.Content>Custom overnight times</Switch.Content>
-                  </Switch>
-                  {customHours && <div className={styles.pair}>
-                    <StayTimeField label="Check-in" name="overnightStart" initial={clockTime(room && hasCustomHours(room) ? nightPlan.start : policy.start)} />
-                    <StayTimeField label="Check-out" name="overnightEnd" initial={clockTime(room && hasCustomHours(room) ? nightPlan.end : policy.end)} />
-                  </div>}
-                  <TextField name="minimumNights" defaultValue={String(room?.minimumNights ?? 1)} inputMode="numeric" isRequired>
-                    <Label>Minimum nights</Label><Input />
-                  </TextField>
-                </>}
-                <Switch isSelected={customCleaning} onChange={setCustomCleaning}>
-                  <Switch.Control><Switch.Thumb /></Switch.Control><Switch.Content>Custom cleaning time</Switch.Content>
-                </Switch>
-                {customCleaning && <TextField name="cleaning" defaultValue={String(room?.cleaning ?? policy.cleaning)} inputMode="numeric" isRequired>
-                  <Label>Cleaning time after each stay (minutes)</Label><Input />
-                </TextField>}
-              </div>
-              <p className={styles.hint}>{hasNight && (customHours ? 'Custom overnight times' :
-                formatArrivalTime(policy.start) + ' check-in · ' + formatArrivalTime(policy.end) + ' checkout')}
-                {hasNight && ' · '}{customCleaning ? 'Custom cleaning time' : policy.cleaning + ' min cleaning'}</p>
-            </> : editor.kind === 'block' ? <>
-              <Choice label="Room or facility" options={Object.fromEntries(rooms.map((item) => [item.id, compactAccommodationName(item.name)]))}
-                value={selected} set={setSelected} />
-              <Choice label="Status" options={{ maintenance: 'Under maintenance', out: 'Out of service' }} value={kind} set={setKind} />
-              <div className={styles.pair}>
-                <label>From<Input type="date" min={today} value={arrival} onChange={(e) => setArrival(e.target.value)} /></label>
-                <label>Reopens<Input type="date" min={readDate(arrival) ? addDays(arrival, 1) : today} value={departure} onChange={(e) => setDeparture(e.target.value)} /></label>
-              </div>
-              <TextField name="units" defaultValue="1" inputMode="numeric" isRequired><Label>Units to block</Label><Input /></TextField>
-              <p aria-live="polite" className={styles.hint}>{validDates ? `${available} available throughout the selected dates.` : 'Choose a later reopening date.'}</p>
-              <TextField name="reason" maxLength={100} isRequired><Label>Reason</Label><Input placeholder="Air conditioning repair" /></TextField>
-            </> : <p>Release {editor.block.units} {editor.block.units === 1 ? 'unit' : 'units'} of {compactAccommodationName(editor.room.name)} for booking
-              from {formatDate(editor.block.arrival < today ? today : editor.block.arrival)} until {formatDate(editor.block.departure)}?</p>}
-          </Modal.Body>
-          <Modal.Footer>
-            <Button type="button" variant="outline" onPress={close}>{editor.kind === 'release' ? 'Keep block' : 'Cancel'}</Button>
-            <Button type="submit" isDisabled={editingCategory}>{editor.kind === 'room' && room ? 'Save changes' : title}</Button>
-          </Modal.Footer>
-        </Form>
-      </Modal.Dialog>
-    </Modal.Container>
-  </Modal.Backdrop>;
+function BlockUnits({ today, rooms, reservations, close, save }: {
+  close(): void; save: Save;
+  today: string; rooms: AccommodationType[]; reservations: Reservation[];
+}) {
+  const { draft, update, form } = useDraft({
+    id: rooms[0]?.id ?? '', status: 'maintenance', arrival: today, departure: addDays(today, 1), units: '1', reason: '',
+  });
+  const { arrival, departure } = draft;
+  const room = rooms.find(item => item.id === draft.id);
+  const valid = arrival >= today && departure > arrival;
+  const available = valid && room ? availableUnits(room, { arrival, departure }, reservations, undefined, true) : 0;
+  return <StaffDialog icon="maintenance" title="Block units" action="Block units" form={form} close={close}
+    save={async () => !valid ? 'Choose a valid start date and a later reopening date.' : !room ? 'Choose a space.' :
+      save({ kind: 'block', id: room.id, block: { arrival, departure, units: Number(draft.units),
+        kind: draft.status === 'out' ? 'out' : 'maintenance', reason: draft.reason.trim() } })}>
+    <Choice label="Room or facility" popoverClassName={s.choiceMenu} value={draft.id} set={id => update({ id })}
+      options={Object.fromEntries(rooms.map(item => [item.id, compactAccommodationName(item.name)]))} />
+    <StayDateRange block minimumDate={parseDate(today)} isDisabled={form.pending}
+      value={arrival && departure ? { start: parseDate(arrival), end: parseDate(departure) } : null}
+      onChange={range => update({ arrival: range?.start.toString() ?? '', departure: range?.end.toString() ?? '' })} />
+    <div className={s.pair}>
+      <Choice label="Status" popoverClassName={s.choiceMenu} value={draft.status} set={status => update({ status })}
+        options={{ maintenance: 'Under maintenance', out: 'Out of service' }} />
+      <Field label="Units to block" value={draft.units} set={units => update({ units })} inputMode="numeric"
+        validate={v => Number.isInteger(+v) && +v > 0 && +v <= available ? undefined : available ? 'Choose 1 to ' + available + ' units.' : 'No units available.'} />
+    </div>
+    <p className={s.note} aria-live="polite">{valid ? available + ' available throughout these dates.' : 'Choose a later reopening date.'}</p>
+    <Field label="Reason" value={draft.reason} set={reason => update({ reason })} placeholder="Air conditioning repair"
+      maxLength={100} validate={v => v.trim() ? undefined : 'Enter a reason for the block.'} />
+  </StaffDialog>;
 }
