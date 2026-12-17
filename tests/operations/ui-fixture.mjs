@@ -1,7 +1,8 @@
 // A loopback-only Supabase substitute. Exercise the built Next app and real demo
 // commands without signing into, reading from or writing to any hosted system.
 import http from 'node:http';
-import { spawn } from 'node:child_process';
+import https from 'node:https';
+import { spawn, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 import { today } from '@internationalized/date';
 import { permissionsForStaffRole } from '../../supabase/functions/_shared/staff-permissions.ts';
@@ -10,13 +11,27 @@ import { staffSnapshot } from '../../supabase/functions/_shared/demo/snapshot.ts
 import { demoRequest } from '../../supabase/functions/_shared/demo/commands.ts';
 import { allowed, applyChange } from '../../supabase/functions/operations-demo/actions.ts';
 
-export const base = 'http://127.0.0.1:4671';
+export const base = 'https://127.0.0.1:4672';
 const user = { id: crypto.randomUUID(), email: 'staff@example.test', email_confirmed_at: new Date().toISOString(), user_metadata: { full_name: 'Test Staff' } };
 const token = ['{"alg":"HS256"}', JSON.stringify({ sub: user.id, exp: Math.floor(Date.now()/1000)+3600 }), 'sample']
   .map(v => Buffer.from(v).toString('base64url')).join('.');
 const auth = { access_token: token, token_type: 'bearer', refresh_token: 'mock', expires_in: 3600, user };
 
 export async function startFixture() {
+  // Production auth uses __Host- cookies. Provide HTTPS even on WebKit, with
+  // an ephemeral loopback certificate kept only in this process.
+  const pem = execFileSync('openssl',['req','-x509','-nodes','-newkey','rsa:2048',
+    '-keyout','/dev/stdout','-out','/dev/stdout','-days','1','-subj','/CN=127.0.0.1'],
+    {stdio:['ignore','pipe','ignore']});
+  const proxy = https.createServer({key:pem,cert:pem}, (req,res) => {
+    const upstream = http.request({host:'127.0.0.1',port:4671,method:req.method,path:req.url,
+      headers:{...req.headers,'x-forwarded-proto':'https'}}, response => {
+      res.writeHead(response.statusCode,response.headers);
+      response.pipe(res);
+    });
+    upstream.on('error',()=>{ res.writeHead(502); res.end(); });
+    req.pipe(upstream);
+  });
   const day = today('Asia/Manila').toString();
   const store = createWorkspace(day, 'Test Staff', true);
   let version = 1;
@@ -67,12 +82,14 @@ export async function startFixture() {
       OPERATIONS_PROPERTY_ID:crypto.randomUUID(), OPERATIONS_PREVIEW_RESERVATIONS:'true', NEXT_TELEMETRY_DISABLED:'1' },
     stdio: ['ignore','pipe','inherit'],
   });
-  const close = () => { next.kill(); mock.close(); mock.closeAllConnections(); };
+  const close = () => { next.kill(); proxy.close(); proxy.closeAllConnections(); mock.close(); mock.closeAllConnections(); };
   try {
     await new Promise((resolve,reject) => {
       next.stdout.on('data', v => { if (v.toString().includes('Ready')) resolve(); });
       next.once('exit', () => reject(new Error('Next server exited. Build Operations first and check ports 4670–4671.')));
     });
+    proxy.listen(4672,'127.0.0.1');
+    await once(proxy,'listening');
     return {state,close};
   } catch (error) { close(); throw error; }
 }
