@@ -168,14 +168,19 @@ export function stayStatusLabel(reservation: Reservation) {
   return 'Expected';
 }
 
-export function nextStayAction(reservation: Reservation): StayAction | undefined {
-  if (isClosedBooking(reservation.status) || reservation.checkedOutAt) return;
+export function isStayLocked(reservation: Reservation) {
+  return isClosedBooking(reservation.status) || !!reservation.checkedOutAt;
+}
+
+export function nextStayAction(reservation: Reservation, propertyDate: string): StayAction | undefined {
+  if (isStayLocked(reservation)) return;
+  if (reservation.arrival > propertyDate) return;
   if (reservation.checkedInAt) return 'check-out';
   if (reservation.status === 'confirmed') return 'check-in';
 }
 
 export function reservationExceptions(reservation: Reservation, propertyDate: string): ReservationException[] {
-  if (isClosedBooking(reservation.status) || reservation.checkedOutAt) return [];
+  if (isStayLocked(reservation)) return [];
   if (reservation.checkedInAt) return ['undo-check-in'];
   return reservation.arrival <= propertyDate ? ['no-show', 'cancel'] : ['cancel'];
 }

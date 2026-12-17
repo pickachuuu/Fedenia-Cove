@@ -170,7 +170,7 @@ export function DashboardLayout() {
                                 </span>
                                 {done ? <small>{inbound ? 'Checked in' : 'Checked out'}</small> : <BookingStatusChip status={booking.status} />}
                               </Link>
-                              {nextStayAction(booking) === action && canPerformReservationAction(permissions, action)
+                              {nextStayAction(booking, today) === action && canPerformReservationAction(permissions, action)
                                 ? <ReservationActionButton action={action} guestName={guest.name} onPress={() => setOperation({ reference, action })} />
                                 : <Link className={styles.action} href={detailsUrl(reference)} aria-label={`Details for ${guest.name}`}>Details</Link>}
                             </li>

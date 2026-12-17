@@ -6,7 +6,7 @@ import {
   reservationNotification, sampleReservationNotifications, type ReservationNotification, type ReservationNotificationEvent,
 } from './reservation-notifications.ts';
 import {
-  addDays, defaultPolicy, type ResortPolicy, type AccommodationType, amountReceived, bookingStatusChange, depositSummary, formatArrivalTime, formatMoney, isClosedBooking, nextStayAction,
+  addDays, defaultPolicy, type ResortPolicy, type AccommodationType, amountReceived, bookingStatusChange, depositSummary, formatArrivalTime, formatMoney, isStayLocked, nextStayAction,
   offlineDepositMessage, offlinePaymentMessage, quoteStay, remainingBalance, reservationStayChanged,
   reservationExceptions, samplePastStays, sampleReservations, stayActivityChanges, stayStatusLabel,
   type Activity, type ActivityChange, type Guest, type Quantities, type Reservation, type ReservationException, type Stay, type StayAction, type WholeResortTerms,
@@ -244,8 +244,12 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
 
         const stayChanged = partySize !== reservation.partySize || reservationStayChanged(reservation, draft, quantities, wholeResort);
         const arrivalChanged = reservation.expectedArrivalMinutes !== expectedArrivalMinutes;
-        if (isClosedBooking(reservation.status) && (stayChanged || arrivalChanged)) {
+        if (isStayLocked(reservation) && (stayChanged || arrivalChanged)) {
           return 'This reservation’s stay cannot be edited.';
+        }
+
+        if (reservation.checkedInAt && arrival !== reservation.arrival && arrival > startDate) {
+          return 'Undo check-in before moving arrival to a future date.';
         }
 
         let updated = reservation;
@@ -274,7 +278,7 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
       },
       updateExpectedArrival(reference, minutes) {
         const reservation = get().reservations.find((item) => item.reference === reference);
-        if (!reservation || isClosedBooking(reservation.status)) return 'This reservation’s arrival time cannot be edited.';
+        if (!reservation || isStayLocked(reservation)) return 'This reservation’s arrival time cannot be edited.';
         if (!validArrivalTime(minutes)) return 'Enter a valid expected arrival time.';
         if (reservation.expectedArrivalMinutes === minutes) return;
 
@@ -285,7 +289,7 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
       recordStayAction(reference, action, payment) {
         expireHolds();
         const reservation = get().reservations.find((item) => item.reference === reference);
-        if (!reservation || nextStayAction(reservation) !== action) {
+        if (!reservation || nextStayAction(reservation, startDate) !== action) {
           return 'This reservation is no longer eligible for that stay action.';
         }
 

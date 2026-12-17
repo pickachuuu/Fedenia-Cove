@@ -18,7 +18,7 @@ import { Choice } from './choice';
 import { defaultPolicy, type ResortPolicy, resortSchedule, nights, overnight, clockTime, duration, matchesRate, ratesFor, sameSchedule, scheduleLabel } from './preview-data';
 import { parseDate, Time } from '@internationalized/date';
 import { useState } from 'react';
-import { type AccommodationType, amountReceived, availableUnits, compactAccommodationName, formatDate, formatMoney, isClosedBooking,
+import { type AccommodationType, amountReceived, availableUnits, compactAccommodationName, formatDate, formatMoney, isStayLocked,
   parseDepositAmount, quantitiesForUnits, quoteStay, resortCapacity, categoriesFor, exclusiveProblem, wholeResortLabel,
   type AccommodationId, type Quantities, type Reservation, type Stay, type WholeResortTerms } from './preview-data';
 import { ReservationAccommodationPicker } from './reservation-accommodation-picker';
@@ -75,7 +75,7 @@ export function ReservationDialog({ profiles = [], policy = defaultPolicy, tempo
     const minutes = reservation?.expectedArrivalMinutes;
     return minutes === undefined ? null : new Time(Math.floor(minutes / 60), minutes % 60);
   });
-  const closed = reservation && isClosedBooking(reservation.status);
+  const closed = reservation && isStayLocked(reservation);
   const bookedTypes = new Set(reservation?.units.map(({ type }) => type));
   const { choices, initial } = bookingPlans(inventory, policy, reservation?.units.some(unit => inventory.some(item => item.id === unit.type)) ? reservation : undefined);
   const [key, setKey] = useState(initial);

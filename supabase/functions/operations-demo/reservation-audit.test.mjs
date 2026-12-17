@@ -197,25 +197,33 @@ test('shortening a regular stay confirms it when the revised deposit is covered'
   assert.equal(state().communications.filter(m => m.kind === 'confirmation').length, 1);
 });
 
-test('the command handler rejects check-in before arrival',
-  { todo: 'Arrival-date restriction only exists in the UI' }, () => {
-    const { create } = fixture();
-    const { act, pay } = create({ arrival: addDays(day, 1), departure: addDays(day, 3) });
-    assert.equal(pay(400_000).error, undefined);
-    assert.ok(act('check-in').error, 'Early check-in accepted');
-  });
+test('the command handler rejects check-in before arrival', () => {
+  const { create } = fixture();
+  const { act, pay } = create({ arrival: addDays(day, 1), departure: addDays(day, 3) });
+  assert.equal(pay(400_000).error, undefined);
+  assert.ok(act('check-in').error, 'Early check-in accepted');
+  assert.ok(act('check-out').error);
+  assert.equal(act('edit', { draft }).error, undefined);
+  assert.equal(act('check-in').error, undefined);
+  assert.ok(act('edit', { draft: { ...draft, arrival: addDays(day, 1) } }).error);
+  assert.equal(act('check-out').error, undefined);
+});
 
-test('a completed stay cannot be extended and repriced after checkout',
-  { todo: 'The stay edit guard ignores checkedOutAt' }, () => {
-    const { create } = fixture();
-    const { act, pay, current } = create();
-    assert.equal(pay(800_000).error, undefined);
-    assert.equal(act('check-in').error, undefined);
-    assert.equal(act('check-out').error, undefined);
-    assert.ok(current().checkedOutAt);
-    const before = current();
-    const result = act('edit', { draft: { ...draft, departure: addDays(day, 3) } });
-    assert.equal(current().total, before.total, 'Repriced a checked-out stay');
-    assert.equal(current().departure, before.departure);
-    assert.ok(result.error);
-  });
+test('a completed stay cannot be extended and repriced after checkout', () => {
+  const { create } = fixture();
+  const { act, pay, current } = create();
+  assert.equal(pay(800_000).error, undefined);
+  assert.equal(act('check-in').error, undefined);
+  assert.equal(act('check-out').error, undefined);
+  assert.ok(current().checkedOutAt);
+  const before = current();
+  const result = act('edit', { draft: { ...draft, departure: addDays(day, 3) } });
+  assert.equal(current().total, before.total, 'Repriced a checked-out stay');
+  assert.equal(current().departure, before.departure);
+  assert.ok(result.error);
+  assert.ok(act('edit', { draft: { ...draft, expectedArrivalMinutes: 840 } }).error);
+  const guest = { ...draft.guest, email: 'corrected@example.test' };
+  assert.equal(act('edit', { draft: { ...draft, guest } }).error, undefined);
+  assert.equal(current().guest.email, guest.email);
+  assert.equal(current().total, before.total);
+});

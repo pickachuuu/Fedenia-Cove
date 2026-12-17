@@ -66,8 +66,8 @@ function ReservationActionButtons({ reservation, propertyDate, onEdit, onStayAct
   propertyDate: string;
 } & ReservationActions) {
   const permissions = useStaffPermissions();
-  const next = nextStayAction(reservation);
-  const action = next && (next !== 'check-in' || reservation.arrival <= propertyDate) && canPerformReservationAction(permissions, next) ? next : undefined;
+  const next = nextStayAction(reservation, propertyDate);
+  const action = next && canPerformReservationAction(permissions, next) ? next : undefined;
   const canEdit = canPerformReservationAction(permissions, 'edit');
   const balance = remainingBalance(reservation);
   const canRecordPayment = balance !== null && balance > 0 && canPerformReservationAction(permissions, 'payment');
