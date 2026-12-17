@@ -47,10 +47,21 @@ export function temporaryWorkspace(id: string, actor: string) {
     previews.set(key, preview);
   }
   preview.lastUsed = now;
-  const { startDate, policy, rooms, reservations, notifications } = preview.store.getState();
-  if (startDate !== date) {
-    preview.store = createWorkspace(date, actor, false);
-    preview.store.setState({ policy, rooms, reservations, notifications });
+  const state = preview.store.getState();
+  // Hot reload keeps both the old data and the old store methods alive.
+  if (state.startDate !== date || !state.guests || !state.notes || !state.communications) {
+    const { policy, rooms, notifications, notes = [], communications = [] } = state;
+    const guests = [...(state.guests ?? [])];
+    const at = new Date(now).toISOString();
+    const reservations = state.reservations.map(booking => {
+      if (booking.guestId) return booking;
+      const guestId = crypto.randomUUID();
+      guests.push({ ...booking.guest, id: guestId, actor: 'System', createdAt: at, updatedAt: at });
+      return { ...booking, guestId };
+    });
+    const store = createWorkspace(date, actor, false);
+    store.setState({ policy, rooms, reservations, notifications, guests, notes, communications });
+    preview.store = store;
     preview.version++;
   }
   return preview;
