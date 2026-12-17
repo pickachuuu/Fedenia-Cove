@@ -101,3 +101,17 @@
     height: 2rem;
   }
 }
+
+@media (width < 48rem) {
+  .page {
+    --page-inset: 1rem;
+    --panel-inset: 1rem;
+    --page-gap: 1rem;
+    --staff-body-size: 0.875rem;
+    min-inline-size: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .title { font-size: 1.5rem; }
+  .tile h2 { font-size: 1rem; }
+}

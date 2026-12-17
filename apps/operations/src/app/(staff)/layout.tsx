@@ -13,6 +13,8 @@ import { StaffNavigation } from './staff-navigation';
 import { StaffToasts } from './staff-toasts';
 import styles from './staff-layout.module.css';
 
+export const viewport = { viewportFit: 'cover' };
+
 export default async function StaffLayout({ children }: { children: ReactNode }) {
   const session = await requireStaffSession();
   const previewEnabled = process.env.NODE_ENV === 'development' || process.env.OPERATIONS_PREVIEW_RESERVATIONS === 'true';
@@ -27,7 +29,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
           <div className={styles.brand}>
             <Image src={emblem} alt="Fedenia Cove" width={36} height={36} className={styles.emblem} loading="eager" />
           </div>
-          <StaffNavigation isAdmin={session.role === 'resort_admin'} />
+          <StaffNavigation empty={!!preview} isAdmin={session.role === 'resort_admin'} />
         </aside>
         <div className={styles.workspace}>
           <ReservationPreview key={JSON.stringify([session.actor, preview])} previewId={preview} enabled={previewEnabled} propertyDate={propertyDate}>

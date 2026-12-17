@@ -54,7 +54,7 @@ export function StaffHeader({ firstName }: { firstName: string | null }) {
         {canCreate || canCreateStaff ? (
           <Dropdown>
             <Tooltip delay={500}>
-              <Button isIconOnly variant="ghost" className={styles.headerButton} aria-label="Create">
+              <Button isIconOnly variant="ghost" className={`${styles.headerButton} ${styles.createButton}`} aria-label="Create">
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7M21.5 6.5 12 16l-4 1 1-4 9.5-9.5a2.12 2.12 0 0 1 3 3Z" />
                   <path d="m16.5 5.5 3 3" />
