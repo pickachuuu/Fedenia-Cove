@@ -10,7 +10,7 @@ import { ReservationOperation } from '../../features/reservations/reservation-op
 import { canPerformReservationAction } from '../../features/reservations/reservation-permissions';
 import { ReservationActionButton } from './reservations/reservation-action-button';
 import { StaffIcon } from './staff-icon';
-import Link from 'next/link';
+import { StaffLink as Link } from './staff-route';
 import { useStore } from 'zustand';
 import {
   accommodationSummary, depositSummary, formatArrivalTime, formatDate, formatMoney,

@@ -5,7 +5,7 @@ import { Button } from '@heroui/react/button';
 import { Popover } from '@heroui/react/popover';
 import { toast } from '@heroui/react/toast';
 import { Tabs } from '@heroui/react/tabs';
-import Link from 'next/link';
+import { StaffLink as Link } from '../../app/(staff)/staff-route';
 import { useState } from 'react';
 import { useStore } from 'zustand';
 import { formatStayEvent } from '../reservations/preview-data';
@@ -77,7 +77,7 @@ function NotificationsList({ notifications, empty, onMarkRead, onOpen }: {
     <ul className={styles.list}>
       {notifications.map(({ id, reference, title, guestName, at, read }) => (
         <li key={id} className={styles.row} data-unread={!read || undefined}>
-          <Link href={{ pathname: '/reservations', query: { reference } }} className={styles.link}
+          <Link href={'/reservations?reference=' + encodeURIComponent(reference)} className={styles.link}
             onClick={() => { onMarkRead(id); onOpen(); }}>
             <span className={styles.dot} aria-hidden="true" />
             <span className={styles.details}>

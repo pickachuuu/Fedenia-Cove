@@ -7,6 +7,7 @@ import { Card } from '@heroui/react/card';
 import { CloseButton } from '@heroui/react/close-button';
 import { Dropdown } from '@heroui/react/dropdown';
 import { Link } from '@heroui/react/link';
+import { StaffRecordLink } from '../staff-route';
 import type { Ref } from 'react';
 import {
   accommodationGroups, amountReceived, depositSummary, exceptionLabels, formatArrivalTime, formatDate, formatMoney, formatStayEvent,
@@ -49,7 +50,7 @@ function ReservationActionBar({ reservation, propertyDate, onEdit, onStayAction,
     <div className={styles.reservationActionBar}>
       <div className={styles.actionGuest}>
         <h2 className={styles.guestHeading}>{profile
-          ? <Link href={'/guests?guest=' + encodeURIComponent(profile)} className="text-inherit font-[inherit]">{reservation.guest.name}</Link>
+          ? <StaffRecordLink href={'/guests?guest=' + encodeURIComponent(profile)} className="text-inherit font-[inherit]">{reservation.guest.name}</StaffRecordLink>
           : reservation.guest.name}</h2>
         <p className={styles.detailsMuted}><span className="sr-only">Booking reference </span>{reservation.reference}</p>
       </div>

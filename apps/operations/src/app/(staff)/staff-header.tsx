@@ -10,7 +10,7 @@ import { Tooltip } from '@heroui/react/tooltip';
 import { Typography } from '@heroui/react/typography';
 import { SearchField } from '@heroui/react/search-field';
 import Image from 'next/image';
-import Link from 'next/link';
+import { StaffLink as Link } from './staff-route';
 import { useStore } from 'zustand';
 import { formatDate } from '../../features/reservations/preview-data';
 import { useTransition, useState } from 'react';

@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { StaffLink as Link } from '../staff-route';
 import { EmptyState } from '../../../components/empty-state';
 import { useStaffPermissions } from '../../../lib/staff-permissions-context';
 import { StaffIcon } from '../staff-icon';

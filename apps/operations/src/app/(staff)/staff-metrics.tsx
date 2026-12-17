@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { StaffLink as Link } from './staff-route';
 import type { ComponentProps, ReactNode } from 'react';
 import { StaffIcon } from './staff-icon';
 import styles from './staff-metrics.module.css';

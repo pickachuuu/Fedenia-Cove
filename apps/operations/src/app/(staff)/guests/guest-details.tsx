@@ -2,6 +2,7 @@ import { Button } from '@heroui/react/button';
 import { Card } from '@heroui/react/card';
 import { CloseButton } from '@heroui/react/close-button';
 import { Link } from '@heroui/react/link';
+import { StaffRecordLink } from '../staff-route';
 import { Tabs } from '@heroui/react/tabs';
 import { useState, type Ref } from 'react';
 import { CommunicationHistory } from '../../../features/guests/communication-history';
@@ -44,7 +45,7 @@ function History({ items }: { items: Reservation[] }) {
       {items.map(item => (
         <li key={item.reference}>
           <div className={styles.bar}>
-            <Link href={`/reservations?reference=${encodeURIComponent(item.reference)}`}>{item.reference}</Link>
+            <StaffRecordLink href={`/reservations?reference=${encodeURIComponent(item.reference)}`}>{item.reference}</StaffRecordLink>
             <BookingStatusChip status={item.status} />
           </div>
           <span>{accommodationSummary(item)} · {formatMoney(item.total)}</span>

@@ -1,5 +1,5 @@
 import { Card } from '@heroui/react/card';
-import Link from 'next/link';
+import { StaffLink as Link } from './staff-route';
 import type { ReactNode } from 'react';
 import styles from './dashboard-layout.module.css';
 import page from './staff-page.module.css';
