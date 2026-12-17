@@ -253,7 +253,7 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
         if (stayChanged) {
           const quote = quoteStay(draft, partySize, quantities, reservations, reservation, wholeResort, get().rooms, get().policy);
           if ('error' in quote) return quote.error;
-          const status = quote.wholeResort && reservation.status === 'pending' && amountReceived(reservation) >= quote.deposit ? 'confirmed' : reservation.status;
+          const status = reservation.status === 'pending' && amountReceived(reservation) >= quote.deposit ? 'confirmed' : reservation.status;
           updated = { ...reservation, ...quote, arrival, departure, schedule, partySize, status,
             wholeResort: quote.wholeResort, holdUntil: status === 'pending' ? quote.holdUntil : undefined };
           const changes = stayActivityChanges(reservation, updated);

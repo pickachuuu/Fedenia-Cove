@@ -186,17 +186,16 @@ test('a deposit paid before expiry clears the hold and prevents subsequent expir
   assert.equal(availableUnits(suite, draft, state().reservations), 0);
 });
 
-// Remove each TODO flag once its expected behavior is enforced by the shared command handler.
-test('shortening a regular stay confirms it when the revised deposit is covered',
-  { todo: 'Only whole-resort edits currently reevaluate the deposit threshold' }, () => {
-    const { create, state } = fixture();
-    const { act, pay, current } = create();
-    assert.equal(pay(200_000).error, undefined);
-    assert.equal(act('edit', { draft: { ...draft, departure: addDays(day, 1) } }).error, undefined);
-    assert.equal(depositSummary(current()).due, 0);
-    assert.equal(current().status, 'confirmed');
-    assert.equal(state().communications.filter(m => m.kind === 'confirmation').length, 1);
-  });
+test('shortening a regular stay confirms it when the revised deposit is covered', () => {
+  const { create, state } = fixture();
+  const { act, pay, current } = create();
+  assert.equal(pay(200_000).error, undefined);
+  assert.equal(act('edit', { draft: { ...draft, departure: addDays(day, 1) } }).error, undefined);
+  assert.equal(depositSummary(current()).due, 0);
+  assert.equal(current().status, 'confirmed');
+  assert.equal(act('edit', { draft: { ...draft, departure: addDays(day, 1) } }).error, undefined);
+  assert.equal(state().communications.filter(m => m.kind === 'confirmation').length, 1);
+});
 
 test('the command handler rejects check-in before arrival',
   { todo: 'Arrival-date restriction only exists in the UI' }, () => {
