@@ -27,7 +27,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
           <div className={styles.brand}>
             <Image src={emblem} alt="Fedenia Cove" width={36} height={36} className={styles.emblem} loading="eager" />
           </div>
-          <StaffNavigation />
+          <StaffNavigation isAdmin={session.role === 'resort_admin'} />
           {process.env.NODE_ENV === 'development' && <DevTools empty={!!preview} />}
         </aside>
         <div className={styles.workspace}>

@@ -10,6 +10,7 @@ export const staffPagePermissions = {
   '/reservations': 'reservations.view',
   '/calendar': 'calendar.view',
   '/accommodations': 'accommodations.view',
+  '/settings': 'accommodations.view',
   '/team': 'team.view',
   '/activity': 'activity.view_own',
 } as const satisfies Record<string, StaffPermission>;

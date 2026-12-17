@@ -1,8 +1,7 @@
 ﻿'use client';
 
 import { EmptyState } from '../../../components/empty-state';
-import Link from 'next/link';
-import { Button, buttonVariants } from '@heroui/react/button';
+import { Button } from '@heroui/react/button';
 import { Card } from '@heroui/react/card';
 import { Table } from '@heroui/react/table';
 import { useState, type CSSProperties } from 'react';
@@ -95,10 +94,7 @@ export function RoomsBoard({ canManage, availableToday }: { canManage: boolean; 
   return <>
     <div className={styles.line}>
       <h1 id="rooms-heading" className={page.title}>Spaces</h1>
-      <div className={styles.line}>
-        <span className={styles.preview}>{previewId ? 'Temporary spaces · Discarded when you switch back' : 'Demo spaces · Shared with staff'}</span>
-        {canManage && <Link href="/accommodations/settings" className={buttonVariants({ size: 'sm', variant: 'outline' })}>Resort settings</Link>}
-      </div>
+      <span className={styles.preview}>{previewId ? 'Temporary spaces · Discarded when you switch back' : 'Demo spaces · Shared with staff'}</span>
     </div>
     <div className={`${page.grid} ${styles.board}`}>
       <StaffMetrics className={styles.metrics} label="Space stats today">

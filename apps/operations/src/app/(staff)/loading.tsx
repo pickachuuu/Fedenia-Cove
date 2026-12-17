@@ -3,6 +3,7 @@
 import { Skeleton } from '@heroui/react/skeleton';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useStaffPermissions } from '../../lib/staff-permissions-context';
+import { SettingsSkeleton } from './settings/settings-skeleton';
 import { StaffMetrics } from './staff-metrics';
 import metrics from './staff-metrics.module.css';
 import page from './staff-page.module.css';
@@ -52,6 +53,15 @@ export default function StaffLoading() {
   const path = usePathname();
   const params = useSearchParams();
   const permissions = useStaffPermissions();
+  if (path === '/settings') {
+    return (
+      <section className={page.page}>
+        <h1 className={page.title}>Resort settings</h1>
+        <SettingsSkeleton />
+      </section>
+    );
+  }
+
   const calendar = path === '/calendar' || (path === '/reservations' &&
     (params.get('view') === 'calendar' || !permissions.includes('reservations.view')));
   const reservations = calendar || path === '/reservations';

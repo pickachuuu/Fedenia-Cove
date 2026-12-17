@@ -15,20 +15,24 @@ const routes = [
   { label: 'Reservations', href: '/reservations', icon: moduleIcons.reservations },
   { label: 'Spaces', href: '/accommodations', icon: moduleIcons.spaces },
   { label: 'Team', href: '/team', icon: moduleIcons.team },
+  { label: 'Settings', href: '/settings', icon: moduleIcons.settings },
   { label: 'Activity log', href: '/activity', icon: 'M3 12a9 9 0 1 0 2.6-6.4L3 8m0-5v5h5m4 0v4l3 2' },
 ] satisfies { label: string; href: keyof typeof staffPagePermissions; icon: string }[];
 
-export function StaffNavigation() {
+export function StaffNavigation({ isAdmin }: { isAdmin: boolean }) {
   const pathname = usePathname();
   const permissions = useStaffPermissions();
   const canViewRegister = permissions.includes('reservations.view');
   const canViewCalendar = permissions.includes('calendar.view');
   const canViewLog = activityAccess(permissions).length > 0;
   const availableRoutes = routes.filter(({ href }) => {
+    if (href === '/settings' && !isAdmin) return false;
     if (href === '/activity' && !canViewLog) return false;
     if (href === '/reservations') return canViewRegister || canViewCalendar;
     return permissions.includes(staffPagePermissions[href]);
   });
+
+  const firstUtility = availableRoutes.find(({ href }) => href === '/settings' || href === '/activity');
 
   return (
     <nav aria-label="Operations" className={styles.navigation}>
@@ -36,7 +40,8 @@ export function StaffNavigation() {
         const destination = href === '/reservations' && !canViewRegister ? '/reservations?view=calendar' : href;
         return (
           <Link aria-label={label} key={href} href={destination}
-            aria-current={pathname === href || pathname.startsWith(href + '/') ? 'page' : undefined} className={styles.link}
+            aria-current={pathname === href || pathname.startsWith(href + '/') ? 'page' : undefined}
+            className={href === firstUtility?.href ? `${styles.link} ${styles.utilityStart}` : styles.link}
             // Use native links in development to bypass the Next 16.5 router's use() warning.
             render={(props) => process.env.NODE_ENV === 'development'
               ? <a {...props as ComponentProps<'a'>} href={destination} title={label} />

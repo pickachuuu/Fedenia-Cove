@@ -1,19 +1,19 @@
 'use client';
 
+import { SettingsSkeleton } from './settings-skeleton';
 import { CategorySettings } from './category-settings';
-import { Button, buttonVariants } from '@heroui/react/button';
+import { Button } from '@heroui/react/button';
 import { Form } from '@heroui/react/form';
 import { Input } from '@heroui/react/input';
 import { Label } from '@heroui/react/label';
 import { TextField } from '@heroui/react/textfield';
-import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { useStore } from 'zustand';
-import { clockTime, defaultPolicy, parseDepositAmount, readTime, validMinute } from '../../../../features/reservations/preview-data';
-import { useReservationPreview } from '../../../../features/reservations/reservation-preview';
-import { StayTimeField } from '../../../../features/reservations/stay-time-field';
-import page from '../../staff-page.module.css';
-import styles from '../accommodations-layout.module.css';
+import { clockTime, defaultPolicy, parseDepositAmount, readTime, validMinute } from '../../../features/reservations/preview-data';
+import { useReservationPreview } from '../../../features/reservations/reservation-preview';
+import { StayTimeField } from '../../../features/reservations/stay-time-field';
+import page from '../staff-page.module.css';
+import styles from './settings.module.css';
 
 export function ResortSettings() {
   const { enabled, pending, workspace, save, showSaveNotice, previewId } = useReservationPreview();
@@ -46,7 +46,7 @@ export function ResortSettings() {
     if (!problem) showSaveNotice('Resort settings saved');
   }
 
-  if (pending) return <div className={page.tile} aria-busy="true" />;
+  if (pending) return <SettingsSkeleton />;
   if (!enabled) return <p>Resort settings are unavailable.</p>;
   const packageRates = policy.exclusive;
   return <div className={styles.settingsGrid}><Form key={JSON.stringify([policy.start, policy.end, policy.cleaning, packageRates])} className={page.tile + ' ' + styles.policy} onSubmit={submit}>
@@ -82,9 +82,6 @@ export function ResortSettings() {
       <StayTimeField label="Day end" name="dayEnd" initial={clockTime(packageRates?.day?.end ?? 1020)} />
     </div>
     {error && <p role="alert">{error}</p>}
-    <div className={styles.line}>
-      <Link href="/accommodations" className={buttonVariants({ variant: 'outline' })}>Back to spaces</Link>
-      <Button type="submit" isDisabled={saving}>Save settings</Button>
-    </div>
+    <Button className={styles.save} type="submit" isDisabled={saving}>Save settings</Button>
   </Form><CategorySettings /></div>;
 }

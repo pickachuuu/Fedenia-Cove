@@ -6,6 +6,7 @@ const config: NextConfig = {
   experimental: { agentUpgrade: false },
   async redirects() {
     return [
+      { source: '/accommodations/settings', destination: '/settings', permanent: false },
       { source: '/reservations/calendar', destination: '/reservations?view=calendar', permanent: false },
       { source: '/reservations/:path+', destination: '/reservations', permanent: false },
     ];
