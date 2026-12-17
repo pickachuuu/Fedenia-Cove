@@ -1,5 +1,6 @@
 'use client';
 
+import { useMobile } from './use-mobile';
 import { EmptyState } from '../../components/empty-state';
 import { ProgressBar } from '@heroui/react/progress-bar';
 import { Tabs } from '@heroui/react/tabs';
@@ -67,6 +68,7 @@ function DashboardList({ label, children }: { label: string; children: ReactNode
 }
 
 export function DashboardLayout() {
+  const mobile = useMobile();
   const [range, setRange] = useState(7);
   const [operation, setOperation] = useState<{ reference: string; action: StayAction }>();
   const permissions = useStaffPermissions();
@@ -118,7 +120,7 @@ export function DashboardLayout() {
             )}
             {week && (
               <Metric href={canViewRooms ? '/accommodations?available=today' : '/reservations?view=calendar'} label="Available tonight" icon="rooms" value={week.days[0].available}
-                detail={`Of ${week.total} rooms`} />
+                detail={mobile && !week.total ? 'No overnight rooms' : `Of ${week.total} rooms`} />
             )}
             {canViewReservations && (
               <Metric href="/reservations?filter=deposits" label="Deposits due" icon="deposits" value={deposits.length} detail={formatMoney(dueTotal)} />
@@ -183,7 +185,14 @@ export function DashboardLayout() {
             )}
           </StaffTile>
         )}
-        {week && <OccupancyChart days={week.days} onRangeChange={setRange} />}
+        {week && (mobile && !week.total ? (
+          <StaffTile label="Occupancy forecast" className={styles.availability}>
+            <EmptyState scene="rooms" title="No overnight rooms yet"
+              description="The forecast will appear when overnight rooms are available.">
+              {canViewRooms && <Link className={styles.action} href="/accommodations">View spaces</Link>}
+            </EmptyState>
+          </StaffTile>
+        ) : <OccupancyChart days={week.days} onRangeChange={setRange} />)}
         {canViewReservations && enabled && (
           <StaffTile label="Deposit collection" className={styles.deposits}>
             {received + dueTotal > 0 ? (

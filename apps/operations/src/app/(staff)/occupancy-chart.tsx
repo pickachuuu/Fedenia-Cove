@@ -75,7 +75,15 @@ export function OccupancyChart({ days, onRangeChange }: { onRangeChange: (range:
           <span key={i}>{shortDate.format(new Date(days[i].arrival))}</span>
         ))}
       </div>}
-      <small>{formatDate(night.arrival)} · {night.percent == null ? 'Closed' : night.percent + '%'} · {night.booked} of {night.capacity} rooms booked or held</small>
+      <div className={styles.nightDetails}>
+        <Button className={styles.step} isIconOnly variant="outline" aria-label="Previous night" isDisabled={!active}
+          onPress={() => setSelected(active - 1)}>‹</Button>
+        <small aria-live="polite">{formatDate(night.arrival)} · {night.percent == null ? 'Closed'
+          : night.booked === night.capacity ? 'Sold out' : night.percent + '%'}
+          {night.capacity > 0 && ` · ${night.booked} of ${night.capacity} rooms booked or held`}</small>
+        <Button className={styles.step} isIconOnly variant="outline" aria-label="Next night" isDisabled={active === nights.length - 1}
+          onPress={() => setSelected(active + 1)}>›</Button>
+      </div>
     </StaffTile>
   );
 }

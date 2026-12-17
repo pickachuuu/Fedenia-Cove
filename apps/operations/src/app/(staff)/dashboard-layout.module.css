@@ -443,3 +443,45 @@
     font-size: 0.75rem;
   }
 }
+
+.nightDetails { display: contents; }
+.nightDetails .step { display: none; }
+
+@media (width < 48rem) {
+  .tools {
+    display: grid;
+    width: 100%;
+    gap: 0.875rem;
+  }
+
+  .tools button { width: 100%; min-height: 3rem; }
+  .board .attention { order: 1; }
+  .board .availability { order: 2; }
+  .board .deposits { order: 3; }
+  .board .panel { min-width: 0; gap: 0.875rem; }
+  .panel .header { flex-wrap: wrap; }
+  .panel .action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding-inline: 0.625rem;
+  }
+
+  .arrivals [role="tablist"] [role="tab"] {
+    flex: 1;
+    padding-inline: 0.375rem;
+  }
+
+  .period button { flex: 1; min-width: 0; padding-inline: 0.25rem; }
+  .chart { --plot-height: 6rem; }
+  .nightDetails {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    align-items: center;
+    gap: 0.5rem;
+    text-align: center;
+  }
+
+  .nightDetails .step { display: inline-flex; width: 44px; font-size: 1.5rem; }
+}
