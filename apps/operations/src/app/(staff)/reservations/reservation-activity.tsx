@@ -1,11 +1,10 @@
 import { Button } from '@heroui/react/button';
 import { Card } from '@heroui/react/card';
-import { Modal } from '@heroui/react/modal';
+import { DetailDialog } from '../../../components/dialogs/dialog';
 import Image from 'next/image';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { reservationHistory, type HistoryEntry } from '../../../features/reservations/activity-data';
 import { formatMoney, type Reservation } from '../../../features/reservations/preview-data';
-import dialogStyles from '../../../features/reservations/reservation-dialog.module.css';
 import { isBuiltInStaffRole, staffRoleLabels } from '../../../lib/staff-permissions';
 import layout from '../staff-page.module.css';
 import receipt from './offline-deposits-empty.webp';
@@ -25,7 +24,7 @@ function actorLabel(actor: string) {
   return isBuiltInStaffRole(actor) ? staffRoleLabels[actor] : actor;
 }
 
-function ActivityList({ history, detailRows }: { history: HistoryEntry[]; detailRows?: boolean[] }) {
+export function ActivityList({ history, detailRows }: { history: HistoryEntry[]; detailRows?: boolean[] }) {
   return (
     <ol className={detailRows ? `${styles.activityList} ${styles.activityPreview}` : styles.activityList}
       role="list" aria-label={detailRows ? 'Recent activity' : 'Reservation activity'}>
@@ -162,25 +161,14 @@ export function ReservationActivity({ reservation }: { reservation: Reservation 
         </Card.Content>
       )}
       {isHistoryOpen ? (
-        <Modal.Backdrop isOpen onOpenChange={setHistoryOpen}>
-          <Modal.Container size="lg" scroll="inside">
-            <Modal.Dialog className={`${dialogStyles.dialog} ${styles.activityDialog}`} aria-describedby="activity-history-booking">
-              <Modal.Header className={dialogStyles.header}>
-                <Modal.Heading>Activity history</Modal.Heading>
-                <p id="activity-history-booking" className="text-sm text-muted">
-                  {reservation.guest.name} · {reservation.reference}
-                </p>
-              </Modal.Header>
-              <Modal.Body className={styles.activityDialogBody} tabIndex={0} aria-label="Activity timeline">
-                <ActivityList history={history} />
-              </Modal.Body>
-              <Modal.Footer>
-                <Button variant="secondary" onPress={() => setHistoryOpen(false)}>Done</Button>
-              </Modal.Footer>
-            </Modal.Dialog>
-          </Modal.Container>
-        </Modal.Backdrop>
+        <ActivityHistoryDialog reservation={reservation} onClose={() => setHistoryOpen(false)} />
       ) : null}
     </Card>
   );
+}
+
+export function ActivityHistoryDialog({ reservation, onClose }: { reservation: Reservation; onClose(): void }) {
+  return <DetailDialog icon="clock" title="Activity history" subtitle={reservation.guest.name + ' · ' + reservation.reference} close={onClose}>
+    <ActivityList history={reservationHistory(reservation)} />
+  </DetailDialog>;
 }

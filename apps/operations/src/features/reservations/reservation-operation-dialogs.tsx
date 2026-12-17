@@ -1,71 +1,39 @@
-import { AlertDialog } from '@heroui/react/alert-dialog';
-import { Button } from '@heroui/react/button';
-import { Form } from '@heroui/react/form';
-import { Input } from '@heroui/react/input';
 import { Label } from '@heroui/react/label';
-import { Modal } from '@heroui/react/modal';
-import { TextField } from '@heroui/react/textfield';
-import { useId, useState, type FormEvent } from 'react';
-import { amountReceived, depositSummary, exceptionLabels, formatMoney, parseDepositAmount, remainingBalance, type Reservation, type ReservationException, type StayAction } from './preview-data';
-import styles from './reservation-dialog.module.css';
+import { Radio } from '@heroui/react/radio';
+import { RadioGroup } from '@heroui/react/radio-group';
+import { amountReceived, exceptionLabels, formatDate, type ReservationException, type StayAction, depositSummary, formatMoney, parseDepositAmount, remainingBalance, type Reservation } from './preview-data';
+import { Field, StaffDialog, useDraft, Confirmation } from '../../components/dialogs/dialog';
+import s from '../../components/dialogs/dialog.module.css';
+
 import type { CheckoutPayment } from './workspace';
+
+function referenceError(value: string) {
+  if (!value.trim()) return 'Enter the payment reference.';
+}
 
 export function PaymentDialog({ reservation, onClose, onSave }: {
   reservation: Reservation;
   onClose(): void;
   onSave(amount: number, reference: string): Promise<string | undefined>;
 }) {
-  const descriptionId = useId();
-  const [error, setError] = useState('');
   const balance = remainingBalance(reservation) ?? 0;
-  const depositDue = depositSummary(reservation).due ?? 0;
-  const heading = depositDue > 0 ? 'Record deposit' : 'Record payment';
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const amount = parseDepositAmount(String(data.get('amount') ?? '').trim());
-    if (amount === undefined || amount <= 0) {
-      setError('Enter a positive amount with up to two decimal places.');
-      return;
-    }
-
-    setError(await onSave(amount, String(data.get('reference') ?? '')) ?? '');
-  }
-
-  return (
-    <Modal.Backdrop isOpen isDismissable={false} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <Modal.Container size="sm" placement="center" scroll="inside">
-        <Modal.Dialog aria-describedby={descriptionId} className={styles.dialog}>
-          <Form className={styles.form} onSubmit={submit}>
-            <Modal.Header className={styles.header}>
-              <Modal.Heading>{heading}</Modal.Heading>
-              <p id={descriptionId} className="text-sm text-muted">{reservation.guest.name} · {reservation.reference}</p>
-            </Modal.Header>
-            <Modal.Body className={styles.fields}>
-              <dl className={styles.operationAmounts}>
-                {depositDue > 0 ? <div><dt>Deposit due</dt><dd>{formatMoney(depositDue)}</dd></div> : null}
-                <div><dt>Balance due</dt><dd>{formatMoney(balance)}</dd></div>
-              </dl>
-              <TextField name="amount" isRequired defaultValue={(Math.min(depositDue || balance, balance) / 100).toFixed(2)}>
-                <Label>Amount (₱)</Label>
-                <Input inputMode="decimal" />
-              </TextField>
-              <TextField name="reference" isRequired>
-                <Label>Payment reference</Label>
-                <Input placeholder="Receipt or transfer reference" autoComplete="off" />
-              </TextField>
-              {error ? <p role="alert" className="text-danger">{error}</p> : null}
-            </Modal.Body>
-            <Modal.Footer>
-              <Button type="button" variant="secondary" onPress={onClose}>Cancel</Button>
-              <Button type="submit">{heading}</Button>
-            </Modal.Footer>
-          </Form>
-        </Modal.Dialog>
-      </Modal.Container>
-    </Modal.Backdrop>
-  );
+  const due = depositSummary(reservation).due ?? 0;
+  const title = due ? 'Record deposit' : 'Record payment';
+  const { draft, update, form } = useDraft({ amount: (Math.min(due || balance, balance) / 100).toFixed(2), reference: '' });
+  const amount = parseDepositAmount(draft.amount);
+  const valid = amount !== undefined && amount > 0 && amount <= balance;
+  return <StaffDialog icon="payments" title={title} subtitle={reservation.guest.name + ' · ' + reservation.reference}
+    form={form} close={onClose} save={async () => valid ? onSave(amount, draft.reference.trim()) : 'Check the payment amount.'} action={title}>
+    <div className={s.amounts}>
+      {due > 0 && <div>Deposit due<strong>{formatMoney(due)}</strong></div>}
+      <div>Balance due<strong>{formatMoney(balance)}</strong></div>
+    </div>
+    <Field label="Amount (₱)" inputMode="decimal"
+      validate={() => valid ? undefined : 'Enter a positive amount up to the balance, with at most two decimal places.'}
+      value={draft.amount} set={amount => update({ amount })} />
+    <Field label="Payment reference" validate={referenceError} placeholder="Receipt or transfer reference" value={draft.reference} set={reference => update({ reference })} />
+    <div className={s.row} aria-live="polite">Balance after payment<strong>{valid ? formatMoney(balance - amount) : '—'}</strong></div>
+  </StaffDialog>;
 }
 
 export function StayActionDialog({ reservation, action, onClose, onConfirm, canRecordPayment }: {
@@ -75,56 +43,47 @@ export function StayActionDialog({ reservation, action, onClose, onConfirm, canR
   onClose(): void;
   onConfirm(payment?: CheckoutPayment): Promise<string | undefined>;
 }) {
-  const descriptionId = useId();
-  const paymentForm = useId();
-  const [error, setError] = useState('');
-  const checkingIn = action === 'check-in';
+  const guest = reservation.guest.name + ' · ' + reservation.reference;
   const balance = remainingBalance(reservation) ?? 0;
-  const canSettle = canRecordPayment && !checkingIn && balance > 0;
-
-  async function settleAndCheckOut(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const reference = String(new FormData(event.currentTarget).get('reference') ?? '');
-    setError(await onConfirm({ amount: balance, reference }) ?? '');
+  if (action === 'check-in') {
+    return <Confirmation icon="arrival" title="Check in guest" subtitle={guest} action="Confirm check-in" close={onClose} save={() => onConfirm()}>
+      <p>Record the guest’s arrival for the stay from {formatDate(reservation.arrival)} to {formatDate(reservation.departure)}?</p>
+    </Confirmation>;
   }
+  if (balance > 0 && canRecordPayment) {
+    return <Checkout guest={guest} due={balance} onClose={onClose} onConfirm={onConfirm} />;
+  }
+  return <Confirmation icon="departure" title="Check out guest" subtitle={guest} close={onClose} save={() => onConfirm()}
+    action={balance > 0 ? 'Check out with balance due' : 'Confirm checkout'}>
+    {balance > 0 ? <>
+      <div className={s.amounts}><div>Outstanding balance<strong>{formatMoney(balance)}</strong></div></div>
+      <p>You don’t have permission to record a payment. Checking out will leave this balance unpaid.</p>
+    </> : <p>The balance is paid in full. Confirm the guest’s departure?</p>}
+  </Confirmation>;
+}
 
-  return (
-    <AlertDialog.Backdrop isOpen onOpenChange={(open) => { if (!open) onClose(); }}>
-      <AlertDialog.Container size="sm" placement="center">
-        <AlertDialog.Dialog aria-describedby={descriptionId}>
-          <AlertDialog.Header><AlertDialog.Heading>{checkingIn ? 'Check in guest' : 'Check out guest'}</AlertDialog.Heading></AlertDialog.Header>
-          <AlertDialog.Body>
-            <p id={descriptionId}>
-              {checkingIn ? 'Record the arrival of' : 'Record the departure of'} {reservation.guest.name} ({reservation.reference}).
-              {!checkingIn && balance > 0 ? ` ${formatMoney(balance)} remains due.` : null}
-            </p>
-            {canSettle ? (
-              <Form id={paymentForm} className="mt-3" onSubmit={settleAndCheckOut}>
-                <TextField name="reference" isRequired>
-                  <Label>Payment reference</Label>
-                  <Input placeholder="Receipt or transfer reference" autoComplete="off" />
-                </TextField>
-              </Form>
-            ) : null}
-            {error ? <p role="alert" className="text-danger">{error}</p> : null}
-          </AlertDialog.Body>
-          <AlertDialog.Footer>
-            <Button variant="secondary" onPress={onClose} autoFocus>Cancel</Button>
-            {canSettle ? (
-              <>
-                <Button variant="outline" onPress={async () => setError(await onConfirm() ?? '')}>Check out with balance due</Button>
-                <Button type="submit" form={paymentForm}>Record payment and check out</Button>
-              </>
-            ) : (
-              <Button onPress={async () => setError(await onConfirm() ?? '')}>
-                {checkingIn ? 'Confirm check-in' : balance > 0 ? 'Check out with balance due' : 'Confirm checkout'}
-              </Button>
-            )}
-          </AlertDialog.Footer>
-        </AlertDialog.Dialog>
-      </AlertDialog.Container>
-    </AlertDialog.Backdrop>
-  );
+function Checkout({ guest, due, onClose, onConfirm }: {
+  guest: string; due: number; onClose(): void; onConfirm(payment?: CheckoutPayment): Promise<string | undefined>;
+}) {
+  const { draft, update, form } = useDraft({ choice: '', reference: '' });
+  const settle = draft.choice === 'pay';
+  const balance = formatMoney(due);
+  return <StaffDialog icon="departure" title="Check out guest" subtitle={guest}
+    form={form} close={onClose} disabled={!draft.choice}
+    save={() => onConfirm(settle ? { amount: due, reference: draft.reference.trim() } : undefined)}
+    action={settle ? 'Record payment and check out' : draft.choice ? 'Check out with balance due' : 'Confirm checkout'}>
+    <div className={s.amounts}><div>Outstanding balance<strong>{balance}</strong></div></div>
+    <RadioGroup aria-label="Payment at checkout" value={draft.choice} onChange={choice => update({ choice })}>
+      {['pay', 'due'].map(id => <Radio key={id} value={id} className={s.radio}>
+        <Radio.Content>
+          <Radio.Control><Radio.Indicator /></Radio.Control>
+          <Label>{id === 'pay' ? 'Record payment and check out' : 'Check out with balance due'}</Label>
+        </Radio.Content>
+      </Radio>)}
+    </RadioGroup>
+    {settle && <Field label="Payment reference" validate={referenceError} placeholder="Receipt or transfer reference" value={draft.reference} set={reference => update({ reference })} />}
+    {draft.choice === 'due' && <p className={s.note}>The stay will end with {balance} still unpaid. No payment will be recorded.</p>}
+  </StaffDialog>;
 }
 
 export function ReservationExceptionDialog({ reservation, action, onClose, onConfirm }: {
@@ -133,30 +92,12 @@ export function ReservationExceptionDialog({ reservation, action, onClose, onCon
   onClose(): void;
   onConfirm(): Promise<string | undefined>;
 }) {
-  const descriptionId = useId();
-  const [error, setError] = useState('');
-  const label = exceptionLabels[action];
   const undo = action === 'undo-check-in';
   const received = amountReceived(reservation);
-
-  return (
-    <AlertDialog.Backdrop isOpen onOpenChange={(open) => { if (!open) onClose(); }}>
-      <AlertDialog.Container size="sm" placement="center">
-        <AlertDialog.Dialog aria-describedby={descriptionId}>
-          <AlertDialog.Header><AlertDialog.Heading>{label}</AlertDialog.Heading></AlertDialog.Header>
-          <AlertDialog.Body>
-            <p id={descriptionId}>
-              {reservation.guest.name} ({reservation.reference}). {undo ? 'Their stay will be marked Expected again.' : 'Their rooms will return to availability.'}
-              {!undo && received > 0 ? ` The ${formatMoney(received)} already received will stay on the payment record. Any refund is handled separately.` : null}
-            </p>
-            {error ? <p role="alert" className="text-danger">{error}</p> : null}
-          </AlertDialog.Body>
-          <AlertDialog.Footer>
-            <Button variant="secondary" onPress={onClose} autoFocus>Back</Button>
-            <Button variant={undo ? 'primary' : 'danger'} onPress={async () => setError(await onConfirm() ?? '')}>{label}</Button>
-          </AlertDialog.Footer>
-        </AlertDialog.Dialog>
-      </AlertDialog.Container>
-    </AlertDialog.Backdrop>
-  );
+  return <Confirmation icon={undo ? 'arrival' : 'reservations'} title={exceptionLabels[action]}
+    subtitle={reservation.guest.name + ' · ' + reservation.reference} close={onClose} save={onConfirm}
+    action={exceptionLabels[action]} cancel="Back" danger={!undo}>
+    <p>{undo ? 'The guest will be marked Expected again.' : 'The reserved spaces will become available to book again.'}</p>
+    {!undo && received > 0 && <p>The <strong>{formatMoney(received)}</strong> already received will stay on the payment record. Handle any refund separately.</p>}
+  </Confirmation>;
 }
