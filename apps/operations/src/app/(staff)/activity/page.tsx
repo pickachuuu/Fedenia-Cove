@@ -15,10 +15,11 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
     (process.env.NODE_ENV === 'development' || process.env.OPERATIONS_PREVIEW_RESERVATIONS === 'true');
   const requested = (await searchParams).scope;
   const scope = personal || requested === 'mine' ? 'mine' : requested === 'global' && canViewGlobal ? 'global' : 'all';
+  const accessKey = JSON.stringify([session.actor, session.permissions]);
   return (
     <section className={page.page} aria-labelledby="activity-title">
       <h1 className={page.title} id="activity-title">{personal ? 'My activity' : 'Activity log'}</h1>
-      <ActivityLog key={JSON.stringify([session.actor, preview, scope])} preview={preview} personal={personal}
+      <ActivityLog key={JSON.stringify([accessKey, preview, scope])} accessKey={accessKey} preview={preview} personal={personal}
         scope={scope} canViewGlobal={canViewGlobal} canViewBookings={canViewBookings} />
     </section>
   );

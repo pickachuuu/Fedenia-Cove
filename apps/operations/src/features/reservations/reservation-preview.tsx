@@ -4,7 +4,7 @@ import { Button } from '@heroui/react/button';
 import { toast } from '@heroui/react/toast';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { QueryClient, useQuery } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 import type { DemoChange, DemoSnapshot } from '../../../../../supabase/functions/_shared/demo/commands';
@@ -12,6 +12,9 @@ import { requestDemo } from './demo-api';
 import { useStaffPermissions } from '../../lib/staff-permissions-context';
 import { ReservationDialog } from './reservation-dialog';
 import type { ReservationDraft } from './workspace';
+
+const bookingQuery = { queryKey: ['operations-demo'] } as const;
+const refreshInterval = 60_000;
 
 function createDemoStore(startDate: string) {
   return createStore<DemoSnapshot>(() => ({ startDate, version: 0, guests: [], notes: [], communications: [], rooms: [], reservations: [], notifications: [] }));
@@ -56,26 +59,32 @@ export function ReservationPreview({ children, enabled, previewId, propertyDate 
 
   const ready = shared && version > 0;
   const load = useQuery({
-    queryKey: ['operations-demo'],
+    ...bookingQuery,
     enabled: shared,
     retry: 1,
-    refetchInterval: 60000,
-    queryFn: async ({ signal }) => {
+    staleTime: refreshInterval,
+    refetchInterval: refreshInterval,
+    queryFn: async () => {
       const result = await requestDemo({ kind: 'load' }, previewId);
       if ('error' in result) throw new Error(result.error);
-      if (!signal.aborted && result.snapshot.version >= workspace.getState().version) {
-        workspace.setState(result.snapshot);
-      }
-      return result.snapshot.version;
+      const current = workspace.getState();
+      return result.snapshot.version < current.version ? current : result.snapshot;
     },
   }, client);
+
+  // Query owns the snapshot. Zustand selectors subscribe to its structurally shared slices.
+  useEffect(() => {
+    if (load.data && load.data.version >= workspace.getState().version) {
+      workspace.setState(load.data, true);
+    }
+  }, [load.data, workspace]);
 
   useEffect(() => {
     const expiries = reservations.flatMap((item) =>
       item.status === 'pending' && item.holdUntil ? [Date.parse(item.holdUntil)] : []);
     if (!expiries.length) return;
     const delay = Math.min(2_147_483_647, Math.max(1000, Math.min(...expiries) - Date.now()));
-    const timer = setTimeout(() => void client.invalidateQueries(), delay);
+    const timer = setTimeout(() => void client.invalidateQueries(bookingQuery), delay);
     return () => clearTimeout(timer);
   }, [client, reservations]);
 
@@ -84,15 +93,19 @@ export function ReservationPreview({ children, enabled, previewId, propertyDate 
     if (!shared || !version) return 'Booking data is unavailable.';
     saving.current = true;
     try {
-      await client.cancelQueries();
+      await client.cancelQueries(bookingQuery);
       const result = await requestDemo({ version, change }, previewId);
       if ('error' in result) {
-        if (result.stale) void client.invalidateQueries();
+        if (result.stale) void client.invalidateQueries(bookingQuery);
         return result.error;
       }
-      if (result.snapshot.version >= workspace.getState().version) workspace.setState(result.snapshot);
+      if (result.snapshot.version >= workspace.getState().version) {
+        const snapshot = client.setQueryData<DemoSnapshot>(bookingQuery.queryKey, result.snapshot);
+        if (snapshot) workspace.setState(snapshot, true);
+        void client.invalidateQueries({ queryKey: ['activity'] });
+      }
     } catch {
-      void client.invalidateQueries();
+      void client.invalidateQueries(bookingQuery);
       return 'Could not confirm the save. Reload and check the record before retrying.';
     } finally {
       saving.current = false;
@@ -140,19 +153,21 @@ export function ReservationPreview({ children, enabled, previewId, propertyDate 
   }
 
   return (
-    <ReservationPreviewContext.Provider value={preview}>
-      {children}
-      {ready && canCreate && isOpen ? (
-        <NewReservationDialog
-          initialGuestId={guestId}
-          temporary={!!previewId}
-          propertyDate={propertyDate}
-          workspace={workspace}
-          onCancel={() => setOpen(false)}
-          onSave={saveNewReservation}
-        />
-      ) : null}
-    </ReservationPreviewContext.Provider>
+    <QueryClientProvider client={client}>
+      <ReservationPreviewContext.Provider value={preview}>
+        {children}
+        {ready && canCreate && isOpen ? (
+          <NewReservationDialog
+            initialGuestId={guestId}
+            temporary={!!previewId}
+            propertyDate={propertyDate}
+            workspace={workspace}
+            onCancel={() => setOpen(false)}
+            onSave={saveNewReservation}
+          />
+        ) : null}
+      </ReservationPreviewContext.Provider>
+    </QueryClientProvider>
   );
 }
 

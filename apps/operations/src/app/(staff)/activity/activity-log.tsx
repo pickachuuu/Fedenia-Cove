@@ -4,7 +4,7 @@ import { LoadErrorState } from '../../../components/load-error-state';
 import { Button } from '@heroui/react/button';
 import { Card } from '@heroui/react/card';
 import { Tabs } from '@heroui/react/tabs';
-import { QueryClient, useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
@@ -78,6 +78,7 @@ function Timeline({ rows, canViewBookings }: { rows: (ActivityRow | BookingEvent
 }
 
 type LogProps = {
+  accessKey: string;
   preview: string | null;
   personal: boolean;
   scope: 'all' | 'global' | 'mine';
@@ -151,7 +152,6 @@ function GlobalLog(props: LogProps) {
 function StaffLog(props: LogProps) {
   const { preview, canViewBookings } = props;
   const mine = props.scope === 'mine';
-  const [client] = useState(() => new QueryClient());
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState(emptyFilters);
 
@@ -163,7 +163,10 @@ function StaffLog(props: LogProps) {
 
   const { data, isPending, isFetching, isError, refetch, fetchNextPage, hasNextPage, isFetchNextPageError } =
     useInfiniteQuery({
-      queryKey: ['activity', mine, filters], retry: false, gcTime: 0,
+      queryKey: ['activity', props.accessKey, preview, mine, filters],
+      retry: false,
+      staleTime: 30_000,
+      gcTime: 60_000,
       initialPageParam: 1,
       queryFn: async ({ pageParam }) => {
         const result = await loadActivity({
@@ -174,7 +177,7 @@ function StaffLog(props: LogProps) {
       },
       getNextPageParam: (last, pages) =>
         last.rows.length && pages.length * activityPageSize < last.total ? pages.length + 1 : undefined,
-    }, client);
+    });
 
   // New events can move the page boundary while someone reads older activity.
   const rows = Array.from(new Map(data?.pages.flatMap(p => p.rows.map(row => [row.id, row] as const))).values());

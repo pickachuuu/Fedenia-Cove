@@ -32,7 +32,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
           <StaffNavigation empty={!!preview} isAdmin={session.role === 'resort_admin'} />
         </aside>
         <div className={styles.workspace}>
-          <ReservationPreview key={JSON.stringify([session.actor, preview])} previewId={preview} enabled={previewEnabled} propertyDate={propertyDate}>
+          <ReservationPreview key={JSON.stringify([session.actor, session.role, session.permissions, preview])} previewId={preview} enabled={previewEnabled} propertyDate={propertyDate}>
             <StaffHeader firstName={session.firstName} />
             <main className={styles.content}><StaffContent>{children}</StaffContent></main>
           </ReservationPreview>
