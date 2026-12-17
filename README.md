@@ -84,7 +84,7 @@ values (
 
 After bootstrapping the first admin, apply the Operations Team, staff account, and staff role migrations, then serve `team-list` and `team-update`. Set `OPERATIONS_PROPERTY_ID` to the same value in the Edge Function environment and in Operations. For local development, pass an env file containing that setting to `supabase functions serve --env-file <path>`. For a hosted project, configure it as an Edge Function secret before deploying the functions.
 
-Use **Team → Invite staff** to create a staff account directly with the staff member’s confirmed work email and chosen password. The account can sign in once it is created. The password reset page is a preview until recovery email delivery is connected.
+Use **Team → Invite staff** to create a staff account directly with the staff member’s confirmed work email and chosen password. The account can sign in once it is created. For recovery, configure Supabase Auth SMTP and use `supabase/templates/staff-recovery.html` as the recovery email template with the one-time code. Staff can request a code from **Forgot password** and enter it alongside a new password. The recovery action checks active property membership before changing the password and requires a fresh sign-in.
 
 Use **Team → Invite staff → Roles & permissions** to add a role, change the pages and actions available to a role, or assign a role to a staff member. Permission changes apply to everyone assigned to that role. Resort Admin has fixed permissions.
 
