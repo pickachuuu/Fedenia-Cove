@@ -1,3 +1,7 @@
+import { Tabs } from '@heroui/react/tabs';
+import { CommunicationHistory, useConfirmations } from '../../../features/guests/communication-history';
+import { GuestNotes } from '../../../features/guests/guest-notes';
+import tabs from '../staff-view-tabs.module.css';
 import { Button } from '@heroui/react/button';
 import { Card } from '@heroui/react/card';
 import { CloseButton } from '@heroui/react/close-button';
@@ -39,10 +43,14 @@ function ReservationActionBar({ reservation, propertyDate, onEdit, onStayAction,
   reservation: Reservation;
   propertyDate: string;
 } & ReservationActions) {
+  const permissions = useStaffPermissions();
+  const profile = permissions.includes('guests.view') && reservation.guestId;
   return (
     <div className={styles.reservationActionBar}>
       <div className={styles.actionGuest}>
-        <h2 className={styles.guestHeading}>{reservation.guest.name}</h2>
+        <h2 className={styles.guestHeading}>{profile
+          ? <Link href={'/guests?guest=' + encodeURIComponent(profile)} className="text-inherit font-[inherit]">{reservation.guest.name}</Link>
+          : reservation.guest.name}</h2>
         <p className={styles.detailsMuted}><span className="sr-only">Booking reference </span>{reservation.reference}</p>
       </div>
 
@@ -64,7 +72,9 @@ function ReservationActionButtons({ reservation, propertyDate, onEdit, onStayAct
   const canRecordPayment = balance !== null && balance > 0 && canPerformReservationAction(permissions, 'payment');
   const { due } = depositSummary(reservation);
   const exceptions = reservationExceptions(reservation, propertyDate).filter((exception) => canPerformReservationAction(permissions, exception));
-  if (!canEdit && !canRecordPayment && !action && !exceptions.length) return null;
+  const { canSend, reason, resend, prepare, dialog } = useConfirmations({ reference: reservation.reference });
+  const canPreview = canSend && !reason;
+  if (!canEdit && !canRecordPayment && !action && !exceptions.length && !canPreview) return null;
 
   return (
     <div className={styles.reservationActions} role="group" aria-label="Reservation actions">
@@ -81,7 +91,8 @@ function ReservationActionButtons({ reservation, propertyDate, onEdit, onStayAct
       {canRecordPayment ? (
         <ReservationActionButton action={due ? 'deposit' : 'payment'} primary={!action} compact onPress={onPayment} />
       ) : null}
-      {exceptions.length > 0 ? (
+      {dialog}
+      {exceptions.length > 0 || canPreview ? (
         <Dropdown>
           <Button size="sm" variant="outline" className={styles.reservationActionButton}>
             More actions
@@ -92,6 +103,14 @@ function ReservationActionButtons({ reservation, propertyDate, onEdit, onStayAct
           </Button>
           <Dropdown.Popover placement="bottom end">
             <Dropdown.Menu aria-label="More reservation actions">
+              {canPreview ? (
+                <Dropdown.Item id="confirmation" onAction={prepare} textValue={resend ? 'Preview resend' : 'Preview confirmation'}>
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+                    <rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" />
+                  </svg>
+                  {resend ? 'Preview resend' : 'Preview confirmation'}
+                </Dropdown.Item>
+              ) : null}
               {exceptions.map((exception) => (
                 <Dropdown.Item key={exception} id={exception} textValue={exceptionLabels[exception]}
                   variant={exception === 'cancel' ? 'danger' : 'default'} onAction={() => onException(exception)}>
@@ -208,8 +227,11 @@ export function ReservationDetails({ reservation, propertyDate, panelRef, backHr
   onClose(): void;
   onViewCalendar?(): void;
 } & ReservationActions) {
+  const permissions = useStaffPermissions();
+  const notes = permissions.includes('reservations.notes.view');
+  const messages = permissions.includes('communications.view');
   return (
-    <div id="reservation-details" className={`${styles.reservationPanel} ${styles.scrollTarget}`} ref={panelRef} tabIndex={-1}
+    <div key={reservation.reference} id="reservation-details"  className={`${styles.reservationPanel} ${styles.scrollTarget}`} ref={panelRef} tabIndex={-1}
       role="region" aria-labelledby="reservation-details-heading">
       <ReservationActionBar reservation={reservation} propertyDate={propertyDate} onEdit={onEdit}
         onStayAction={onStayAction} onPayment={onPayment} onException={onException} />
@@ -229,7 +251,20 @@ export function ReservationDetails({ reservation, propertyDate, panelRef, backHr
           ) : null}
           <CloseButton className={styles.detailsClose} aria-label="Close reservation details" onPress={onClose} />
         </Card.Header>
-        <ReservationSummary reservation={reservation} />
+        {notes || messages ? (
+          <Tabs variant="secondary">
+            <Tabs.ListContainer>
+              <Tabs.List aria-label="Booking information" className={`${tabs.list} ${tabs.details}`}>
+                <Tabs.Tab id="summary" className={tabs.tab}>Summary</Tabs.Tab>
+                {notes && <Tabs.Tab id="notes" className={tabs.tab}>Notes</Tabs.Tab>}
+                {messages && <Tabs.Tab id="messages" className={tabs.tab}>Messages</Tabs.Tab>}
+              </Tabs.List>
+            </Tabs.ListContainer>
+            <Tabs.Panel id="summary"><ReservationSummary reservation={reservation} /></Tabs.Panel>
+            {notes && <Tabs.Panel id="notes"><GuestNotes reference={reservation.reference} /></Tabs.Panel>}
+            {messages && <Tabs.Panel id="messages"><CommunicationHistory reference={reservation.reference} /></Tabs.Panel>}
+          </Tabs>
+        ) : <ReservationSummary reservation={reservation} />}
         <Card.Footer className={styles.detailsBack}>
           <Link href={backHref}>{backLabel}</Link>
         </Card.Footer>

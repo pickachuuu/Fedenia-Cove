@@ -1,0 +1,46 @@
+.history,
+.message {
+  display: grid;
+  gap: 0.875rem;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.history > button {
+  justify-self: start;
+}
+
+.history li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-block: 0.75rem;
+}
+
+.history li + li {
+  border-block-start: 1px solid var(--border);
+}
+
+.history li > div {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.message {
+  white-space: pre-line;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  color: white;
+  background: #1256a0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.brand img { filter: brightness(0) invert(1); }
