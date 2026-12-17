@@ -5,8 +5,10 @@ import { Button } from '@heroui/react/button';
 import { Card } from '@heroui/react/card';
 import { Tabs } from '@heroui/react/tabs';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { StaffLink as Link } from '../staff-route';
+import { useStaffRoute } from '../staff-route';
+import { useStaffPermissions } from '../../../lib/staff-permissions-context';
+import { activityAccess } from '../../../../../../supabase/functions/_shared/activity';
 import { useEffect, useMemo, useState } from 'react';
 import { activityModules, activityPageSize, type ActivityRow } from '../../../../../../supabase/functions/_shared/activity';
 import { useStore } from 'zustand';
@@ -79,7 +81,6 @@ function Timeline({ rows, canViewBookings }: { rows: (ActivityRow | BookingEvent
 }
 
 type LogProps = {
-  accessKey: string;
   preview: string | null;
   personal: boolean;
   scope: 'all' | 'global' | 'mine';
@@ -87,8 +88,23 @@ type LogProps = {
   canViewGlobal: boolean;
 };
 
-export function ActivityLog(props: LogProps) {
-  return props.scope === 'global' && props.canViewGlobal ? <GlobalLog {...props} /> : <StaffLog {...props} />;
+export function ActivityScreen({ previewEnabled }: { previewEnabled: boolean }) {
+  const permissions = useStaffPermissions();
+  const { previewId: preview } = useReservationPreview();
+  const { params } = useStaffRoute();
+  const personal = !activityAccess(permissions).length;
+  const canViewBookings = permissions.includes('reservations.view');
+  const canViewGlobal = previewEnabled && canViewBookings && permissions.includes('activity.view_operations');
+  const requested = params.get('scope');
+  const scope = personal || requested === 'mine' ? 'mine' : requested === 'global' && canViewGlobal ? 'global' : 'all';
+  const Log = scope === 'global' ? GlobalLog : StaffLog;
+  return (
+    <section className={page.page} aria-labelledby="activity-title">
+      <h1 className={page.title} id="activity-title">{personal ? 'My activity' : 'Activity log'}</h1>
+      <Log key={scope} preview={preview} personal={personal}
+        scope={scope} canViewGlobal={canViewGlobal} canViewBookings={canViewBookings} />
+    </section>
+  );
 }
 
 function GlobalLog(props: LogProps) {
@@ -164,7 +180,7 @@ function StaffLog(props: LogProps) {
 
   const { data, isPending, isFetching, isError, refetch, fetchNextPage, hasNextPage, isFetchNextPageError } =
     useInfiniteQuery({
-      queryKey: ['activity', props.accessKey, preview, mine, filters],
+      queryKey: ['activity', preview, mine, filters],
       retry: false,
       staleTime: 30_000,
       gcTime: 60_000,
@@ -223,7 +239,7 @@ function StaffLog(props: LogProps) {
 function LogFrame({ preview, personal, scope, canViewGlobal, isFetching, refetch, children }: LogProps & {
   isFetching: boolean; refetch(): void; children: React.ReactNode;
 }) {
-  const router = useRouter();
+  const { update } = useStaffRoute();
   return (
     <Card className={`${page.tile} ${styles.history}`}>
       <Card.Header className={styles.header}>
@@ -236,7 +252,7 @@ function LogFrame({ preview, personal, scope, canViewGlobal, isFetching, refetch
       </Card.Header>
       {personal ? children : (
         <Tabs className={styles.tabs} variant="secondary" selectedKey={scope}
-          onSelectionChange={key => router.replace(key === 'all' ? '/activity' : '/activity?scope=' + key)}>
+          onSelectionChange={key => update(new URLSearchParams(key === 'all' ? '' : 'scope=' + key), 'replace')}>
           <Tabs.ListContainer>
             <Tabs.List aria-label="Activity scope" className={`${tabs.list} ${styles.scopes}`}>
               <Tabs.Tab id="all" className={tabs.tab}>{canViewGlobal ? 'Staff activity' : 'All activity'}</Tabs.Tab>

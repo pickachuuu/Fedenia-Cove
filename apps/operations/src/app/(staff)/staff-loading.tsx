@@ -1,7 +1,7 @@
 'use client';
 
 import { Skeleton } from '@heroui/react/skeleton';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { useStaffRoute } from './staff-route';
 import { useStaffPermissions } from '../../lib/staff-permissions-context';
 import { SettingsSkeleton } from './settings/settings-skeleton';
 import { StaffMetrics } from './staff-metrics';
@@ -67,8 +67,7 @@ export function ActivitySkeleton() {
 }
 
 export default function StaffLoading() {
-  const path = usePathname();
-  const params = useSearchParams();
+  const { path, params } = useStaffRoute();
   const permissions = useStaffPermissions();
   if (path === '/settings') {
     return (

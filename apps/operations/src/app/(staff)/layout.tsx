@@ -7,6 +7,7 @@ import { requireStaffSession } from '../../lib/require-staff-session';
 import { StaffPermissionsProvider } from '../../lib/staff-permissions-context';
 import { previewId } from '../../lib/temporary-workspace';
 import { DevTools } from './dev-tools';
+import { StaffRouteProvider } from './staff-route';
 import { StaffContent } from './staff-content';
 import { StaffHeader } from './staff-header';
 import { StaffNavigation } from './staff-navigation';
@@ -24,21 +25,23 @@ export default async function StaffLayout({ children }: { children: ReactNode })
   return (
     <StaffPermissionsProvider permissions={session.permissions}>
       <StaffToasts />
-      <div className={styles.layout}>
-        <aside className={styles.sidebar}>
-          <div className={styles.brand}>
-            <Image src={emblem} alt="Fedenia Cove" width={36} height={36} className={styles.emblem} loading="eager" />
+      <StaffRouteProvider>
+        <div className={styles.layout}>
+          <aside className={styles.sidebar}>
+            <div className={styles.brand}>
+              <Image src={emblem} alt="Fedenia Cove" width={36} height={36} className={styles.emblem} loading="eager" />
+            </div>
+            <StaffNavigation empty={!!preview} isAdmin={session.role === 'resort_admin'} />
+          </aside>
+          <div className={styles.workspace}>
+            <ReservationPreview key={JSON.stringify([session.actor, session.role, session.permissions, preview])} previewId={preview} enabled={previewEnabled} propertyDate={propertyDate}>
+              <StaffHeader firstName={session.firstName} />
+              <main className={styles.content}><StaffContent previewEnabled={previewEnabled} isAdmin={session.role === 'resort_admin'}>{children}</StaffContent></main>
+            </ReservationPreview>
           </div>
-          <StaffNavigation empty={!!preview} isAdmin={session.role === 'resort_admin'} />
-        </aside>
-        <div className={styles.workspace}>
-          <ReservationPreview key={JSON.stringify([session.actor, session.role, session.permissions, preview])} previewId={preview} enabled={previewEnabled} propertyDate={propertyDate}>
-            <StaffHeader firstName={session.firstName} />
-            <main className={styles.content}><StaffContent>{children}</StaffContent></main>
-          </ReservationPreview>
+          {process.env.NODE_ENV === 'development' && <DevTools empty={!!preview} />}
         </div>
-        {process.env.NODE_ENV === 'development' && <DevTools empty={!!preview} />}
-      </div>
+      </StaffRouteProvider>
     </StaffPermissionsProvider>
   );
 }

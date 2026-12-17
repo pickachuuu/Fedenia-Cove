@@ -5,8 +5,8 @@ import { DevSettings } from './dev-tools';
 import { useMobile } from './use-mobile';
 import { Link } from '@heroui/react/link';
 import NextLink from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { startTransition, useOptimistic, useState, type ComponentProps } from 'react';
+import { useStaffRoute } from './staff-route';
+import { useState, type ComponentProps } from 'react';
 import { activityAccess } from '../../../../../supabase/functions/_shared/activity';
 import { staffPagePermissions } from '../../lib/staff-permissions';
 import { useStaffPermissions } from '../../lib/staff-permissions-context';
@@ -25,9 +25,7 @@ const routes = [
 
 export function StaffNavigation({ isAdmin, empty }: { isAdmin: boolean; empty: boolean }) {
   const mobile = useMobile();
-  const pathname = usePathname();
-  const router = useRouter();
-  const [destinationPath, highlight] = useOptimistic(pathname);
+  const { path: destinationPath, navigate } = useStaffRoute();
   const [moreOpen, setMoreOpen] = useState(false);
   const permissions = useStaffPermissions();
   const canViewRegister = permissions.includes('reservations.view');
@@ -45,26 +43,23 @@ export function StaffNavigation({ isAdmin, empty }: { isAdmin: boolean; empty: b
   const firstUtility = availableRoutes.find(({ href }) => href === '/settings' || href === '/activity');
   const tabs = availableRoutes.filter(route => primary.includes(route.href));
   const showMore = more.length > 0 || process.env.NODE_ENV === 'development';
-  const active = (href: string, path = pathname) => path === href || path.startsWith(href + '/');
-  const index = moreOpen || more.some(route => active(route.href, destinationPath))
+  const active = (href: string) => destinationPath === href || destinationPath.startsWith(href + '/');
+  const index = moreOpen || more.some(route => active(route.href))
     ? tabs.length
-    : tabs.findIndex(route => active(route.href, destinationPath));
+    : tabs.findIndex(route => active(route.href));
 
   function routeLink({ href, icon, label }: typeof routes[number], secondary = false) {
     const destination = href === '/reservations' && !canViewRegister ? '/reservations?view=calendar' : href;
     return (
       <Link aria-label={label} key={href} href={destination}
-        aria-current={active(href, destinationPath) ? 'page' : undefined}
+        aria-current={active(href) ? 'page' : undefined}
         className={secondary ? styles.moreLink : !mobile && href === firstUtility?.href ? `${styles.link} ${styles.utilityStart}` : styles.link}
         render={props => (
           <NextLink {...props as ComponentProps<'a'>} href={destination} title={label}
             onNavigate={event => {
               event.preventDefault();
               setMoreOpen(false);
-              startTransition(() => {
-                highlight(href);
-                router.push(destination);
-              });
+              navigate(destination);
             }} />
         )}>
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
