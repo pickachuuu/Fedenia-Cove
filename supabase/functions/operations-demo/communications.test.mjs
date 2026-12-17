@@ -1,6 +1,7 @@
+import { bookingEmailHtml } from '../_shared/demo/booking-email.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { confirmationContent, confirmationError, makeConfirmation } from '../_shared/demo/communications.ts';
+import { bookingUpdate, confirmationContent, confirmationError, makeConfirmation } from '../_shared/demo/communications.ts';
 import { formatMoney } from '../_shared/demo/preview-data.ts';
 
 function booking() {
@@ -67,4 +68,16 @@ test('a preview formatting error records failure without blocking the booking', 
   const result = makeConfirmation({ ...booking(), departure: 'invalid' }, 'Admin', 'automatic', 'first');
   assert.equal(result.status, 'failed');
   assert.doesNotMatch(result.body, /RangeError|private/);
+});
+
+test('update previews show the new accommodation, omit internal changes and respect eligibility', () => {
+  const previous = booking();
+  const changed = { ...previous, units: [{ type: 'room', name: 'Villa & Suite' }] };
+  const record = bookingUpdate(previous, changed, 'Admin');
+  assert.match(bookingEmailHtml(record), /Booking update<\/h1>/);
+  assert.match(bookingEmailHtml(record), /Villa &amp; Suite/);
+  assert.equal(bookingUpdate(previous, { ...previous, activity: [] }, 'Admin'), undefined);
+  assert.equal(bookingUpdate(previous, { ...changed, checkedOutAt: '2027-04-02' }, 'Admin'), undefined);
+  assert.equal(bookingUpdate(previous, { ...changed, status: 'cancelled' }, 'Admin'), undefined);
+  assert.equal(bookingUpdate(previous, { ...changed, guest: { ...changed.guest, email: '' } }, 'Admin').status, 'skipped');
 });

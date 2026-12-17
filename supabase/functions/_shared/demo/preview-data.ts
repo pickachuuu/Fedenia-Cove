@@ -90,6 +90,7 @@ export const wholeResortLabel = 'Entire resort';
 export const resortCapacity = (rooms: readonly AccommodationType[]) => rooms.filter(type => !type.facility && ratesFor(type).some(rate => rate.kind === 'overnight')).reduce((total, type) => total + type.occupancy * type.capacity, 0);
 
 export type Reservation = Stay & Quote & {
+  emailScheduleStartedAt?: string;
   reference: string;
   guest: Guest;
   guestId?: string;
