@@ -461,3 +461,16 @@
     border-style: dashed;
   }
 }
+
+@media (width < 48rem) {
+  .availability { min-width: 0; }
+  .scroll {
+    overflow-x: auto;
+    scroll-padding-inline-start: 7rem;
+    overscroll-behavior-x: contain;
+  }
+
+  .accommodationColumn { inline-size: 7rem; }
+  .timeline { min-width: 34rem; }
+  .timeline .booking { min-block-size: 44px; }
+}

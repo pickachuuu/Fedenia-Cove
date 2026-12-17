@@ -390,3 +390,15 @@
     display: none;
   }
 }
+
+@media (width < 48rem) {
+  .card.fullHeight { --tile-min-size: 0; }
+  .card.fullHeight > .views { position: static; }
+  .viewPanel { container-type: normal; }
+  .viewNavigation .viewList[data-orientation="horizontal"] {
+    display: flex;
+    width: max-content;
+    gap: 0.25rem;
+  }
+  .viewNavigation .viewList [role="tab"] { flex: none; white-space: nowrap; padding-inline: 0.75rem; }
+}

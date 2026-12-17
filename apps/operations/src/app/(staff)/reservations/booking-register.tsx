@@ -1,3 +1,6 @@
+import { useMobile } from '../use-mobile';
+import { MobileSort } from '../staff-table-filters';
+import list from '../mobile-records.module.css';
 import { EmptyState } from '../../../components/empty-state';
 import { NewReservationButton } from '../../../features/reservations/reservation-preview';
 import { Button } from '@heroui/react/button';
@@ -69,6 +72,7 @@ export function BookingRegister({ entries, showSamples, showEmptyState, filters,
   selectedReference: string | null;
   onSelectionChange: (reference: string | null) => void;
 }) {
+  const mobile = useMobile();
   const permissions = useStaffPermissions();
   const cardRef = useRegisterHeight();
   const [sort, setSort] = useState<RegisterSort>({ column: 'arrival', direction: 'ascending' });
@@ -139,109 +143,142 @@ export function BookingRegister({ entries, showSamples, showEmptyState, filters,
           ) : (
             <>
               <div className={styles.registerControls}>
-                <ReservationFilters propertyDate={propertyDate} filters={filters} onChange={onFiltersChange} queue={queue} />
+                <ReservationFilters propertyDate={propertyDate} filters={filters} onChange={onFiltersChange} queue={queue}>
+                  <MobileSort options={{ guest: 'Lead guest', arrival: departureQueue ? 'Departure' : 'Arrival' }}
+                    sort={sort} onChange={next => { setSort(next); onPageChange(1); }} />
+                </ReservationFilters>
               </div>
               <Table variant="secondary" className={styles.table}>
-                <Table.ScrollContainer className={styles.scroll}>
-                  <Table.Content className={styles.tableContent} data-queue={queue || undefined} aria-labelledby="booking-register-heading" sortDescriptor={sort}
-                    selectionMode="single" selectionBehavior="toggle" disallowEmptySelection selectedKeys={selectedReference ? [selectedReference] : []}
-                    onSelectionChange={(keys) => {
-                      const reference = keys === 'all' ? null : keys.values().next().value;
-                      onSelectionChange(typeof reference === 'string' ? reference : null);
-                    }}
-                    onSortChange={(descriptor) => { setSort(descriptor); onPageChange(1); }}>
-                    <Table.Header>
-                      <Table.Column id="guest" className={`${styles.column} ${styles.guestColumn}`} isRowHeader allowsSorting>
-                        {({ sortDirection }) => (
-                          <Table.SortableColumnHeader className={queue ? styles.queueSortLabel : undefined} sortDirection={sortDirection}>
-                            Lead guest
-                          </Table.SortableColumnHeader>
-                        )}
-                      </Table.Column>
-                      <Table.Column id="arrival" className={`${styles.column} ${styles.stayColumn}`} allowsSorting>
-                        {({ sortDirection }) => (
-                          <Table.SortableColumnHeader className={queue ? styles.queueSortLabel : undefined} sortDirection={sortDirection}>
-                            {dateHeading}
-                          </Table.SortableColumnHeader>
-                        )}
-                      </Table.Column>
-                      <Table.Column className={`${styles.column} ${styles.accommodationColumn} ${styles.wideColumn}`}>Accommodation</Table.Column>
-                      <Table.Column className={`${styles.column} ${queue ? styles.queueBalanceColumn : styles.statusColumn} ${styles.wideColumn}`}>
-                        {queue ? 'Balance due' : 'Booking status'}
-                      </Table.Column>
-                      {showLastColumn ? (
-                        <Table.Column className={`${styles.column} ${styles.wideColumn}${queue ? ` ${styles.queueActionColumn}` : ''}`}>
-                          {queue ? 'Action' : 'Deposit'}
-                        </Table.Column>
-                      ) : null}
-                    </Table.Header>
-                    <Table.Body items={rows} dependencies={[view, propertyDate, onQueueAction, permissions, showLastColumn]} renderEmptyState={() => (
-                      <p className={styles.empty}>{visibleEntries.length ? 'No matching reservations.' : queue ? emptyQueue[view] : 'No reservations yet.'}</p>
-                    )}>
-                      {(entry) => {
-                        const action = queue ? actionForQueue(entry, view, permissions) : null;
-                        const firstDate = departureQueue ? entry.departure : entry.arrival;
-                        const secondDate = departureQueue ? entry.arrival : entry.departure;
-                        const overdue = view === 'arrivals' && entry.arrival < propertyDate ? 'Overdue arrival'
-                          : departureQueue && entry.departure < propertyDate ? 'Overdue departure' : null;
-                        const queueStatus = `${styles.queueStatus}${overdue ? ` ${styles.overdue}` : ''}`;
-                        const queueButton = action ? (
-                          <ReservationActionButton action={action === 'payment' && entry.depositDue ? 'deposit' : action}
-                            guestName={entry.guestName} onPress={() => onQueueAction(entry.reference, action)} />
-                        ) : null;
-
-                        return (
-                          <Table.Row id={entry.reference} className={styles.row}>
-                            <Table.Cell className={styles.cell}>
-                              <div className={styles.guestIdentity}>
-                                <span className={styles.guestName}>{entry.guestName}</span>
-                                {entry.source === 'website' ? (
-                                  <Chip size="sm" variant="soft" color="accent" className={styles.websiteSource}>
-                                    <Chip.Label>{bookingSourceLabels.website}</Chip.Label>
-                                  </Chip>
-                                ) : null}
-                              </div>
-                              <span className={queue ? styles.queueAccommodation : styles.compactAccommodation}>{entry.accommodation}</span>
-                              <span className={styles.denseStatus}>
-                                {queue ? <span className={queueStatus}>{overdue ?? entry.stayStatus}</span> : <BookingStatusChip status={entry.status} />}
-                              </span>
-                            </Table.Cell>
-                            <Table.Cell className={styles.cell}>
-                              <time className={styles.date} dateTime={firstDate}>{formatDate(firstDate)}</time>
-                              <time className={`${styles.date} ${styles.secondary}`} dateTime={secondDate}>
-                                {firstDate === secondDate ? scheduleLabel(entry) : (departureQueue ? 'from ' : 'to ') + formatDate(secondDate)}
-                              </time>
-                              {queue ? (
-                                <span className={`${styles.date} ${queueStatus}`}>
-                                  {overdue ?? entry.stayStatus}
-                                </span>
-                              ) : null}
-                              <div className={styles.compactDetails}>
-                                {queue ? (
-                                  <>
-                                    <span>Balance <Balance amount={entry.balance} /></span>
-                                    {queueButton}
-                                  </>
-                                ) : (
-                                  <><BookingStatusChip status={entry.status} /><span><Deposit due={entry.depositDue} /></span></>
-                                )}
-                              </div>
-                            </Table.Cell>
-                            <Table.Cell className={`${styles.cell} ${styles.accommodationColumn} ${styles.wideColumn}`}>{entry.accommodation}</Table.Cell>
-                            <Table.Cell className={`${styles.cell} ${styles.wideColumn}${queue ? ` ${styles.queueBalanceColumn}` : ''}`}>
-                              {queue ? <Balance amount={entry.balance} /> : <BookingStatusChip status={entry.status} />}
-                            </Table.Cell>
-                            {showLastColumn ? (
-                              <Table.Cell className={`${styles.cell} ${styles.wideColumn}${queue ? ` ${styles.queueActionColumn}` : ''}`}>
-                                {queue ? queueButton : <Deposit due={entry.depositDue} />}
-                              </Table.Cell>
-                            ) : null}
-                          </Table.Row>
-                        );
+                {mobile ? (
+                  <ul className={list.rows} aria-label="Bookings">
+                    {!rows.length && <li role="status" className={styles.empty}>
+                      {visibleEntries.length ? 'No matching reservations.' : queue ? emptyQueue[view] : 'No reservations yet.'}
+                    </li>}
+                    {rows.map(entry => {
+                      const action = queue ? actionForQueue(entry, view, permissions) : null;
+                      return (
+                        <li key={entry.reference} className={list.row}>
+                          <button type="button" className={list.open} aria-haspopup="dialog" onClick={() => onSelectionChange(entry.reference)}>
+                            <span className={list.line}><strong>{entry.guestName}</strong><BookingStatusChip status={entry.status} /></span>
+                            <span>{formatDate(entry.arrival)} · {entry.arrival === entry.departure ? scheduleLabel(entry) : formatDate(entry.departure)}</span>
+                            <span className={list.meta}>{entry.accommodation} · {entry.reference}</span>
+                            <span className={list.line}>
+                              <span>{isOverdue(entry, propertyDate) ? 'Overdue · ' : ''}{entry.stayStatus}</span>
+                              <span className={list.chevron} aria-hidden="true">›</span>
+                            </span>
+                          </button>
+                          <div className={list.line}>
+                            {queue ? <span>Balance <Balance amount={entry.balance} /></span>
+                              : <span>Deposit <Deposit due={entry.depositDue} /></span>}
+                            {action && <ReservationActionButton action={action === 'payment' && entry.depositDue ? 'deposit' : action}
+                              guestName={entry.guestName} onPress={() => onQueueAction(entry.reference, action)} />}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <Table.ScrollContainer className={styles.scroll}>
+                    <Table.Content className={styles.tableContent} data-queue={queue || undefined} aria-labelledby="booking-register-heading" sortDescriptor={sort}
+                      selectionMode="single" selectionBehavior="toggle" disallowEmptySelection selectedKeys={selectedReference ? [selectedReference] : []}
+                      onSelectionChange={(keys) => {
+                        const reference = keys === 'all' ? null : keys.values().next().value;
+                        onSelectionChange(typeof reference === 'string' ? reference : null);
                       }}
-                    </Table.Body>
-                  </Table.Content>
-                </Table.ScrollContainer>
+                      onSortChange={(descriptor) => { setSort(descriptor); onPageChange(1); }}>
+                      <Table.Header>
+                        <Table.Column id="guest" className={`${styles.column} ${styles.guestColumn}`} isRowHeader allowsSorting>
+                          {({ sortDirection }) => (
+                            <Table.SortableColumnHeader className={queue ? styles.queueSortLabel : undefined} sortDirection={sortDirection}>
+                              Lead guest
+                            </Table.SortableColumnHeader>
+                          )}
+                        </Table.Column>
+                        <Table.Column id="arrival" className={`${styles.column} ${styles.stayColumn}`} allowsSorting>
+                          {({ sortDirection }) => (
+                            <Table.SortableColumnHeader className={queue ? styles.queueSortLabel : undefined} sortDirection={sortDirection}>
+                              {dateHeading}
+                            </Table.SortableColumnHeader>
+                          )}
+                        </Table.Column>
+                        <Table.Column className={`${styles.column} ${styles.accommodationColumn} ${styles.wideColumn}`}>Accommodation</Table.Column>
+                        <Table.Column className={`${styles.column} ${queue ? styles.queueBalanceColumn : styles.statusColumn} ${styles.wideColumn}`}>
+                          {queue ? 'Balance due' : 'Booking status'}
+                        </Table.Column>
+                        {showLastColumn ? (
+                          <Table.Column className={`${styles.column} ${styles.wideColumn}${queue ? ` ${styles.queueActionColumn}` : ''}`}>
+                            {queue ? 'Action' : 'Deposit'}
+                          </Table.Column>
+                        ) : null}
+                      </Table.Header>
+                      <Table.Body items={rows} dependencies={[view, propertyDate, onQueueAction, permissions, showLastColumn]} renderEmptyState={() => (
+                        <p className={styles.empty}>{visibleEntries.length ? 'No matching reservations.' : queue ? emptyQueue[view] : 'No reservations yet.'}</p>
+                      )}>
+                        {(entry) => {
+                          const action = queue ? actionForQueue(entry, view, permissions) : null;
+                          const firstDate = departureQueue ? entry.departure : entry.arrival;
+                          const secondDate = departureQueue ? entry.arrival : entry.departure;
+                          const overdue = view === 'arrivals' && entry.arrival < propertyDate ? 'Overdue arrival'
+                            : departureQueue && entry.departure < propertyDate ? 'Overdue departure' : null;
+                          const queueStatus = `${styles.queueStatus}${overdue ? ` ${styles.overdue}` : ''}`;
+                          const queueButton = action ? (
+                            <ReservationActionButton action={action === 'payment' && entry.depositDue ? 'deposit' : action}
+                              guestName={entry.guestName} onPress={() => onQueueAction(entry.reference, action)} />
+                          ) : null;
+
+                          return (
+                            <Table.Row id={entry.reference} className={styles.row}>
+                              <Table.Cell className={styles.cell}>
+                                <div className={styles.guestIdentity}>
+                                  <span className={styles.guestName}>{entry.guestName}</span>
+                                  {entry.source === 'website' ? (
+                                    <Chip size="sm" variant="soft" color="accent" className={styles.websiteSource}>
+                                      <Chip.Label>{bookingSourceLabels.website}</Chip.Label>
+                                    </Chip>
+                                  ) : null}
+                                </div>
+                                <span className={queue ? styles.queueAccommodation : styles.compactAccommodation}>{entry.accommodation}</span>
+                                <span className={styles.denseStatus}>
+                                  {queue ? <span className={queueStatus}>{overdue ?? entry.stayStatus}</span> : <BookingStatusChip status={entry.status} />}
+                                </span>
+                              </Table.Cell>
+                              <Table.Cell className={styles.cell}>
+                                <time className={styles.date} dateTime={firstDate}>{formatDate(firstDate)}</time>
+                                <time className={`${styles.date} ${styles.secondary}`} dateTime={secondDate}>
+                                  {firstDate === secondDate ? scheduleLabel(entry) : (departureQueue ? 'from ' : 'to ') + formatDate(secondDate)}
+                                </time>
+                                {queue ? (
+                                  <span className={`${styles.date} ${queueStatus}`}>
+                                    {overdue ?? entry.stayStatus}
+                                  </span>
+                                ) : null}
+                                <div className={styles.compactDetails}>
+                                  {queue ? (
+                                    <>
+                                      <span>Balance <Balance amount={entry.balance} /></span>
+                                      {queueButton}
+                                    </>
+                                  ) : (
+                                    <><BookingStatusChip status={entry.status} /><span><Deposit due={entry.depositDue} /></span></>
+                                  )}
+                                </div>
+                              </Table.Cell>
+                              <Table.Cell className={`${styles.cell} ${styles.accommodationColumn} ${styles.wideColumn}`}>{entry.accommodation}</Table.Cell>
+                              <Table.Cell className={`${styles.cell} ${styles.wideColumn}${queue ? ` ${styles.queueBalanceColumn}` : ''}`}>
+                                {queue ? <Balance amount={entry.balance} /> : <BookingStatusChip status={entry.status} />}
+                              </Table.Cell>
+                              {showLastColumn ? (
+                                <Table.Cell className={`${styles.cell} ${styles.wideColumn}${queue ? ` ${styles.queueActionColumn}` : ''}`}>
+                                  {queue ? queueButton : <Deposit due={entry.depositDue} />}
+                                </Table.Cell>
+                              ) : null}
+                            </Table.Row>
+                          );
+                        }}
+                      </Table.Body>
+                    </Table.Content>
+                  </Table.ScrollContainer>
+                )}
                 <StaffTableFooter pageSize={pageSize} ariaLabel="Booking register pages" label="reservation" total={results.length}
                   page={visiblePage} onPageChange={onPageChange} />
               </Table>

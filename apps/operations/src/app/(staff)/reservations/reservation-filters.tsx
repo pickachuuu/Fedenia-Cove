@@ -85,11 +85,12 @@ function StayDateFilter({ value, onChange, propertyDate }: {
   );
 }
 
-export function ReservationFilters({ propertyDate, filters, onChange, queue = false }: {
+export function ReservationFilters({ propertyDate, filters, onChange, children, queue = false }: {
   propertyDate: string;
   filters: ReservationFilterValues;
   onChange: (filters: ReservationFilterValues) => void;
   queue?: boolean;
+  children?: React.ReactNode;
 }) {
   const { search, bookingStatus, depositStatus, bookingSource, stayDate } = filters;
   const hasFilters = hasReservationFilters(filters);
@@ -109,6 +110,7 @@ export function ReservationFilters({ propertyDate, filters, onChange, queue = fa
           <StayDateFilter value={stayDate} propertyDate={propertyDate} onChange={(value) => onChange({ ...filters, stayDate: value })} />
         </>
       ) : null}
+      {children}
     </StaffTableFilters>
   );
 }

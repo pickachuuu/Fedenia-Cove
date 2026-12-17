@@ -1,5 +1,7 @@
 'use client';
 
+import { useMobile } from '../use-mobile';
+import { closeRecord, openRecord, RecordView } from '../mobile-records';
 import { Tabs } from '@heroui/react/tabs';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -22,6 +24,7 @@ import styles from './reservations-layout.module.css';
 type Operation = { action: QueueAction | ReservationException; reference: string; fromQueue: boolean };
 
 export function ReservationsBoard({ propertyDate, initialReference }: { propertyDate: string; initialReference?: string }) {
+  const mobile = useMobile();
   const permissions = useStaffPermissions();
   const canViewRegister = permissions.includes('reservations.view');
   const canViewCalendar = permissions.includes('calendar.view');
@@ -46,7 +49,8 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
   const initialBooking = !requestedWeek && initialReference ? reservations.find(({ reference }) => reference === initialReference) : undefined;
   const weekStart = requestedWeek ?? weekBeginning(initialBooking && !isClosedBooking(initialBooking.status) ? initialBooking.arrival : propertyDate);
   const [accommodation, setAccommodation] = useState(allAccommodations.id);
-  const [selectedReference, setSelectedReference] = useState<string | null>(initialReference ?? null);
+  const [desktopReference, setSelectedReference] = useState<string | null>(initialReference ?? null);
+  const selectedReference = mobile ? searchParams.get('reference') : desktopReference;
   const [calendarFilter, setCalendarFilter] = useState<{ kind: CalendarBookingFilter['kind']; reference: string }>();
   const filterBooking = canViewRegister && calendarFilter ? reservations.find(({ reference }) => reference === calendarFilter.reference) : undefined;
   const bookingFilter = calendarFilter && filterBooking ? { kind: calendarFilter.kind, booking: filterBooking } : undefined;
@@ -133,6 +137,10 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
   }
 
   function selectReservation(reference: string | null, moveFocus = false) {
+    if (mobile) {
+      if (reference) openRecord('reference', reference);
+      return;
+    }
     if (reference && reference !== selectedReference) capturePanels();
     setSelectedReference(reference);
     if (!reference) return;
@@ -178,6 +186,7 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
   }
 
   function closeDetails() {
+    if (mobile) return closeRecord('reference');
     setSelectedReference(null);
     requestAnimationFrame(() => {
       const heading = document.getElementById(browsingHeading);
@@ -241,15 +250,18 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
           currentPage={currentPage} onPageChange={changePage}
           selectedReference={selectedReservation?.reference ?? null} onSelectionChange={selectReservation} />
       )}
+      {mobile && searchParams.has('reference') && !selectedReservation && <p role="status">Reservation unavailable.</p>}
       {selectedReservation ? (
-        <div className={styles.related}>
-          <ReservationDetails reservation={selectedReservation} propertyDate={propertyDate} panelRef={detailsPanel}
-            onClose={closeDetails} onEdit={editSelectedReservation} onStayAction={openOperation}
-            onPayment={() => openOperation('payment')} onException={openOperation}
-            onViewCalendar={!showCalendar && canViewCalendar && !isClosedBooking(selectedReservation.status) ? () => changeTab('calendar', true) : undefined}
-            backHref={`#${browsingHeading}`} backLabel={showCalendar ? 'Back to calendar' : 'Back to booking register'} />
-          <ReservationActivity reservation={selectedReservation} />
-        </div>
+        <RecordView label="Reservation details" close={closeDetails}>
+          <div className={styles.related}>
+            <ReservationDetails reservation={selectedReservation} propertyDate={propertyDate} panelRef={detailsPanel}
+              onClose={closeDetails} onEdit={editSelectedReservation} onStayAction={openOperation}
+              onPayment={() => openOperation('payment')} onException={openOperation}
+              onViewCalendar={!showCalendar && canViewCalendar && !isClosedBooking(selectedReservation.status) ? () => changeTab('calendar', true) : undefined}
+              backHref={`#${browsingHeading}`} backLabel={showCalendar ? 'Back to calendar' : 'Back to booking register'} />
+            <ReservationActivity reservation={selectedReservation} />
+          </div>
+        </RecordView>
       ) : null}
       {editingReservation ? (
         <ReservationOperation action="edit" reservation={editingReservation} propertyDate={propertyDate} reservations={reservations}
