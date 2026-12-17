@@ -11,6 +11,7 @@ import { Choice } from '../../../features/reservations/choice';
 import { formatStayEvent } from '../../../features/reservations/preview-data';
 import { useReservationPreview } from '../../../features/reservations/reservation-preview';
 import { emailCommand, type EmailSettings } from './email-actions';
+import { useMobile } from '../use-mobile';
 import page from '../staff-page.module.css';
 import styles from './settings.module.css';
 import history from '../../../features/guests/communication-history.module.css';
@@ -23,6 +24,7 @@ const status: Record<string, string> = {
 
 export function EmailTemplates() {
   const { workspace, previewId, showSaveNotice, dismissSaveNotice } = useReservationPreview();
+  const mobile = useMobile();
   const mailbox = useStore(workspace, state => state.testRecipient);
   const day = useStore(workspace, state => state.startDate);
   const [kind, setKind] = useState<TemplateKind>('confirmation');
@@ -62,7 +64,7 @@ export function EmailTemplates() {
       if ('error' in result) setError(result.error);
       if ('paused' in result) {
         setSettings(result);
-        showSaveNotice(enabled ? 'Scheduled email enabled' : 'Scheduled email paused');
+        if (!mobile) showSaveNotice(enabled ? 'Scheduled email enabled' : 'Scheduled email paused');
       }
     } finally { setBusy(false); }
   }
@@ -94,7 +96,7 @@ export function EmailTemplates() {
         {settings && <Switch isSelected={!settings.paused.includes(scheduled)} isDisabled={busy || !canSend}
           onChange={toggle} aria-label={'Schedule ' + templates[kind][0]}>
           <Switch.Content className="min-h-10 text-sm"><Switch.Control><Switch.Thumb /></Switch.Control>
-            {settings.paused.includes(scheduled) ? 'Schedule paused' : 'Schedule enabled'}
+            <span role="status">{settings.paused.includes(scheduled) ? 'Schedule paused' : 'Schedule enabled'}</span>
           </Switch.Content>
         </Switch>}
       </>}
