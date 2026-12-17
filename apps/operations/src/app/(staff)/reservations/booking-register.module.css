@@ -313,8 +313,19 @@
 
 /* Stacked registers can grow with wrapped names, filters and dates. */
 @container staff-page (width < 52rem) {
-  .scroll { container: none; }
-  .row { block-size: var(--table-row-height); }
+  .card:not(.fullHeight) .scroll { container: none; }
+  .card:not(.fullHeight) .row { block-size: var(--table-row-height); }
+
+  .card.fullHeight {
+    --tile-min-size: max(46rem, var(--register-height, 0px));
+    position: relative;
+  }
+
+  .fullHeight > .views {
+    position: absolute;
+    inset: 0;
+  }
+
   .tableContent .cell { vertical-align: middle; }
 }
 

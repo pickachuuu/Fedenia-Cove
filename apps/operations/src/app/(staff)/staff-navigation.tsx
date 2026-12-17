@@ -13,7 +13,7 @@ import styles from './staff-layout.module.css';
 const routes = [
   { label: 'Dashboard', href: '/', icon: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z' },
   { label: 'Reservations', href: '/reservations', icon: moduleIcons.reservations },
-  { label: 'Spaces', href: '/accommodations', icon: moduleIcons.spaces },
+  { label: 'Guests', href: '/guests', icon: 'M6 3h13a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM3 8h3m-3 8h3m9-7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0ZM8 17a4.5 4 0 0 1 9 0' },  { label: 'Spaces', href: '/accommodations', icon: moduleIcons.spaces },
   { label: 'Team', href: '/team', icon: moduleIcons.team },
   { label: 'Settings', href: '/settings', icon: moduleIcons.settings },
   { label: 'Activity log', href: '/activity', icon: 'M3 12a9 9 0 1 0 2.6-6.4L3 8m0-5v5h5m4 0v4l3 2' },

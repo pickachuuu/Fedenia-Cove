@@ -2,15 +2,15 @@ import { Pagination } from '@heroui/react/pagination';
 import { Table } from '@heroui/react/table';
 import styles from './staff-table.module.css';
 
-export function StaffTableFooter({ ariaLabel, label, total, page, pageSize, onPageChange }: {
+export function StaffTableFooter({ ariaLabel, label, total, page, pageSize, start = (page - 1) * pageSize, onPageChange }: {
   ariaLabel: string;
   label: string;
   total: number;
   page: number;
   pageSize: number;
+  start?: number;
   onPageChange(page: number): void;
 }) {
-  const start = (page - 1) * pageSize;
   return (
     <Table.Footer className={styles.footer}>
       <p className={styles.secondary} role="status">

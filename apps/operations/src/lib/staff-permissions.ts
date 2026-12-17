@@ -8,7 +8,7 @@ export {
 export const staffPagePermissions = {
   '/': 'dashboard.view',
   '/reservations': 'reservations.view',
-  '/calendar': 'calendar.view',
+  '/guests': 'guests.view',  '/calendar': 'calendar.view',
   '/accommodations': 'accommodations.view',
   '/settings': 'accommodations.view',
   '/team': 'team.view',

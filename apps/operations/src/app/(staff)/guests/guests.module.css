@@ -1,0 +1,111 @@
+.contact { inline-size: 30%; }
+.count { inline-size: 8rem; }
+.stay { inline-size: 7rem; }
+.compactCount, .compactLast { display: none; }
+.line {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@container booking-register-table (width < 45rem) {
+  .stay { display: none; }
+  .compactLast { display: block; color: var(--muted); font-size: 0.75rem; }
+  .contact { inline-size: 42%; }
+}
+
+@container booking-register-table (width < 28rem) {
+  .count { display: none; }
+  .compactCount { display: block; color: var(--muted); font-size: 0.75rem; }
+  .contact { inline-size: 52%; }
+}
+
+.profile {
+  min-inline-size: 0;
+  scroll-margin-block-start: 7rem;
+  align-self: start;
+}
+
+.profile[role="region"] {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+/* Only the directory sets the row height. Long profiles scroll inside the card. */
+@container staff-page (min-width: 52rem) {
+  .profile {
+    align-self: stretch;
+    contain: size;
+  }
+
+  .profile .content {
+    min-block-size: 0;
+    align-content: start;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+  }
+}
+
+.card {
+  gap: 0.625rem;
+  overflow-wrap: anywhere;
+  container: guest-card / inline-size;
+  font-size: var(--staff-body-size);
+}
+
+.bar,
+.actions {
+  display: flex;
+  align-items: center;
+  flex-direction: row;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.actions {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.content,
+.overview {
+  display: grid;
+  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--section-gap);
+}
+
+.summary {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.summary dt,
+.history p {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.summary dd {
+  font-size: 1.125rem;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+
+.overview h3,
+.history a {
+  font-size: var(--staff-body-size);
+  font-weight: 550;
+}
+
+.history li {
+  display: grid;
+  gap: 0.25rem;
+  padding-block: 0.625rem;
+}
+
+.history li + li { border-top: 1px solid var(--border); }
+.history .bar { flex-wrap: wrap; }

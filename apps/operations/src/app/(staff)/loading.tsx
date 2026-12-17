@@ -66,7 +66,7 @@ export default function StaffLoading() {
     (params.get('view') === 'calendar' || !permissions.includes('reservations.view')));
   const reservations = calendar || path === '/reservations';
   const dashboard = path === '/';
-  const title = path === '/activity' ? 'Activity log' : dashboard ? 'Dashboard' : reservations ? 'Reservations' : path === '/team' ? 'Team' : 'Spaces';
+  const title = path === '/guests' ? 'Guests' : path === '/activity' ? 'Activity log' : dashboard ? 'Dashboard' : reservations ? 'Reservations' : path === '/team' ? 'Team' : 'Spaces';
 
   return (
     <section className={page.page} role="status">
@@ -89,7 +89,7 @@ export default function StaffLoading() {
               </div>
             ))}
           </div>
-        ) : reservations ? (
+        ) : path === '/guests' ? <Panel rows={8} /> : reservations ? (
           <>
             <Skeleton className="h-10 w-48 max-w-full rounded-t-lg" />
             <Panel rows={calendar ? 12 : 8} calendar={calendar} />
