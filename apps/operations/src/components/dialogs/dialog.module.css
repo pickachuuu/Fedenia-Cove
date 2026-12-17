@@ -129,3 +129,32 @@
   background: var(--sea-mist);
 }
 .choiceMenu [data-slot="list-box-item-indicator"] { color: var(--accent); inset-inline-end: .875rem; }
+
+@media (width < 48rem) {
+  .wide { padding: 0; }
+  .dialog, .confirm { --pad: 1rem; }
+  .wide .dialog {
+    height: 100%;
+    max-height: 100%;
+    max-width: none;
+    border-radius: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  .compact { padding: max(0.75rem, env(safe-area-inset-top)) 0.75rem max(0.75rem, env(safe-area-inset-bottom)); }
+  .workflow, .panel { flex: 1 1 auto; }
+  .dialog .body { overscroll-behavior: contain; scroll-padding-block: 1rem; }
+  .dialog :is(input, textarea, [role="spinbutton"]) { font-size: 1rem; }
+  :is(.dialog, .confirm) button { min-height: 44px; min-width: 44px; }
+  .form .navigation [role="tablist"] { width: max-content; min-width: 100%; }
+  .form .navigation [role="tab"] { flex: 1 0 auto; padding-inline: 0.625rem; }
+  .form .footer { gap: 0.5rem; padding-block: 0.75rem; }
+  .footer button { white-space: normal; height: auto; padding: 0.5rem 0.75rem; }
+}
+
+@media (width < 48rem) and (height < 30rem) {
+  .headingText p { display: none; }
+  .form .navigation { margin-top: 0.5rem; }
+  .form .header { padding-top: 0.5rem; }
+  .form .footer { padding-block: 0.375rem; }
+}

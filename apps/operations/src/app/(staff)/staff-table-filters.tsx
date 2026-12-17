@@ -77,14 +77,15 @@ export function StaffTableFilterSelect({ label, shortLabel = label, options, val
   value: string;
   onChange: (value: string) => void;
 }) {
+  const mobile = useMobile();
   const isFiltered = value !== 'all';
 
   return (
     <Select className={styles.filter} value={value} onChange={(key) => onChange(String(key ?? 'all'))}>
-      <Label className={styles.label}>{label}</Label>
+      <Label className={mobile ? undefined : 'sr-only'}>{label}</Label>
       <Select.Trigger className={styles.filterButton} data-filtered={isFiltered || undefined}>
         <Select.Value className={styles.filterValue}>
-          {({ defaultChildren }) => isFiltered ? defaultChildren : (
+          {({ defaultChildren }) => mobile || isFiltered ? defaultChildren : (
             <>
               <span className={styles.filterLabel}>{label}</span>
               <span className={styles.shortFilterLabel}>{shortLabel}</span>
