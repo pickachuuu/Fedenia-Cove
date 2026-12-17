@@ -5,8 +5,8 @@ import { DevSettings } from './dev-tools';
 import { useMobile } from './use-mobile';
 import { Link } from '@heroui/react/link';
 import NextLink from 'next/link';
-import { usePathname } from 'next/navigation';
-import type { ComponentProps } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { startTransition, useOptimistic, useState, type ComponentProps } from 'react';
 import { activityAccess } from '../../../../../supabase/functions/_shared/activity';
 import { staffPagePermissions } from '../../lib/staff-permissions';
 import { useStaffPermissions } from '../../lib/staff-permissions-context';
@@ -26,6 +26,9 @@ const routes = [
 export function StaffNavigation({ isAdmin, empty }: { isAdmin: boolean; empty: boolean }) {
   const mobile = useMobile();
   const pathname = usePathname();
+  const router = useRouter();
+  const [destinationPath, highlight] = useOptimistic(pathname);
+  const [moreOpen, setMoreOpen] = useState(false);
   const permissions = useStaffPermissions();
   const canViewRegister = permissions.includes('reservations.view');
   const canViewCalendar = permissions.includes('calendar.view');
@@ -40,17 +43,30 @@ export function StaffNavigation({ isAdmin, empty }: { isAdmin: boolean; empty: b
   const primary = ['/', '/reservations', '/guests', '/accommodations'];
   const more = availableRoutes.filter(route => !primary.includes(route.href));
   const firstUtility = availableRoutes.find(({ href }) => href === '/settings' || href === '/activity');
-  const active = (href: string) => pathname === href || pathname.startsWith(href + '/');
+  const tabs = availableRoutes.filter(route => primary.includes(route.href));
+  const showMore = more.length > 0 || process.env.NODE_ENV === 'development';
+  const active = (href: string, path = pathname) => path === href || path.startsWith(href + '/');
+  const index = moreOpen || more.some(route => active(route.href, destinationPath))
+    ? tabs.length
+    : tabs.findIndex(route => active(route.href, destinationPath));
 
   function routeLink({ href, icon, label }: typeof routes[number], secondary = false) {
     const destination = href === '/reservations' && !canViewRegister ? '/reservations?view=calendar' : href;
     return (
       <Link aria-label={label} key={href} href={destination}
         aria-current={active(href) ? 'page' : undefined}
-        className={secondary ? styles.moreLink : href === firstUtility?.href ? `${styles.link} ${styles.utilityStart}` : styles.link}
-        render={(props) => process.env.NODE_ENV === 'development'
+        className={secondary ? styles.moreLink : !mobile && href === firstUtility?.href ? `${styles.link} ${styles.utilityStart}` : styles.link}
+        render={(props) => !mobile && process.env.NODE_ENV === 'development'
           ? <a {...props as ComponentProps<'a'>} href={destination} title={label} />
-          : <NextLink {...props as ComponentProps<'a'>} href={destination} title={label} prefetch={false} />}>
+          : <NextLink {...props as ComponentProps<'a'>} href={destination} title={label} prefetch={mobile ? null : false}
+              onNavigate={mobile ? event => {
+                event.preventDefault();
+                setMoreOpen(false);
+                startTransition(() => {
+                  highlight(href);
+                  router.push(destination);
+                });
+              } : undefined} />}>
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
           <path d={icon} />
         </svg>
@@ -61,9 +77,13 @@ export function StaffNavigation({ isAdmin, empty }: { isAdmin: boolean; empty: b
 
   return (
     <nav aria-label="Operations" className={styles.navigation}>
-      {availableRoutes.filter(route => !mobile || primary.includes(route.href)).map(route => routeLink(route))}
-      {mobile && (more.length > 0 || process.env.NODE_ENV === 'development') && (
-        <Drawer key={pathname}>
+      {mobile && tabs.length + Number(showMore) > 0 && (
+        <span aria-hidden="true" className={styles.indicator}
+          style={{ width: `${100 / (tabs.length + Number(showMore))}%`, transform: `translateX(${index * 100}%)`, opacity: index < 0 ? 0 : 1 }} />
+      )}
+      {(mobile ? tabs : availableRoutes).map(route => routeLink(route))}
+      {mobile && showMore && (
+        <Drawer isOpen={moreOpen} onOpenChange={setMoreOpen}>
           <Drawer.Trigger className={styles.link} data-active={more.some(route => active(route.href)) || undefined}>
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
               {[5, 12, 19].map(x => <circle key={x} cx={x} cy="12" r="2" />)}
