@@ -28,19 +28,9 @@
   min-width: 0;
 }
 
-.message {
-  white-space: pre-line;
+.message iframe {
+  border: 1px solid var(--border);
+  inline-size: 100%;
+  block-size: min(35rem, 53dvh);
+  background: white;
 }
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.875rem 1rem;
-  color: white;
-  background: #1256a0;
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.brand img { filter: brightness(0) invert(1); }
