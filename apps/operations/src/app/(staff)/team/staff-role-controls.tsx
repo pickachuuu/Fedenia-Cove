@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadErrorState } from '../../../components/load-error-state';
 import { Button } from '@heroui/react/button';
 import { Checkbox } from '@heroui/react/checkbox';
 import { Disclosure } from '@heroui/react/disclosure';
@@ -127,7 +128,7 @@ export function StaffRoleControls({ roles, members, unavailable }: {
       </Disclosure.Heading>
       <Disclosure.Content>
         <Disclosure.Body className={styles.roleBody}>
-          {unavailable ? <Feedback error message="Role settings couldn’t load. Refresh Team to try again." /> : (
+          {unavailable ? <LoadErrorState title="Couldn’t load role settings" /> : (
             <div className={styles.rolesLayout}>
               <Form aria-labelledby="staff-roles-heading" className={styles.roleForm} action={saveRole}>
                 <div className={styles.rolePicker}>

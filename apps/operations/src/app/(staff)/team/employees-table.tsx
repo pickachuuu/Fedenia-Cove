@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadErrorState } from '../../../components/load-error-state';
 import { EmptyState } from '../../../components/empty-state';
 import { Button } from '@heroui/react/button';
 import { useStaffPermissions } from '../../../lib/staff-permissions-context';
@@ -37,7 +38,7 @@ export function EmployeesTable({ members, roles, error }: {
   return (
     <Card className={`${page.tile} ${styles.employees}`}>
       <h2 id="employees-heading">Employees</h2>
-      {error ? <p className={table.empty}>{error}</p> : !members.length ? (
+      {error ? <LoadErrorState title="Couldn’t load employees" description={error} /> : !members.length ? (
         <EmptyState scene="team" title="No employees yet"
           description="Team members appear here once they accept their invitations.">
           {canInvite && (

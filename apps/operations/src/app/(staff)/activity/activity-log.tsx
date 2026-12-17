@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadErrorState } from '../../../components/load-error-state';
 import { Button } from '@heroui/react/button';
 import { Card } from '@heroui/react/card';
 import { Tabs } from '@heroui/react/tabs';
@@ -115,10 +116,11 @@ function GlobalLog(props: LogProps) {
   const matches = events.filter(row => (filters.source === 'all' || filters.source === row.source)
     && Date.parse(row.at) >= since
     && [row.action, row.target, bookingSourceLabels[row.source]].join(' ').toLowerCase().includes(search));
+  const loadFailed = failed || !!retryLoad;
   const filtered = filters.search || filters.source !== 'all' || filters.days !== 'all';
   return (
     <LogFrame {...props} isFetching={refreshing || (pending && !retryLoad)} refetch={refresh}>
-      <div className={styles.feed} aria-busy={refreshing || pending}>
+      <div className={styles.feed} aria-busy={refreshing || (pending && !retryLoad)}>
         <StaffTableFilters searchLabel="Search booking events" placeholder="Search booking events" search={filters.search}
           onSearchChange={search => update({ search })}
           onClear={filtered ? () => update({ search: '', source: 'all', days: 'all' }) : undefined}>
@@ -127,9 +129,14 @@ function GlobalLog(props: LogProps) {
           <StaffTableFilterSelect label="Date range" options={{ 1: 'Today', 7: 'Last 7 days', 30: 'Last 30 days' }}
             value={filters.days} onChange={days => update({ days })} />
         </StaffTableFilters>
-        {failed || retryLoad ? <p role="alert">Couldn’t load booking activity. Refresh to try again.</p>
-          : pending ? <p role="status">Loading booking activity…</p>
-          : !matches.length && <p role="status">{filtered ? 'No booking events match your filters.' : 'No booking activity yet.'}</p>}
+        {loadFailed && matches.length > 0 && <p role="alert">Couldn’t refresh booking activity. Please try again.</p>}
+        {loadFailed && !matches.length && (
+          <div className={styles.empty}>
+            <LoadErrorState title="Couldn’t load booking activity" onRetry={refresh} isRetrying={refreshing} />
+          </div>
+        )}
+        {!loadFailed && (pending ? <p role="status">Loading booking activity…</p>
+          : !matches.length && <p className={styles.empty} role="status">{filtered ? 'No booking events match your filters.' : 'No booking activity yet.'}</p>)}
         <Timeline rows={matches.slice(0, limit)} canViewBookings={props.canViewBookings} />
         {matches.length > limit && (
           <Button className={styles.older} variant="outline" onPress={() => setLimit(n => n + activityPageSize)}>
@@ -182,13 +189,22 @@ function StaffLog(props: LogProps) {
           value={filters.days} onChange={days => setFilters(current => ({ ...current, days }))} />
       </StaffTableFilters>
       {isPending && <p role="status">Loading activity…</p>}
-      {data && !rows.length && (filtered || filters.search ? (
-        <p role="status">No activity matches your filters.</p>
-      ) : (
-        <EmptyState scene="desk" title="No activity yet" description="Recorded actions will appear here with the employee and time." />
-      ))}
+      {isError && !rows.length && (
+        <div className={styles.empty}>
+          <LoadErrorState title="Couldn’t load activity" onRetry={() => void refetch()} isRetrying={isFetching} />
+        </div>
+      )}
+      {data && !isError && !rows.length && (
+        <div className={styles.empty}>
+          {filtered || filters.search ? (
+            <p role="status">No activity matches your filters.</p>
+          ) : (
+            <EmptyState scene="desk" title="No activity yet" description="Recorded actions will appear here with the employee and time." />
+          )}
+        </div>
+      )}
       <Timeline rows={rows} canViewBookings={canViewBookings} />
-      {isError && <p role="alert">{isFetchNextPageError ? 'Couldn’t load older activity. Please try again.'
+      {isError && rows.length > 0 && <p role="alert">{isFetchNextPageError ? 'Couldn’t load older activity. Please try again.'
         : 'Couldn’t load activity. Refresh to try again.'}</p>}
       {hasNextPage && (
         <Button className={styles.older} variant="outline" isDisabled={isFetching}
@@ -215,7 +231,7 @@ function LogFrame({ preview, personal, scope, canViewGlobal, isFetching, refetch
         </Button>
       </Card.Header>
       {personal ? children : (
-        <Tabs variant="secondary" selectedKey={scope}
+        <Tabs className={styles.tabs} variant="secondary" selectedKey={scope}
           onSelectionChange={key => router.replace(key === 'all' ? '/activity' : '/activity?scope=' + key)}>
           <Tabs.ListContainer>
             <Tabs.List aria-label="Activity scope" className={`${tabs.list} ${styles.scopes}`}>
@@ -224,7 +240,7 @@ function LogFrame({ preview, personal, scope, canViewGlobal, isFetching, refetch
               <Tabs.Tab id="mine" className={tabs.tab}>My activity</Tabs.Tab>
             </Tabs.List>
           </Tabs.ListContainer>
-          <Tabs.Panel id={scope}>{children}</Tabs.Panel>
+          <Tabs.Panel className={styles.panel} id={scope}>{children}</Tabs.Panel>
         </Tabs>
       )}
     </Card>

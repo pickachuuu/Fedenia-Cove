@@ -5,6 +5,29 @@
   font-size: var(--staff-body-size);
 }
 
+.history:has(.empty) {
+  align-self: stretch;
+}
+
+.history:has(.empty) :is(.tabs, .panel, .feed) {
+  flex-grow: 1;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.feed:has(.empty) {
+  grid-template-rows: auto 1fr;
+}
+
+.empty {
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+
 .header {
   display: flex;
   flex-flow: row wrap;

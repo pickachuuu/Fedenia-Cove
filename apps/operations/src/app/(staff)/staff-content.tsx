@@ -1,6 +1,6 @@
 'use client';
 
-import { Button } from '@heroui/react/button';
+import { LoadErrorState } from '../../components/load-error-state';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { useReservationPreview } from '../../features/reservations/reservation-preview';
@@ -12,10 +12,5 @@ export function StaffContent({ children }: { children: ReactNode }) {
   if (!pending || pathname === '/team' || pathname === '/activity') return children;
   if (!retryLoad) return <StaffLoading />;
 
-  return (
-    <div className="p-6" role="alert">
-      <p>Couldn’t load booking data.</p>
-      <Button className="mt-3" variant="outline" onPress={retryLoad}>Retry</Button>
-    </div>
-  );
+  return <LoadErrorState title="Couldn’t load booking data" onRetry={retryLoad} />;
 }

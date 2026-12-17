@@ -34,6 +34,22 @@ function Luggage({ departing = false }: { departing?: boolean }) {
 }
 
 const artwork = {
+  disconnected: (
+    <>
+      <path d="M51 74a19 19 0 0 1-1-38 27 27 0 0 1 52-3 21 21 0 1 1 7 41z" />
+      <path d="M59 35q4-10 15-11" fill="none" stroke="#97c9fb" strokeWidth="4" />
+      <path d="M80 34v10" strokeWidth="5" />
+      <circle cx="80" cy="52" r="2.5" fill="currentColor" stroke="none" />
+      <g transform="translate(80 74) rotate(-12)">
+        <path d="M-57 0h21M36 0h21" strokeWidth="5" />
+        <path d="M-18-5h10m-10 10h10" strokeWidth="4" />
+        <path d="M-18-12h-9a12 12 0 0 0 0 24h9zM12-12h13a12 12 0 0 1 0 24H12z" fill="#97c9fb" />
+        <rect x="-22" y="-14" width="7" height="28" rx="3" />
+        <rect x="10" y="-14" width="7" height="28" rx="3" />
+        <path d="M2-13l-6 12h5l-3 13L6-3H1z" fill="#ffda8e" strokeWidth="1.5" />
+      </g>
+    </>
+  ),
   arrivals: <Luggage />,
   departures: <Luggage departing />,
   rooms: (
@@ -118,7 +134,7 @@ export function EmptyState({ scene, title, description, children }: {
         <circle cx="113" cy="16" r="4" fill="#ffda8e" stroke="none" />
         {artwork[scene]}
       </svg>
-      <div role="status">
+      <div role={scene === 'disconnected' ? 'alert' : 'status'}>
         <strong>{title}</strong>
         <p>{description}</p>
       </div>

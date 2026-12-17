@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadErrorState } from '../../../components/load-error-state';
 import { AlertDialog } from '@heroui/react/alert-dialog';
 import { Button } from '@heroui/react/button';
 import { Dropdown } from '@heroui/react/dropdown';
@@ -76,7 +77,7 @@ export function PendingInvitationsTile({ preview, invitations, roles, unavailabl
   return (
     <Card className={`${page.tile} ${styles.invitations}`}>
       <h2 id="pending-invitations-heading">Pending invitations</h2>
-      {unavailable ? <p className={table.empty}>Couldn’t load invitations.</p> : hasInvitations ? (
+      {unavailable ? <LoadErrorState title="Couldn’t load invitations" /> : hasInvitations ? (
         <ul aria-labelledby="pending-invitations-heading" className={styles.invitationList}>
           {invitations.map(({ id, email, role, status, createdAt, sentAt }) => {
             const { label, color } = statusLabels[status] ?? { label: 'Status unavailable', color: 'default' };
