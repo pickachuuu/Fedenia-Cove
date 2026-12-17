@@ -474,3 +474,11 @@
   .timeline { min-width: 34rem; }
   .timeline .booking { min-block-size: 44px; }
 }
+
+@media (width < 48rem) {
+  .controls .filters, .navigation, .weekControls { width: 100%; }
+  .controls .filter, .weekPicker { flex: 1; min-width: 0; }
+  .weekControls { justify-content: space-between; }
+  .navigation > button { width: 100%; }
+  .timeline .accommodationHeading { font-size: 0.6875rem; }
+}

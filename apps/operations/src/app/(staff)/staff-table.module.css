@@ -106,3 +106,8 @@
     padding-block: 0.25rem;
   }
 }
+
+@media (width < 48rem) {
+  .footer { padding: 0.75rem 0; }
+  .pagination :is(button, a) { min-width: 44px; min-height: 44px; }
+}
