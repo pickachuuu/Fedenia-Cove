@@ -12,6 +12,8 @@ export type RegisterView = (typeof registerViews)[number]['id'];
 export type RegisterEntry = Stay & {
   reference: string;
   guestName: string;
+  partySize: number;
+  total: number;
   source: Reservation['source'];
   accommodation: string;
   status: BookingStatus;
@@ -28,6 +30,8 @@ export function toRegisterEntry(reservation: Reservation): RegisterEntry {
   return {
     reference,
     guestName: guest.name,
+    partySize: reservation.partySize,
+    total: reservation.total,
     source,
     schedule: reservation.schedule,
     arrival,

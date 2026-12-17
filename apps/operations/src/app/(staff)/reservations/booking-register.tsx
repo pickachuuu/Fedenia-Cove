@@ -159,20 +159,31 @@ export function BookingRegister({ entries, showSamples, showEmptyState, filters,
                       return (
                         <li key={entry.reference} className={list.row}>
                           <button type="button" className={list.open} aria-haspopup="dialog" onClick={() => onSelectionChange(entry.reference)}>
-                            <span className={list.line}><strong>{entry.guestName}</strong><BookingStatusChip status={entry.status} /></span>
-                            <span>{formatDate(entry.arrival)} · {entry.arrival === entry.departure ? scheduleLabel(entry) : formatDate(entry.departure)}</span>
-                            <span className={list.meta}>{entry.accommodation} · {entry.reference}</span>
                             <span className={list.line}>
-                              <span>{isOverdue(entry, propertyDate) ? 'Overdue · ' : ''}{entry.stayStatus}</span>
+                              <strong>{entry.guestName}</strong>
+                              <BookingStatusChip status={entry.status} />
+                            </span>
+                            <span>{formatDate(entry.arrival)}{entry.arrival === entry.departure
+                              ? ' · ' + scheduleLabel(entry) : ' – ' + formatDate(entry.departure)}</span>
+                            <span className={list.meta}>
+                              {entry.accommodation} · {entry.partySize} {entry.partySize === 1 ? 'guest' : 'guests'}
+                            </span>
+                            <span className={`${list.line} ${list.meta}`}>
+                              <span>{entry.reference} · {bookingSourceLabels[entry.source]}</span>
+                              {isOverdue(entry, propertyDate) ? (
+                                <span className={styles.overdue}>{entry.checkedInAt ? 'Overdue departure' : 'Overdue arrival'}</span>
+                              ) : entry.checkedInAt && <span>{entry.stayStatus}</span>}
+                            </span>
+                            <span className={list.line}>
+                              <span className={list.total}>{formatMoney(entry.total)}</span>
+                              {entry.balance !== null && <span>{entry.depositDue
+                                ? <>Deposit <Deposit due={entry.depositDue} /></>
+                                : <>{entry.balance > 0 && 'Balance '}<Balance amount={entry.balance} /></>}</span>}
                               <span className={list.chevron} aria-hidden="true">›</span>
                             </span>
                           </button>
-                          <div className={list.line}>
-                            {queue ? <span>Balance <Balance amount={entry.balance} /></span>
-                              : <span>Deposit <Deposit due={entry.depositDue} /></span>}
-                            {action && <ReservationActionButton action={action === 'payment' && entry.depositDue ? 'deposit' : action}
-                              guestName={entry.guestName} onPress={() => onQueueAction(entry.reference, action)} />}
-                          </div>
+                          {action && <ReservationActionButton action={action === 'payment' && entry.depositDue ? 'deposit' : action}
+                            guestName={entry.guestName} onPress={() => onQueueAction(entry.reference, action)} />}
                         </li>
                       );
                     })}

@@ -158,7 +158,7 @@ export function GuestDirectory({ propertyDate }: { propertyDate: string }) {
                   {mobile ? (
                     <ul className={list.rows} aria-label="Guests">
                       {!rows.length && <li className={register.empty} role="status">No matching guests.</li>}
-                      {rows.map(({ id, guest, history, last, next }) => (
+                      {rows.map(({ id, guest, history, last, next, matches }) => (
                         <li key={id} className={list.row}>
                           <button type="button" className={list.open} aria-haspopup="dialog" onClick={() => select(id)}>
                             <span className={list.line}>
@@ -167,7 +167,11 @@ export function GuestDirectory({ propertyDate }: { propertyDate: string }) {
                             <span>{guest.phone || guest.email || 'No contact details'}</span>
                             {canViewHistory && <span className={`${list.line} ${list.meta}`}>
                               <span>{history.length} reservation{history.length === 1 ? '' : 's'}</span>
-                              {last ? <span>Last stay {formatDate(last)}</span> : next && <span>Next stay {formatDate(next)}</span>}
+                              {matches.current ? <span>Checked in</span> : matches.returning && <span>Returning guest</span>}
+                            </span>}
+                            {canViewHistory && (last || next) && <span className={`${list.line} ${list.meta}`}>
+                              {last && <span>Last stay {formatDate(last)}</span>}
+                              {next && <span>Next stay {formatDate(next)}</span>}
                             </span>}
                           </button>
                         </li>
