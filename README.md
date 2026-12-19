@@ -4,7 +4,7 @@ An npm workspaces monorepo for the resort website and Fedenia Cove Operations.
 
 ## Structure
 
-- `apps/website`: Astro resort website. Guest self-service booking will be added here later.
+- `apps/website`: Astro resort website. The guest booking preview is at `/book`.
 - `apps/operations`: Next.js staff portal for admins and employees. Reservations has a filterable booking register, Calendar shows weekly availability, and Team lets Resort Admins create staff accounts.
 - `packages/shared`: shared TypeScript types and utilities. Import from `@fedenia/shared` when needed.
 - `references`: original brand logo and resort theme references.
@@ -37,6 +37,16 @@ Run the website at `http://localhost:4321`:
 npm run dev
 ```
 
+For the booking preview at `/book/`, copy `apps/website/.env.example` to `apps/website/.env.local`. Fill in only the Supabase URL and publishable key from the Operations project with the indicated `PUBLIC_` prefixes. Restart Astro after configuration changes. Set the same two public variables before a hosted website build. Never put the service key, a management token or a staff session in the website.
+
+Follow the [photo rollout](docs/space-photos.md#photo-cache-rollout) before deploying `guest-availability`. Use the repository configuration and the same server-side `OPERATIONS_PROPERTY_ID` as Operations. This anonymous read-only endpoint serves overnight rates, scheduled availability and stable photo links for the six demo types in `supabase/functions/_shared/demo/guest-catalog.ts`. Changing that list requires redeploying both `guest-photo` and `guest-availability` and rebuilding the website for the new detail paths. Existing names, rates, saved photos and availability refresh from the shared demo on page load, date changes, tab return and every five minutes while visible. The temporary Operations workspace stays separate. The 50% estimate creates no reservation, payment or hold.
+
+### Local checkout simulation
+
+For shared demo testing, configure a dedicated random `DEMO_CHECKOUT_KEY` in Supabase Edge Function secrets and in the ignored `apps/website/.env.local`. Keep it server-side and never prefix it with `PUBLIC_`. Deploy `supabase functions deploy guest-checkout` to the demo project with the same property ID. Restart `npm run dev:website` and open `http://localhost:4321/book/`. The development server proxies checkout only from the same loopback origin.
+
+Add rooms, continue to booking and enter fictional contact details only. Choose a 50% deposit or full payment. Accepting the demo terms and continuing to payment creates a guest and a ten-minute hold in shared Operations. Test a decline, retry, or release the rooms. A successful simulation records a website reservation, simulated payment and confirmation in the demo. No money moves. Confirmation emails use the shared test inbox described below. New website bookings enter the existing pre-arrival and post-stay schedules only when confirmed, including confirmations by staff. Unpaid website holds do not enter these schedules. The standalone payment preview never reserves rooms or sends email. Refresh in the same tab to recover a pending hold or receipt. The static build keeps checkout disabled.
+
 Run Operations at `http://localhost:4323`:
 
 ```sh
@@ -45,7 +55,9 @@ npm run dev:operations
 
 Copy `apps/operations/.env.example` to `apps/operations/.env.local` and fill in the Supabase URL and publishable key. `OPERATIONS_PROPERTY_ID` identifies the Fedenia Cove property seeded by the staff access migration.
 
-Operations uses a shared database demo in development. For a local or staging production build, set `OPERATIONS_PREVIEW_RESERVATIONS=true`. Apply the Operations migrations through `20261217000600_demo_email_cron.sql` and deploy the `operations-demo`, `activity-log` and `team-update` Edge Functions with the same `OPERATIONS_PROPERTY_ID` as the Team functions. The first authorized visit seeds the private `operations_demo` schema once per property. Room changes, bookings, payment examples and closures persist across reloads. Use fictional guest details and payment references.
+See [Spaces photos](docs/space-photos.md) for private bucket setup, deployment and image processing.
+
+Operations uses a shared database demo in development. For a local or staging production build, set `OPERATIONS_PREVIEW_RESERVATIONS=true`. Apply the Operations migrations through `20261219000100_guest_photo.sql` and deploy the `operations-demo`, `space-media`, `activity-log` and `team-update` Edge Functions with the same `OPERATIONS_PROPERTY_ID` as the Team functions. The first authorized visit seeds the private `operations_demo` schema once per property. Room changes, bookings, payment examples and closures persist across reloads. Use fictional guest details and payment references.
 
 ### Guests and booking email tests
 
@@ -110,6 +122,8 @@ npm run preview
 Use `npm run build:website` or `npm run build:operations` to build an individual app.
 The website builds to root `dist/` for the existing hosting configuration.
 
-Before online reservations open, the homepage booking buttons open a Coming soon dialog. With JavaScript disabled, Booking information shows an inline message in the closing section. Set `PUBLIC_BOOKING_URL` to the booking page on the resort website once that flow is ready.
+Homepage booking links default to `/book`, a preview with shared demo availability and prices. Set `PUBLIC_BOOKING_URL` to override the destination. The hosted preview does not reserve inventory or take payments.
+
+For the future guest API, send Manila arrival and departure dates and party size to a public availability Edge Function. Return only published accommodation IDs, names, occupancy, available quantities and rates in PHP centavos. A quote request adds accommodation IDs and quantities. Recheck availability and compute line totals, deposit and balance on the server using the same rules as Operations. Resolve the property server-side and keep staff credentials, reservation records and workspace snapshots private. Neither request places a hold.
 
 Set `PUBLIC_EXCLUSIVE_USE_URL` to the resort's inquiry form, messaging link, or `mailto:` link to enable **Request exclusive use** on the homepage.

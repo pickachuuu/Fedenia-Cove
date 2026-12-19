@@ -23,4 +23,4 @@ Add a hosted checkout integration after the resort selects its Philippine paymen
 
 ## 3. Expand the PMS when approved
 
-Potential modules include physical room assignment, check-in and checkout, housekeeping, guest folios, and POS. Each module builds on the existing property, staff memberships, reservation records, and booked units. Evaluate channel management and travel-site integrations when the resort confirms it needs those booking channels.
+The Operations demo includes [named units and assignments](physical-units.md) with one check-in and checkout per booking. Future modules include housekeeping, guest folios and POS. Each module builds on the existing property, staff memberships, reservation records, and booked units. Evaluate channel management and travel-site integrations when the resort confirms it needs those booking channels.

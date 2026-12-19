@@ -48,7 +48,7 @@ flowchart TD
     cleaning --> ready["Mark room ready after cleaning"]
 ```
 
-- **Inventory.** Sell inventory by accommodation type. Check availability across every occupied night and reserve all requested units in a single operation. Confirmed reservations and blocked capacity reduce availability. Add checkout holds with website booking and physical room assignment with a later PMS module.
+- **Inventory.** Sell inventory by accommodation type. Check availability across every occupied night and reserve all requested units in a single operation. Pending and confirmed reservations, cleaning and unit closures reduce availability. Both Operations workspaces use the [same assignment rules](physical-units.md). Add checkout holds with website booking.
 - **Payments.** Record the quoted total and the amount due to confirm. For online payments, use verified updates from the provider. Keep reservation status and payment status separate so a deposit can confirm a stay with a balance still due. Apply repeated provider updates once. If payment succeeds after the hold expires, flag the payment for review or refund without automatically restoring the expired reservation.
 - **Booking changes.** For date or room-type changes, recheck inventory and show any price or balance difference before saving. Record refunds against the original payment and track their status.
 

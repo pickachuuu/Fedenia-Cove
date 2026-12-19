@@ -1,6 +1,6 @@
 # Fedenia Cove PMS foundation and reservations
 
-Reservations is the first PMS module. Phase 1 gives staff a way to manage availability, rates, manual bookings, and verified offline deposits for one property. Guest self-service booking comes later on the resort website. Room assignments, check-in and checkout, housekeeping, guest folios, and POS are candidates for later PMS modules.
+Reservations is the first PMS module. Phase 1 gives staff a way to manage availability, rates, manual bookings, and verified offline deposits for one property. Guest self-service booking comes later on the resort website. Operations demonstrates [physical room assignment](physical-units.md) and booking-level check-in and checkout. Housekeeping, guest folios and POS remain future modules.
 
 ## Application boundaries
 
@@ -34,7 +34,7 @@ Plan for the 20 distinct accommodation types reported by the client, including c
 | Reservations | One booking reference, lead guest, source, and shared stay dates, with **one line per booked unit**. Store the selected type and occupancy on each line. Keep the agreed nightly prices, total, deposit due, and policy version with the reservation so later edits to rates or terms don’t change existing bookings. |
 | Payments | Record verified offline deposits and refunds in Phase 1. Add online payment attempts and provider event IDs with website checkout. Track reservation and payment status separately so a confirmed booking can still have a balance due. |
 
-Use `Asia/Manila` calendar dates for stays, exclude checkout day from occupied nights, and store PHP in integer centavos. Keeping each booked unit on its own line gives a future PMS a place to attach a physical room assignment and stay history. That lets staff add check-in, housekeeping, and guest folios later using the same reservations. [Oracle OPERA room-type and multi-room reservation model](https://docs.oracle.com/en/industries/hospitality/opera-cloud/26.3/oprnc/c_feature_summary.htm)
+Use `Asia/Manila` calendar dates for stays, exclude checkout day from occupied nights, and store PHP in integer centavos. Keep a stable line for each booked unit. Assign one physical unit to each line over the full stay and protect cleaning time before the next booking. [Oracle OPERA room-type and multi-room reservation model](https://docs.oracle.com/en/industries/hospitality/opera-cloud/26.3/oprnc/c_feature_summary.htm)
 
 ## Staff access
 
