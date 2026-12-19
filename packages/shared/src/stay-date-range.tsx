@@ -3,40 +3,50 @@ import { DateRangePicker } from '@heroui/react/date-range-picker';
 import { FieldError } from '@heroui/react/field-error';
 import { Label } from '@heroui/react/label';
 import { RangeCalendar } from '@heroui/react/range-calendar';
+import type { ReactNode } from 'react';
 import type { CalendarDate } from '@internationalized/date';
 
 export type DateRange = { start: CalendarDate; end: CalendarDate };
 
-export function StayDateRange({ block = false, minimumDate, isDisabled, value, onChange }: {
+export function StayDateRange({ block = false, trigger, minimumDate, isDisabled, value, onChange }: {
   block?: boolean;
+  trigger?: { content: ReactNode; label: string };
   minimumDate?: CalendarDate;
   isDisabled: boolean;
   value: DateRange | null;
   onChange(value: DateRange | null): void;
 }) {
   return (
-    <DateRangePicker value={value} onChange={onChange} minValue={minimumDate} isRequired isDisabled={isDisabled}
+    <DateRangePicker aria-label={trigger?.label} value={value} onChange={onChange} minValue={minimumDate} isRequired isDisabled={isDisabled}
       validate={(range) => range && range.start.compare(range.end) >= 0 ? 'Choose an end date after the start date.' : null}>
-      <Label>{block ? 'Block start and reopening date' : 'Check-in and check-out'}</Label>
+      {!trigger && <Label>{block ? 'Block start and reopening date' : 'Check-in and check-out'}</Label>}
       <DateField.Group fullWidth>
-        <DateField.InputContainer>
-          <DateField.Input slot="start">
-            {(segment) => <DateField.Segment segment={segment} />}
-          </DateField.Input>
-          <DateRangePicker.RangeSeparator />
-          <DateField.Input slot="end">
-            {(segment) => <DateField.Segment segment={segment} />}
-          </DateField.Input>
-        </DateField.InputContainer>
-        <DateField.Suffix>
-          <DateRangePicker.Trigger aria-label={block ? 'Choose block dates' : 'Choose stay dates'}>
-            <DateRangePicker.TriggerIndicator />
+        {trigger ? (
+          <DateRangePicker.Trigger aria-label={trigger.label}>
+            {trigger.content}
           </DateRangePicker.Trigger>
-        </DateField.Suffix>
+        ) : (
+          <>
+            <DateField.InputContainer>
+              <DateField.Input slot="start">
+                {(segment) => <DateField.Segment segment={segment} />}
+              </DateField.Input>
+              <DateRangePicker.RangeSeparator />
+              <DateField.Input slot="end">
+                {(segment) => <DateField.Segment segment={segment} />}
+              </DateField.Input>
+            </DateField.InputContainer>
+            <DateField.Suffix>
+              <DateRangePicker.Trigger aria-label={block ? 'Choose block dates' : 'Choose stay dates'}>
+                <DateRangePicker.TriggerIndicator />
+              </DateRangePicker.Trigger>
+            </DateField.Suffix>
+          </>
+        )}
       </DateField.Group>
       <FieldError />
       <DateRangePicker.Popover placement="bottom start">
-        <RangeCalendar aria-label={block ? 'Block dates' : 'Stay dates'}>
+        <RangeCalendar minValue={minimumDate} aria-label={block ? 'Block dates' : 'Stay dates'}>
           <RangeCalendar.Header>
             <RangeCalendar.YearPickerTrigger>
               <RangeCalendar.YearPickerTriggerHeading />

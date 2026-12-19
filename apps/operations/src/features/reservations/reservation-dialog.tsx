@@ -11,7 +11,7 @@ import { Field, Review, StaffDialog, useDraft, useSteps } from '../../components
 import s from '../../components/dialogs/dialog.module.css';
 import { type GuestProfile, formatArrivalTime, rateLabels } from './preview-data';
 import { bookingPlans, planKey, visitStay } from './booking-rates';
-import { StayDateRange, type DateRange } from './stay-date-range';
+import { StayDateRange, type DateRange } from '@fedenia/shared/stay-date-range';
 import { BookingDatePicker } from './booking-date-picker';
 import { ExpectedArrival, StayTimeField } from './stay-time-field';
 import { Choice } from './choice';

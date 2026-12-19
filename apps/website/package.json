@@ -9,6 +9,9 @@
     "preview": "astro preview"
   },
   "dependencies": {
+    "@heroui/react": "3.2.8",
+    "@heroui/styles": "3.2.8",
+    "@internationalized/date": "3.12.4",
     "@astrojs/react": "^5.0.7",
     "@fedenia/shared": "*",
     "astro": "^6.0.0",

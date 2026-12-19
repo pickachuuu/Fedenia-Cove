@@ -4,6 +4,12 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./stay-date-range": "./src/stay-date-range.tsx"
+  },
+  "peerDependencies": {
+    "@heroui/react": "3.2.8",
+    "@internationalized/date": "3.12.4",
+    "react": "^19.3.1"
   }
 }
