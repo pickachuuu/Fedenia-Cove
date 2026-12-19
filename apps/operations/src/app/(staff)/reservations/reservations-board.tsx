@@ -46,6 +46,7 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
   });
   const [view, setView] = useState<RegisterView>('all');
   const [currentPage, setCurrentPage] = useState<number>();
+  const [day, setDay] = useState<string>();
   const [requestedWeek, setWeekStart] = useState<string>();
   const [openingReference] = useState(initialReference);
   const initialBooking = !requestedWeek && openingReference ? reservations.find(({ reference }) => reference === openingReference) : undefined;
@@ -78,6 +79,7 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
   }, [boardRef, calendarTarget, showCalendar]);
 
   function revealCalendarBooking({ arrival, departure, units, wholeResort, reference }: Reservation, focus: boolean) {
+    if (day) setDay(arrival);
     if (departure <= weekStart || arrival >= addDays(weekStart, daysInWeek)) setWeekStart(weekBeginning(arrival));
 
     const category = categoryFilters(policy, rooms).find(({ id }) => id === accommodation);
@@ -109,8 +111,11 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
     update(next, 'push');
   }
 
-  function changeCalendarWeek(week: string) {
-    if (week === weekStart) return;
+  function changeCalendarDate(date: string, daily: boolean) {
+    const week = weekBeginning(date);
+    const nextDay = daily ? date : undefined;
+    if (week === weekStart && day === nextDay) return;
+    setDay(nextDay);
     setSelectedReference(null);
     setWeekStart(week);
   }
@@ -241,7 +246,7 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
     <div ref={boardRef} className={styles.board} data-has-selection={Boolean(selectedReservation) || undefined}>
       {showCalendar ? (
         <WeeklyAvailability propertyDate={propertyDate} weekStart={weekStart} accommodation={accommodation}
-          onWeekChange={changeCalendarWeek} onAccommodationChange={changeAccommodation}
+          day={day} onDateChange={changeCalendarDate} onAccommodationChange={changeAccommodation}
           selectedReference={selectedReservation?.reference ?? null} onSelect={canViewRegister ? selectCalendarReservation : undefined}
           onFindBooking={canViewRegister ? findCalendarBooking : undefined}
           bookingFilter={bookingFilter} onClearBookingFilter={clearCalendarBookingFilter} />

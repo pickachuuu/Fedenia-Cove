@@ -1,3 +1,6 @@
+import { useStore } from 'zustand';
+import { useReservationPreview } from './reservation-preview';
+import { assignmentLabel } from './preview-data';
 import { Label } from '@heroui/react/label';
 import { Radio } from '@heroui/react/radio';
 import { RadioGroup } from '@heroui/react/radio-group';
@@ -43,10 +46,12 @@ export function StayActionDialog({ reservation, action, onClose, onConfirm, canR
   onClose(): void;
   onConfirm(payment?: CheckoutPayment): Promise<string | undefined>;
 }) {
+  const rooms = useStore(useReservationPreview().workspace, state => state.rooms);
   const guest = reservation.guest.name + ' · ' + reservation.reference;
   const balance = remainingBalance(reservation) ?? 0;
   if (action === 'check-in') {
     return <Confirmation icon="arrival" title="Check in guest" subtitle={guest} action="Confirm check-in" close={onClose} save={() => onConfirm()}>
+      <p>{reservation.units.map(line => assignmentLabel(line, rooms)).join(', ')}</p>
       <p>Record the guest’s arrival for the stay from {formatDate(reservation.arrival)} to {formatDate(reservation.departure)}?</p>
     </Confirmation>;
   }

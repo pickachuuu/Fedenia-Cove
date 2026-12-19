@@ -1,6 +1,6 @@
 'use client';
 
-import { bookingEmailHtml } from '../../../../../supabase/functions/_shared/demo/booking-email';
+import { EmailPreview } from './email-preview';
 import { Button } from '@heroui/react/button';
 import { Confirmation, DetailDialog } from '../../components/dialogs/dialog';
 import { useState } from 'react';
@@ -23,7 +23,7 @@ const deliveryLabels: Record<NonNullable<Communication['delivery']>, string> = {
   failed: 'Delivery failed', suppressed: 'Suppressed by Resend',
 };
 
-type Preview = Pick<Communication, 'recipient' | 'subject' | 'body' | 'kind' | 'testRecipient'> & {
+type Preview = Pick<Communication, 'rooms' | 'recipient' | 'subject' | 'body' | 'kind' | 'testRecipient'> & {
   action?: { label: string; submit(): Promise<string | undefined> };
 };
 
@@ -89,7 +89,7 @@ export function useConfirmations({ guestId, reference }: { guestId?: string; ref
   const message = preview && (
     <div className={styles.message}>
       <p>Booking contact: {preview.recipient || 'No email address'}</p>
-      <iframe title="Booking email preview" sandbox="" srcDoc={bookingEmailHtml(preview, 'preview')} />
+      <EmailPreview title="Booking email preview" message={preview} />
     </div>
   );
 

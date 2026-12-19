@@ -1,5 +1,5 @@
 import {
-  categoriesFor, categoryId, type ResortPolicy, type AccommodationType, accommodationTypes, addDays, overnightUnits, ratesFor, compactAccommodationName, displayDeparture, isClosedBooking, nights, quantitiesForUnits,
+  blockStart, blockEnd, unitName, activeUnits, formatArrivalTime, begins, ends, dayMinute, categoriesFor, categoryId, type ResortPolicy, type AccommodationType, accommodationTypes, addDays, overnightUnits, ratesFor, compactAccommodationName, displayDeparture, isClosedBooking, nights, quantitiesForUnits,
   type Guest, type Reservation,
 } from '../../../features/reservations/preview-data';
 
@@ -15,7 +15,42 @@ export function categoryFilters(policy: ResortPolicy | undefined, rooms: Accommo
   }));
 }
 
-export const accommodationFilters = (rooms: AccommodationType[]) => rooms.map(({ id, name }) => ({ id, label: compactAccommodationName(name) }));
+export const accommodationFilters = (rooms: AccommodationType[]) => rooms.flatMap(room => [
+  { id:room.id, label:compactAccommodationName(room.name) },
+  ...activeUnits(room).map(u => ({ id:'unit:' + u.id, label:u.name })),
+]);
+
+// Project each expanded line once. Booking references still open the original reservation.
+export function calendarInventory(rooms: AccommodationType[], reservations: Reservation[], expanded: string[], filter: string) {
+  const parents = new Map<string, AccommodationType>();
+  const projected = rooms.flatMap(room => {
+    const units = activeUnits(room);
+    if (!units.length || (!expanded.includes(room.id) && !filter.startsWith('unit:'))) return [room];
+    return units.filter(u => !filter.startsWith('unit:') || filter === 'unit:' + u.id).map(unit => {
+      const id = 'unit:' + unit.id;
+      parents.set(id, room);
+      return { ...room, id, name: unit.name, capacity: 1, physical:[unit], blocks: room.blocks?.filter(b => b.unitId === unit.id) };
+    });
+  });
+  return { parents, rooms: projected, reservations: !parents.size ? reservations : reservations.map(r => ({
+    ...r, units: r.units.map(line => {
+      const id = 'unit:' + line.assignment?.unitId;
+      return parents.has(id) ? { ...line, type:id } : line;
+    }),
+  })) };
+}
+
+function dayBlocks(room: AccommodationType, day: string) {
+  const midnight = dayMinute(day);
+  return (room.blocks ?? []).flatMap(b => {
+    const start = Math.max(0, blockStart(b) - midnight), end = Math.min(1440, blockEnd(b) - midnight);
+    if (end <= start) return [];
+    const name = unitName(room, b.unitId) ?? room.name;
+    const full = start === 0 && end === 1440;
+    const label = name + (full ? '' : ' · ' + formatArrivalTime(start) + ' – ' + (end === 1440 ? 'midnight' : formatArrivalTime(end))) + ' · ' + b.reason;
+    return [{ ...b, start, end, label, full }];
+  });
+}
 
 export function weekBeginning(date: string) {
   const weekday = new Date(date).getUTCDay();
@@ -65,20 +100,6 @@ function soldOutRanges(availability: number[]) {
   return ranges;
 }
 
-function closureRanges(blocked: number[], capacity: number) {
-  const ranges: { start: number; end: number; blocked: number }[] = [];
-  blocked.forEach((units, index) => {
-    if (!units) return;
-    const previous = ranges.at(-1);
-    if (units === capacity && previous?.end === index && previous.blocked === capacity) {
-      previous.end = index + 1;
-    } else {
-      ranges.push({ start: index, end: index + 1, blocked: units });
-    }
-  });
-  return ranges;
-}
-
 export function weeklyAvailability(weekStart: string, reservations: Reservation[], bookingFilter?: CalendarBookingFilter, rooms: readonly AccommodationType[] = accommodationTypes) {
   const weekEnd = addDays(weekStart, daysInWeek);
   const dates = Array.from({ length: daysInWeek }, (_, day) => addDays(weekStart, day));
@@ -115,17 +136,62 @@ export function weeklyAvailability(weekStart: string, reservations: Reservation[
 
     const timedOnly = !ratesFor(type).some(rate => rate.kind === 'overnight');
     const availability = dates.map(arrival => overnightUnits(type, arrival, reservations) ?? 0);
-    const blocked = dates.map((day) => type.blocks?.reduce((sum, block) =>
-      block.arrival <= day && day < block.departure ? sum + block.units : sum, 0) ?? 0);
+    const periods = dates.map(day => dayBlocks(type, day));
+    const blocked = periods.map(list => list.reduce((sum,b) => sum + (b.full ? b.units : 0), 0));
     return {
       type,
       bookings,
       availability,
       timedOnly,
       soldOut: !timedOnly && type.capacity > 1 ? soldOutRanges(availability.map((count, i) => count + blocked[i])) : [],
-      closures: closureRanges(blocked, type.capacity),
+      closures: periods.flatMap((list, start) => list.length ? [{
+        start, end:start + 1, blocked: blocked[start], partial:list.some(b => !b.full), label:list.map(b => b.label).join(' · '),
+      }] : []),
     };
   });
 
   return { dates, rows };
+}
+
+export function dailyAvailability(date: string, reservations: Reservation[], rooms: AccommodationType[], filter?: CalendarBookingFilter) {
+  const midnight = dayMinute(date);
+  const stays = reservations
+    .filter(r => !isClosedBooking(r.status) && (!filter || matchesCalendarBooking(filter, r)))
+    .map(reservation => ({
+      reservation, start: begins(reservation) - midnight, end: ends(reservation) - midnight,
+    }))
+    .filter(stay => stay.start < 1440 && stay.end > -1440)
+    .sort((a, b) => a.start - b.start || b.end - a.end);
+
+  return rooms.map(type => {
+    const lanes: number[] = [];
+    const bookings = stays.flatMap(stay => {
+      const units = stay.reservation.units.filter(unit => unit.type === type.id);
+      const count = stay.reservation.wholeResort ? type.capacity : units.length;
+      // Use the cleaning time captured at booking, as in peakCommitments.
+      const ready = stay.end + (units[0]?.cleaning ?? 0);
+      if (!count || ready <= 0) return [];
+      const allDay = stay.start <= 0 && stay.end >= 1440;
+      let lane = 0;
+      if (!allDay) {
+        const free = lanes.findIndex(end => end <= stay.start);
+        lane = free < 0 ? lanes.length : free;
+        lanes[lane] = ready;
+      }
+      return [{ ...stay, ready, lane, count, allDay }];
+    });
+    const periods = filter ? [] : dayBlocks(type, date);
+    const blocks = periods.filter(b => b.full);
+    const timedBlocks = periods.filter(b => !b.full).sort((a,b) => a.start - b.start).map(b => {
+      let lane = lanes.findIndex(end => end <= b.start);
+      if (lane < 0) lane = lanes.length;
+      lanes[lane] = b.end;
+      return { ...b, lane };
+    });
+    // These columns separate concurrent stays, not assigned physical units.
+    const columns = Math.max(1, lanes.length);
+    const allDay = bookings.filter(b => b.allDay);
+    const occupied = allDay.reduce((sum, b) => sum + b.count, 0) + blocks.reduce((sum, b) => sum + b.units, 0);
+    return { type, bookings: bookings.filter(b => !b.allDay), allDay, blocks, timedBlocks, columns, occupied };
+  });
 }

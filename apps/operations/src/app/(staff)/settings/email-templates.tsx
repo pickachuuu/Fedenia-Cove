@@ -4,7 +4,7 @@ import { Button } from '@heroui/react/button';
 import { Switch } from '@heroui/react/switch';
 import { useEffect, useState } from 'react';
 import { useStore } from 'zustand';
-import { bookingEmailHtml } from '../../../../../../supabase/functions/_shared/demo/booking-email';
+import { EmailPreview } from '../../../features/guests/email-preview';
 import { sampleEmail, scheduleKinds, templateKinds, templates, type TemplateKind } from '../../../../../../supabase/functions/_shared/demo/email-templates';
 import { Confirmation, DetailDialog } from '../../../components/dialogs/dialog';
 import { Choice } from '../../../features/reservations/choice';
@@ -26,6 +26,7 @@ export function EmailTemplates() {
   const { workspace, previewId, showSaveNotice, dismissSaveNotice } = useReservationPreview();
   const mobile = useMobile();
   const mailbox = useStore(workspace, state => state.testRecipient);
+  const rooms = useStore(workspace, state => state.rooms);
   const day = useStore(workspace, state => state.startDate);
   const [kind, setKind] = useState<TemplateKind>('confirmation');
   const [settings, setSettings] = useState<EmailSettings>();
@@ -79,9 +80,9 @@ export function EmailTemplates() {
   }
 
   const close = () => setId('');
-  const sample = id && sampleEmail(kind, day, id);
+  const sample = id && sampleEmail(kind, day, id, rooms);
   const preview = sample && <div className={history.message}>
-    <iframe title="Sample guest email" sandbox="" srcDoc={bookingEmailHtml(sample, 'preview')} />
+    <EmailPreview title="Sample guest email" message={sample} />
   </div>;
   return <section className={page.tile + ' ' + styles.policy} aria-labelledby="template-heading">
     <div>

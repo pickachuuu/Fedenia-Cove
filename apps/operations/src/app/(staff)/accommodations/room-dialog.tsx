@@ -1,11 +1,14 @@
 'use client';
 
+import { PhotoEditor, PhotoReview, useSpacePhotos } from '../../../features/space-photos/space-photos';
 import { useState } from 'react';
 import { useStore } from 'zustand';
 import { useReservationPreview } from '../../../features/reservations/reservation-preview';
-import { parseDate } from '@internationalized/date';
-import { StayDateRange } from '../../../features/reservations/stay-date-range';
-import { addDays, availableUnits, formatDate, type RoomBlock } from '../../../features/reservations/preview-data';
+
+import { BookingDatePicker } from '../../../features/reservations/booking-date-picker';
+import { Checkbox } from '@heroui/react/checkbox';
+import { Label } from '@heroui/react/label';
+import { addDays, inventoryNames, activeUnits, freeUnits, blockStart, blockEnd, unitName, localMinute, formatArrivalTime, formatDate, type RoomBlock } from '../../../features/reservations/preview-data';
 import { Button } from '@heroui/react/button';
 import { Switch } from '@heroui/react/switch';
 import { StayTimeField } from '../../../features/reservations/stay-time-field';
@@ -32,17 +35,17 @@ export function RoomDialog({ editor, close, onAdded }: { editor: Editor; close()
     if (editor.kind === 'room' && !editor.room) onAdded();
     close();
     showSaveNotice(editor.kind === 'room' ? editor.room ? 'Changes saved' : 'Space added'
-      : editor.kind === 'block' ? 'Room block saved' : editor.block.arrival > today ? 'Room block cancelled' : 'Rooms reopened');
+      : editor.kind === 'block' ? 'Room block saved' : blockStart(editor.block) > localMinute() ? 'Room block cancelled' : 'Rooms reopened');
     return undefined;
   };
   const props = { rooms, reservations, today, close, save };
   if (editor.kind === 'room') return <SpaceEditor {...props} room={editor.room} policy={policy} />;
   if (editor.kind === 'block') return <BlockUnits {...props} />;
   const { room, block } = editor;
-  const title = block.arrival > today ? 'Cancel block' : 'Reopen rooms';
+  const title = blockStart(block) > localMinute() ? 'Cancel block' : 'Reopen rooms';
   return <Confirmation icon="spaces" title={title} subtitle={compactAccommodationName(room.name)} action={title} cancel="Keep block"
     close={close} save={() => save({ kind: 'release', id: room.id, blockId: block.id })}>
-    <p>Release {block.units} {block.units === 1 ? 'unit' : 'units'} for booking from {formatDate(block.arrival < today ? today : block.arrival)} until {formatDate(block.departure)}?</p>
+    <p>Release {unitName(room, block.unitId)} for booking before {formatDate(block.departure)} at {formatArrivalTime(block.endMinute ?? 0)}?</p>
     <p className={s.note}>Reason for block · {block.reason}</p>
   </Confirmation>;
 }
@@ -97,7 +100,16 @@ function SpaceEditor({ rooms, room, reservations, today, policy, close, save }: 
   rooms: AccommodationType[]; room?: AccommodationType; reservations: Reservation[]; today: string;
 }) {
   const steps = useSteps(!!room);
-  const { draft: d, update, form } = useDraft({ ...spaceDraft(policy, room), categoryName: '', facility: false });
+  const gallery = useSpacePhotos(room?.photoIds);
+  const { draft: d, update, form } = useDraft({ ...spaceDraft(policy, room), categoryName: '', facility: false,
+    unitsList: (room?.physical ?? []) as { id?: string; name: string; archived?: boolean }[],
+  });
+  const count = Math.min(999, Math.max(0, Math.floor(+d.units || 0)));
+  const names = inventoryNames(d.name.trim() || 'Unit', count);
+  const physical = room?.physical ? d.unitsList : names.map((name,i) => d.unitsList[i] ?? { name });
+  function editUnits(unitsList: typeof d.unitsList) {
+    update({ unitsList, units: String(unitsList.filter(u => !u.archived).length) });
+  }
   const categories = categoriesFor(policy).filter(item => !item.archived || (room && item.id === categoryId(room)));
   const newCategory = { name: d.categoryName.trim().replace(/\s+/g, ' '), facility: d.facility };
   const category = categories.find(item => item.id === d.category) ?? newCategory;
@@ -128,6 +140,13 @@ function SpaceEditor({ rooms, room, reservations, today, policy, close, save }: 
   }
   function validate(index: number) {
     if (index === 0) {
+      const used = new Set(rooms.filter(r => r.id !== room?.id).flatMap(r => r.physical?.map(u => u.name.toLowerCase()) ?? []));
+      for (const u of physical) {
+        const label = u.name.trim().replace(/\s+/g, ' ').toLowerCase();
+        if (!label || used.has(label)) return 'Give each unit a unique name or number.';
+        used.add(label);
+      }
+      if (gallery.problem) return gallery.problem;
       const name = d.name.trim().replace(/\s+/g, ' ').toLowerCase();
       if (!name) return 'Enter a space name.';
       if (d.category === 'new') {
@@ -147,7 +166,12 @@ function SpaceEditor({ rooms, room, reservations, today, policy, close, save }: 
     }
   }
   return <StaffDialog icon="spaces" title={room ? 'Edit space' : 'Add space'} close={close}
-    save={() => save({ kind: 'room', id: room?.id, ...values, newCategory: d.category === 'new' ? newCategory : undefined })} form={form} action={room ? 'Save changes' : 'Add space'}
+    save={() => save({
+      kind: 'room', id: room?.id, ...values, physical,
+      photoIds: gallery.changed ? gallery.ids : undefined,
+      newCategory: d.category === 'new' ? newCategory : undefined,
+    })}
+    form={{ ...form, dirty: form.dirty || gallery.changed }} action={room ? 'Save changes' : 'Add space'}
     steps={{ ...steps, labels: ['Details', 'Rates', 'Rules', 'Review'], validate }}>
     {steps.step === 0 && <>
       <h3>Space details</h3>
@@ -159,10 +183,24 @@ function SpaceEditor({ rooms, room, reservations, today, policy, close, save }: 
           <Choice label="Booking type" popoverClassName={s.choiceMenu} options={{ stay: 'Accommodation', facility: 'Facility' }}
             value={d.facility ? 'facility' : 'stay'} set={value => chooseCategory('new', value === 'facility')} />
         </>}
-        <Field label="Number of units" type="number" min={1} max={999} value={d.units} set={units => update({ units })} />
+        {!room?.physical && <Field label="Number of units" type="number" min={1} max={999} value={d.units} set={units => update({ units })} />}
         <Field label="Max guests per unit" type="number" min={1} max={999} value={d.occupancy} set={occupancy => update({ occupancy })} />
       </div>
       {category.facility && <p className={s.note}>Facilities use timed rates and do not count toward sleeping capacity.</p>}
+      <h3>Units · {d.units} active</h3>
+      {physical.map((unit, index) => <div className={s.row} key={unit.id ?? index}>
+        {unit.archived ? <span>{unit.name} · Archived</span> :
+          <Field label={'Unit ' + (index + 1)} value={unit.name} maxLength={100}
+            set={name => editUnits(physical.map((u,i) => i === index ? { ...u, name } : u))} />}
+        {room?.physical && <Button type="button" size="sm" variant="outline" isDisabled={!unit.archived && count === 1}
+          onPress={() => editUnits(unit.id ? physical.map((u,i) => i === index ? { ...u, archived: !unit.archived } : u)
+            : physical.filter((_,i) => i !== index))}>
+          {unit.archived ? 'Restore' : unit.id ? 'Archive' : 'Remove'}
+        </Button>}
+      </div>)}
+      {room?.physical && <Button type="button" variant="outline" isDisabled={count >= 999}
+        onPress={() => editUnits([...physical, { name: inventoryNames(d.name, physical.length + 1).at(-1)! }])}>Add unit</Button>}
+      <PhotoEditor gallery={gallery} />
     </>}
     {steps.step === 1 && <>
       <h3>Rates</h3>
@@ -204,7 +242,7 @@ function SpaceEditor({ rooms, room, reservations, today, policy, close, save }: 
         : <p className={s.note}>Resort default · {cleaning} minutes after each stay</p>}
     </>}
     {steps.step === 3 && <Review edit={steps.edit} sections={[
-      ['Space details', d.name + ' · ' + category.name + ' · ' + d.units + ' × ' + d.occupancy + ' guests'],
+      ['Space details', <>{d.name + ' · ' + category.name + ' · ' + d.units + ' × ' + d.occupancy + ' guests'}<p>{physical.filter(u => !u.archived).map(u => u.name).join(' · ')}</p><PhotoReview photos={gallery.photos} /></>],
       ['Rates', rates.map(rate => <p key={rate.kind}>{rateLabels[rate.kind]} · {formatMoney(rate.price)}
         {rate.kind === 'day' && ' · ' + clockTime(rate.start) + ' – ' + clockTime(rate.end)}
         {'hours' in rate && (rate.kind === 'hourly' ? ' / hour · Minimum ' : ' · ') + rate.hours + ' h'}</p>)],
@@ -218,28 +256,44 @@ function BlockUnits({ today, rooms, reservations, close, save }: {
   today: string; rooms: AccommodationType[]; reservations: Reservation[];
 }) {
   const { draft, update, form } = useDraft({
-    id: rooms[0]?.id ?? '', status: 'maintenance', arrival: today, departure: addDays(today, 1), units: '1', reason: '',
+    id: rooms[0]?.id ?? '', status: 'maintenance', arrival: today, departure: addDays(today, 1),
+    timed: false, start: '09:00', end: '12:00', unitIds: [] as string[], reason: '',
   });
-  const { arrival, departure } = draft;
+  const { arrival, departure, timed, unitIds } = draft;
   const room = rooms.find(item => item.id === draft.id);
-  const valid = arrival >= today && departure > arrival;
-  const available = valid && room ? availableUnits(room, { arrival, departure }, reservations, undefined, true) : 0;
+  const interval = { arrival, departure, startMinute: timed ? readTime(draft.start) : 0, endMinute: timed ? readTime(draft.end) : 0 };
+  const block = { ...interval, unitIds, units: unitIds.length,
+    kind: draft.status === 'out' ? 'out' as const : 'maintenance' as const, reason: draft.reason.trim() };
+  const valid = arrival >= today && blockEnd(block) > blockStart(block) && blockEnd(block) > localMinute();
+  const available = valid && room ? freeUnits(room, blockStart(block), blockEnd(block), reservations) : [];
   return <StaffDialog icon="maintenance" title="Block units" action="Block units" form={form} close={close}
-    save={async () => !valid ? 'Choose a valid start date and a later reopening date.' : !room ? 'Choose a space.' :
-      save({ kind: 'block', id: room.id, block: { arrival, departure, units: Number(draft.units),
-        kind: draft.status === 'out' ? 'out' : 'maintenance', reason: draft.reason.trim() } })}>
-    <Choice label="Room or facility" popoverClassName={s.choiceMenu} value={draft.id} set={id => update({ id })}
+    save={async () => !valid ? 'Choose a valid reopening time.' : !room || !unitIds.length ? 'Choose a unit.' :
+      save({ kind: 'block', id: room.id, block })}>
+    <Choice label="Room or facility" popoverClassName={s.choiceMenu} value={draft.id} set={id => update({ id, unitIds: [] })}
       options={Object.fromEntries(rooms.map(item => [item.id, compactAccommodationName(item.name)]))} />
-    <StayDateRange block minimumDate={parseDate(today)} isDisabled={form.pending}
-      value={arrival && departure ? { start: parseDate(arrival), end: parseDate(departure) } : null}
-      onChange={range => update({ arrival: range?.start.toString() ?? '', departure: range?.end.toString() ?? '' })} />
+    <Choice label="Closure period" value={timed ? 'time' : 'date'} options={{date:'Full days',time:'Specific hours'}}
+      set={v => update({ timed:v === 'time', departure: v === 'time' ? arrival : addDays(arrival || today,1), unitIds:[] })} />
     <div className={s.pair}>
-      <Choice label="Status" popoverClassName={s.choiceMenu} value={draft.status} set={status => update({ status })}
-        options={{ maintenance: 'Under maintenance', out: 'Out of service' }} />
-      <Field label="Units to block" value={draft.units} set={units => update({ units })} inputMode="numeric"
-        validate={v => Number.isInteger(+v) && +v > 0 && +v <= available ? undefined : available ? 'Choose 1 to ' + available + ' units.' : 'No units available.'} />
+      <BookingDatePicker label="From" value={arrival} minimum={today} onChange={value => update({ arrival:value, departure: value && (departure <= value || (timed && arrival === departure))
+        ? timed ? value : addDays(value, 1) : departure, unitIds:[] })} />
+      <BookingDatePicker label="Reopens" value={departure} minimum={today} onChange={departure => update({ departure, unitIds:[] })} />
+      {timed && <>
+        <StayTimeField label="Start time" initial={draft.start} onChange={start => update({ start, unitIds:[] })} />
+        <StayTimeField label="End time" initial={draft.end} onChange={end => update({ end, unitIds:[] })} />
+      </>}
     </div>
-    <p className={s.note} aria-live="polite">{valid ? available + ' available throughout these dates.' : 'Choose a later reopening date.'}</p>
+    <Choice label="Status" popoverClassName={s.choiceMenu} value={draft.status} set={status => update({ status })}
+      options={{ maintenance: 'Under maintenance', out: 'Out of service' }} />
+    <h3>Units to block</h3>
+    {room && activeUnits(room).map(u => {
+      const disabled = !available.some(item => item.id === u.id);
+      return <Checkbox key={u.id} isDisabled={disabled} isSelected={unitIds.includes(u.id)}
+        onChange={on => update({ unitIds: on ? [...unitIds,u.id] : unitIds.filter(id => id !== u.id) })}>
+        <Checkbox.Content><Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
+          <Label>{u.name}{disabled && ' · Unavailable'}</Label></Checkbox.Content>
+      </Checkbox>;
+    })}
+    <p className={s.note}>{valid ? available.length + ' available throughout this period.' : 'Choose a later reopening time.'}</p>
     <Field label="Reason" value={draft.reason} set={reason => update({ reason })} placeholder="Air conditioning repair"
       maxLength={100} validate={v => v.trim() ? undefined : 'Enter a reason for the block.'} />
   </StaffDialog>;

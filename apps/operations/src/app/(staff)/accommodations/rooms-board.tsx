@@ -1,15 +1,16 @@
 ﻿'use client';
 
+import { SpaceName } from '../../../features/space-photos/space-photos';
 import { useMobile } from '../use-mobile';
 import list from '../mobile-records.module.css';
 import { EmptyState } from '../../../components/empty-state';
 import { Button } from '@heroui/react/button';
 import { Card } from '@heroui/react/card';
 import { Table } from '@heroui/react/table';
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { useStore } from 'zustand';
 import {
-  categoriesFor, categoryId, ratesFor, rateSuffix, addDays, overnightUnits, compactAccommodationName, formatDate, formatMoney,
+  activeUnits, commitments, localMinute, unitName, blockStart, blockEnd, formatArrivalTime, categoriesFor, categoryId, ratesFor, rateSuffix, addDays, overnightUnits, compactAccommodationName, formatDate, formatMoney,
   type AccommodationType, type Reservation,
 } from '../../../features/reservations/preview-data';
 import { useReservationPreview } from '../../../features/reservations/reservation-preview';
@@ -70,11 +71,34 @@ export function RoomsBoard({ canManage, availableToday }: { canManage: boolean; 
   const policy = useStore(workspace, state => state.policy);
   const labels = new Map(categoriesFor(policy).map(item => [item.id, item.name]));
   const total = rooms.reduce((sum, room) => sum + room.capacity, 0);
+  const [now, setNow] = useState(() => localMinute());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(localMinute()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+  function unitDetails(room: AccommodationType) {
+    if (!room.physical) return room.capacity;
+    return <details className={styles.unitDetails}>
+      <summary>{room.capacity} {room.capacity === 1 ? 'unit' : 'units'}</summary>
+      {activeUnits(room).map(unit => {
+        const spans = commitments(room, unit.id, reservations);
+        const current = spans.find(span => span.start <= now && now < span.end);
+        const occupied = reservations.some(r => r.checkedInAt && !r.checkedOutAt &&
+          r.units.some(l => l.assignment?.unitId === unit.id));
+        const tonight = overnightUnits({ ...room, physical: [unit], capacity: 1 }, today, reservations);
+        const next = spans.find(span => span.start > now);
+        return <p key={unit.id}><strong>{unit.name}</strong> · {occupied ? 'Occupied' : current?.label ?? 'Free now'}
+          {tonight !== null && (tonight ? ' · Free tonight' : ' · Unavailable tonight')}
+          {next && <small>{next.label} from {formatDate(new Date(next.start * 60000).toISOString().slice(0,10))} {formatArrivalTime(next.start % 1440)}</small>}
+        </p>;
+      })}
+    </details>;
+  }
   const blocks = rooms.flatMap((room) => (room.blocks ?? []).map((block) => ({ room, block })))
-    .filter(({ block }) => block.departure > today)
-    .sort((a, b) => a.block.arrival.localeCompare(b.block.arrival));
+    .filter(({ block }) => !block.releasedAt && blockEnd(block) > now)
+    .sort((a, b) => blockStart(a.block) - blockStart(b.block));
   const currentBlockPage = Math.min(blockPage, Math.max(1, Math.ceil(blocks.length / pageSize)));
-  const active = blocks.filter(({ block }) => block.arrival <= today);
+  const active = blocks.filter(({ block }) => blockStart(block) <= now);
   const count = (kind: string) => active.reduce((sum, { block }) => sum + (block.kind === kind ? block.units : 0), 0);
   const maintenance = count('maintenance');
   const out = count('out');
@@ -83,7 +107,7 @@ export function RoomsBoard({ canManage, availableToday }: { canManage: boolean; 
   const query = search.trim().toLowerCase();
   const matches = rooms.map((room) => ({
     room, available: overnightUnits(room, today, reservations),
-  })).filter(({ room, available }) => [room.name, compactAccommodationName(room.name), labels.get(categoryId(room)) ?? ''].some((name) => name.toLowerCase().includes(query))
+  })).filter(({ room, available }) => [room.name, ...activeUnits(room).map(u => u.name), compactAccommodationName(room.name), labels.get(categoryId(room)) ?? ''].some((name) => name.toLowerCase().includes(query))
     && (filter === 'all' || (filter === 'open' ? (available ?? 0) > 0 : available === 0)));
   const first = Math.min(offset, Math.max(0, Math.floor((matches.length - 1) / pageSize) * pageSize));
   const visibleRooms = matches.slice(first, first + pageSize);
@@ -132,13 +156,14 @@ export function RoomsBoard({ canManage, availableToday }: { canManage: boolean; 
                     {visibleRooms.map(({ room, available }) => (
                       <li key={room.id} className={list.row}>
                         <div className={list.line}>
-                          <strong>{compactAccommodationName(room.name)}</strong>
+                          <SpaceName name={compactAccommodationName(room.name)} photoIds={room.photoIds} />
                           {canManage && (
                             <Button variant="outline" aria-haspopup="dialog" aria-label={`Edit ${compactAccommodationName(room.name)}`}
                               onPress={() => setEditor({ kind: 'room', room })}><StaffIcon name="edit" />Edit</Button>
                           )}
                         </div>
-                        <span className={list.meta}>{labels.get(categoryId(room))} · {room.capacity} {room.capacity === 1 ? 'unit' : 'units'} · {room.occupancy} guests each</span>
+                        {unitDetails(room)}
+                        <span className={list.meta}>{labels.get(categoryId(room))} · {room.occupancy} guests each</span>
                         <div className={list.line}>
                           <div>{ratesFor(room).map(rate => (
                             <div key={rate.kind} className={styles.price}>{formatMoney(rate.price)} / {rateSuffix(rate)}</div>
@@ -164,10 +189,14 @@ export function RoomsBoard({ canManage, availableToday }: { canManage: boolean; 
                       <Table.Body renderEmptyState={() => <p className={table.empty}>No items match your filters.</p>}>
                         {visibleRooms.map(({ room, available }) => (
                           <Table.Row key={room.id} id={room.id} className={table.row}>
-                            <Table.Cell className={table.cell}><strong>{compactAccommodationName(room.name)}</strong><br /><small>{labels.get(categoryId(room))}</small>
-                              <small className={styles.mobileDetails}>{room.capacity} {room.capacity === 1 ? 'unit' : 'units'} &middot; {room.occupancy} guests each</small>
+                            <Table.Cell className={table.cell}>
+                              <SpaceName name={compactAccommodationName(room.name)} photoIds={room.photoIds}>
+                                <small>{labels.get(categoryId(room))}</small>
+                                <small className={styles.mobileDetails}>{room.capacity} {room.capacity === 1 ? 'unit' : 'units'} &middot; {room.occupancy} guests each</small>
+                              </SpaceName>
+                              <div className={styles.mobileDetails}>{unitDetails(room)}</div>
                             </Table.Cell>
-                            <Table.Cell className={table.cell}>{room.capacity}</Table.Cell>
+                            <Table.Cell className={table.cell}>{unitDetails(room)}</Table.Cell>
                             <Table.Cell className={table.cell}>{room.occupancy}</Table.Cell>
                             <Table.Cell className={table.cell}>{ratesFor(room).map(rate =>
                               <div key={rate.kind} className={styles.price}>{formatMoney(rate.price)} / {rateSuffix(rate)}</div>)}</Table.Cell>
@@ -194,11 +223,11 @@ export function RoomsBoard({ canManage, availableToday }: { canManage: boolean; 
           {!blocks.length && <p className={table.secondary}>No active or upcoming blocks.</p>}
           <ul>{blocks.slice((currentBlockPage - 1) * pageSize, currentBlockPage * pageSize).map(({ room, block }) => (
             <li key={block.id} className={styles.block}>
-              <div><strong>{compactAccommodationName(room.name)} · {block.units} {block.units === 1 ? 'unit' : 'units'}</strong><small>{block.reason}</small></div>
-              <div><span data-kind={block.kind}>{block.arrival > today ? 'Scheduled' : block.kind === 'out' ? 'Out of service' : 'Under maintenance'}</span>
-                <small>{shortDate.format(new Date(block.arrival))} · Reopens {formatDate(block.departure)}</small></div>
+              <div><strong>{compactAccommodationName(room.name)} · {unitName(room, block.unitId)}</strong><small>{block.reason}</small></div>
+              <div><span data-kind={block.kind}>{blockStart(block) > now ? 'Scheduled' : block.kind === 'out' ? 'Out of service' : 'Under maintenance'}</span>
+                <small>{shortDate.format(new Date(block.arrival))} {formatArrivalTime(block.startMinute ?? 0)} · Reopens {formatDate(block.departure)} {formatArrivalTime(block.endMinute ?? 0)}</small></div>
               {canManage && <Button aria-haspopup="dialog" size="sm" variant="outline" onPress={() => setEditor({ kind: 'release', room, block })}>
-                {block.arrival > today ? 'Cancel block' : 'Reopen'}</Button>}
+                {blockStart(block) > now ? 'Cancel block' : 'Reopen'}</Button>}
             </li>
           ))}</ul>
           {blocks.length > pageSize && <StaffTableFooter pageSize={pageSize} ariaLabel="Maintenance pages" label="block" total={blocks.length}

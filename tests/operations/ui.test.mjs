@@ -21,7 +21,7 @@ for (const engine of (process.env.UI_BROWSERS || 'chromium').split(',')) {
     const page = await browser.newPage({viewport:desktop, ignoreHTTPSErrors:true, reducedMotion:'reduce'});
     page.setDefaultTimeout(5000);
     const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
+    page.on('pageerror', error => errors.push(new URL(page.url()).pathname + ' ' + error.message));
     await page.route('**/*', route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
     const go = async path => {
       // Let Next finish route prefetches before replacing the page in WebKit.
@@ -50,6 +50,117 @@ for (const engine of (process.env.UI_BROWSERS || 'chromium').split(',')) {
         }
       }
       assert.deepEqual(problems,[]);
+    });
+    await t.test('Guest changes keep Overview mounted and reset private note drafts', async () => {
+      await go('/guests');
+      const cells = page.locator('tbody tr > :first-child');
+      const profile = page.getByRole('region', {name:'Guest profile'});
+      const name = profile.getByRole('heading', {level:2});
+      await cells.first().click();
+      const overview = await profile.getByRole('tab', {name:'Overview', selected:true}).elementHandle();
+      const first = await name.innerText();
+      await cells.nth(1).click();
+      await profile.getByRole('heading', {name:first, exact:true}).waitFor({state:'hidden'});
+      assert.notEqual(await name.innerText(), first);
+      assert.ok(await overview.evaluate(tab => tab.isConnected && tab.getAttribute('aria-selected') === 'true'));
+      await profile.getByRole('tab', {name:'Notes'}).click();
+      const note = profile.getByPlaceholder('Add an internal note');
+      await note.fill('Private draft for guest two');
+      await cells.first().click();
+      await profile.getByRole('heading', {name:first, exact:true}).waitFor();
+      await profile.getByRole('tab', {name:'Notes', selected:true}).waitFor();
+      assert.equal(await note.inputValue(), '');
+    });
+    await t.test('Switching bookings keeps the active tab mounted and isolates note drafts', async () => {
+      await go('/reservations');
+      const cells = page.locator('tbody tr > :first-child');
+      const details = page.locator('#reservation-details');
+      await cells.nth(0).click();
+      const summary = details.getByRole('tab', {name:'Summary', selected:true});
+      const original = await summary.elementHandle();
+      const reference = await details.locator('p').first().innerText();
+      await cells.nth(1).click();
+      assert.equal(await original.evaluate(el => el.isConnected && el.getAttribute('aria-selected') === 'true'), true);
+      assert.notEqual(await details.locator('p').first().innerText(), reference);
+      await details.getByRole('tab', {name:'Notes'}).click();
+      const note = details.getByPlaceholder('Add an internal note');
+      await note.fill('Draft for the second booking');
+      await cells.nth(0).click();
+      await details.getByRole('tab', {name:'Notes', selected:true}).waitFor();
+      assert.equal(await note.inputValue(), '');
+    });
+    await t.test('Scrolling over a calendar guest name moves the page', async () => {
+      await go('/calendar');
+      const guest = page.locator('button[data-booking-reference] [title]').first();
+      await guest.hover();
+      const start = await page.evaluate(() => window.scrollY);
+      await page.mouse.wheel(0, 240);
+      await page.waitForFunction(y => window.scrollY > y, start);
+    });
+    await t.test('Day view shows timed stays, cleaning and closures without widening the page', async () => {
+      const { reservations, rooms } = state.store.getState();
+      const room = rooms[0];
+      const block = { id:'timed', unitId:room.physical.at(-1).id, arrival:state.day, departure:state.day,
+        startMinute:420, endMinute:480, reason:'Door repair', units:1, kind:'maintenance' };
+      state.store.setState({rooms:[{...room, blocks:[...room.blocks ?? [],block]},...rooms.slice(1)]});
+      const visit = (reference, start, end) => ({
+        ...reservations[0], reference, arrival: state.day, departure: state.day,
+        schedule: { kind: 'hourly', start, end }, units: [{ ...reservations[0].units[0], cleaning: 30 }],
+      });
+      state.store.setState({ reservations: [visit('MORNING', 540, 720), visit('PARALLEL', 570, 690), visit('AFTERNOON', 750, 900), ...reservations] });
+      try {
+        await go('/calendar');
+        await page.locator('button:has(time[aria-current="date"])').click();
+        const table = page.getByRole('table', { name: 'Hourly availability by accommodation' });
+        await table.waitFor();
+        const repair = table.locator('[title*="Door repair"]');
+        await repair.waitFor();
+        const morning = table.locator('[data-booking-reference="MORNING"]');
+        const afternoon = table.locator('[data-booking-reference="AFTERNOON"]');
+        const a = await morning.boundingBox();
+        const b = await afternoon.boundingBox();
+        assert.equal(a.x, b.x);
+        const parallel = await table.locator('[data-booking-reference="PARALLEL"]').boundingBox();
+        assert.ok(parallel.x >= a.x + a.width + 2, 'Simultaneous stays have separate columns');
+        assert.ok(parallel.y > a.y);
+        await table.getByRole('rowheader', { name: 'All day' }).waitFor();
+        const region = page.getByRole('region', { name: /Hourly availability/ });
+        const axis = table.locator('tbody tr:last-child th');
+        assert.equal(await axis.locator('div').count(), 24);
+        assert.ok(await region.evaluate(el => el.scrollHeight <= el.clientHeight));
+        const left = (await axis.boundingBox()).x;
+        await region.evaluate(el => { el.scrollLeft = 75; });
+        assert.ok(Math.abs((await axis.boundingBox()).x - left) < 1);
+        const repairBox = await repair.boundingBox();
+        assert.ok(Math.abs(a.height - repairBox.height * 3) < 2);
+        assert.ok(Math.abs(b.y - a.y - a.height * 7 / 6) < 1);
+        assert.equal(await table.locator('[title^="Cleaning until"]').count(), 3);
+        assert.match(await table.innerText(), /Maintenance/);
+        const expand = table.getByRole('button', {name:/^Expand /}).first();
+        const type = (await expand.getAttribute('aria-label')).slice(7);
+        await expand.click();
+        const collapse = page.getByRole('button', {name: new RegExp('^Collapse ' + type)}).first();
+        await collapse.waitFor();
+        await button(page,'Week').click();
+        await table.waitFor({state:'detached'});
+        await collapse.click();
+        await button(page,'Day').click();
+        await expand.waitFor();
+        await button(page,'Next day').click();
+        await morning.waitFor({state:'detached'});
+        await button(page,'Today').click();
+        await morning.waitFor();
+        await page.setViewportSize(phone);
+        assert.ok(await region.evaluate(el => el.scrollHeight <= el.clientHeight));
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await button(page,'Week').click();
+        await table.waitFor({state:'detached'});
+        await button(page,'Day').click();
+        await morning.waitFor();
+      } finally {
+        state.store.setState({ reservations, rooms });
+        await page.setViewportSize(desktop);
+      }
     });
     await t.test('Keyboard opens and dismisses creation, dirty form keeps draft or discards',async () => {
       await go('/');
@@ -97,9 +208,21 @@ for (const engine of (process.env.UI_BROWSERS || 'chromium').split(',')) {
         const saved = s.reservations.filter(b=>b.guest.name===name);
         assert.equal(saved.length,1);
         assert.equal(saved[0].status,'pending');
+        assert.ok(saved[0].units[0].assignment.unitId);
         assert.ok(s.notes.some(n=>n.reference===saved[0].reference && n.body==='Internal test note'));
         assert.ok(s.guests.some(g=>g.id===saved[0].guestId && g.name===name));
         await page.waitForURL(url=>url.pathname==='/reservations');
+        if (viewport === desktop) {
+          await page.goto(base+'/reservations?reference='+saved[0].reference);
+          await button(page,'Change room').click();
+          await dialog.locator('[aria-haspopup="listbox"]').click();
+          await page.getByRole('option').first().click();
+          await dialog.getByLabel('Reason for change').fill('Near reception');
+          await button(dialog,'Change room').click();
+          await page.locator('[data-slot="modal-dialog"]').waitFor({state:'hidden'});
+          const updated = state.store.getState().reservations.find(r=>r.reference===saved[0].reference);
+          assert.notEqual(updated.units[0].assignment.unitId,saved[0].units[0].assignment.unitId);
+        }
         await go('/guests');
         await page.getByPlaceholder('Name, email or phone').fill(name);
         await page.getByText(name,{exact:true}).first().waitFor();
@@ -139,6 +262,9 @@ for (const engine of (process.env.UI_BROWSERS || 'chromium').split(',')) {
       state.role = 'calendar';
       await go('/calendar');
       assert.equal(await button(page,'New reservation').count(),0);
+      await button(page,'Day').click();
+      await page.getByRole('table',{ name: 'Hourly availability by accommodation' }).waitFor();
+      assert.equal(await page.locator('[data-booking-reference]').count(),0);
       assert.doesNotMatch(await page.locator('body').innerText(),/Alex Cruz|Test Guest|@example.test/);
       await page.waitForLoadState('networkidle');
       await page.goto(base+'/guests');

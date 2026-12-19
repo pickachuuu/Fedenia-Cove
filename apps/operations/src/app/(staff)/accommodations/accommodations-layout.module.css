@@ -7,8 +7,9 @@
 .roomTypes {
   grid-area: types;
   container: room-types / inline-size;
+  --space-row-height: 5rem;
 }
-.availability { grid-area: availability; }
+.availability { grid-area: availability; align-self: start; }
 .maintenance { grid-area: maintenance; }
 .maintenance > ul {
   display: grid;
@@ -55,8 +56,8 @@
   flex: 1 0 auto;
 }
 .roomTypes td {
-  block-size: var(--table-row-height);
-  padding-block: .25rem;
+  block-size: var(--space-row-height);
+  padding-block: .75rem;
   font-size: var(--staff-body-size);
   vertical-align: middle;
 }
@@ -86,16 +87,11 @@
     display: grid;
     grid-template-areas: "types" "maintenance";
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto;
-    align-content: stretch;
+    grid-template-rows: max-content 1fr;
     gap: var(--page-gap);
   }
   .roomTypes [data-slot="table-scroll-container"] {
-    container: room-rows / size;
-    min-block-size: calc(var(--staff-table-heading-height) + var(--room-page-size) * var(--table-row-height) + 1px);
-  }
-  .roomTypes tbody tr {
-    block-size: calc((100cqh - var(--staff-table-heading-height) - 1px) / var(--room-page-size));
+    min-block-size: calc(var(--staff-table-heading-height) + var(--room-page-size) * var(--space-row-height) + 1px);
   }
 }
 @media (width < 48rem) {
@@ -176,9 +172,8 @@
   grid-template-columns: repeat(7, minmax(0, 1fr));
   grid-template-rows: minmax(0, 1fr);
   gap: .125rem;
-  flex: 1 0 13rem;
-  min-block-size: 13rem;
-  max-block-size: clamp(19rem, 19vw, 23rem);
+  flex: none;
+  block-size: clamp(19rem, 19vw, 23rem);
 }
 .chart .column {
   display: flex;
@@ -213,7 +208,6 @@
 .blocked { color: #da963e; }
 .breakdown {
   width: 100%;
-  margin-block-start: auto;
   border-collapse: separate;
   border-spacing: 0;
   font-variant-numeric: tabular-nums;
@@ -289,7 +283,7 @@
 }
 
 @media (width < 48rem) {
-  .availability .chart { flex: none; min-height: 0; height: 10rem; }
+  .availability .chart { block-size: 10rem; }
   .chart .column[data-active] { box-shadow: inset 0 -2px var(--accent); }
   .nightSummary {
     display: grid;
@@ -304,3 +298,8 @@
   .nightSummary dd { color: var(--accent); font-size: 1.125rem; font-weight: 600; }
   .nightSummary div + div { border-inline-start: 1px solid var(--border); }
 }
+
+.unitDetails { white-space: normal; }
+.unitDetails summary { cursor: pointer; color: #1256a0; }
+.unitDetails p { margin-block: .5rem; font-size: .8rem; overflow-wrap: anywhere; }
+.unitDetails small { display: block; }

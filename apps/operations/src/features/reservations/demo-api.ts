@@ -30,8 +30,17 @@ export async function requestDemo(body: DemoRequest, expectedPreview: string | n
       if (!allowed(input.change, session.role, session.permissions)) return { error: 'Action not permitted.' };
       if (input.version !== preview.version) return { error: 'Temporary records changed. Please try again.', stale: true };
       const before = store.getState();
+      const space = input.change.kind === 'room' ? input.change : undefined;
+      const existing = before.rooms.find(room => room.id === space?.id)?.photoIds ?? [];
+      if (space?.photoIds?.some(photo => !preview.photos.has(photo) ||
+          (!existing.includes(photo) && before.rooms.some(room => room.photoIds?.includes(photo))))) {
+        return { error: 'Photo unavailable. Reopen the space and try again.' };
+      }
       const { error } = applyChange(store, input.change, session.permissions.includes('guests.view'));
       if (error) return { error };
+      if (space?.photoIds) {
+        for (const photo of existing) if (!space.photoIds.includes(photo)) preview.photos.delete(photo);
+      }
       logTemporary(preview, session.actor, describeChange(input.change, before, store.getState()));
       preview.version++;
     }
@@ -46,8 +55,8 @@ export async function requestDemo(body: DemoRequest, expectedPreview: string | n
   const { data: { session } } = await client.auth.getSession();
   if (!session) return { error: 'Sign in again to access the shared demo.' };
   const { data, error } = await client.functions.invoke<DemoResponse>('operations-demo', {
-    // Older handlers must reject commands instead of silently dropping profile or note fields.
-    body: { guestRequest: body },
+    // Older handlers must reject new assignment fields rather than discard them.
+    body: 'change' in body ? { unitRequest: body } : { guestRequest: body },
     headers: { Authorization: `Bearer ${session.access_token}` },
   });
   if (error instanceof FunctionsHttpError) {

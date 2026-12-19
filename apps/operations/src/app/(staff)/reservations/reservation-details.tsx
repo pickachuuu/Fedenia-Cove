@@ -1,3 +1,4 @@
+import { RoomAssignments } from '../../../features/reservations/room-assignment';
 import { Tabs } from '@heroui/react/tabs';
 import { CommunicationHistory, useConfirmations } from '../../../features/guests/communication-history';
 import { GuestNotes } from '../../../features/guests/guest-notes';
@@ -179,6 +180,7 @@ function ReservationSummary({ reservation }: { reservation: Reservation }) {
 
       <div className={styles.detailsGroup}>
         <h3>Reserved inventory</h3>
+        <RoomAssignments key={reservation.reference} reservation={reservation} />
         {reservation.wholeResort ? (
           <p>{wholeResortLabel} · {reservation.units.length} {reservation.units.length === 1 ? 'unit' : 'units'} reserved</p>
         ) : (
@@ -232,9 +234,9 @@ export function ReservationDetails({ reservation, propertyDate, panelRef, backHr
   const notes = permissions.includes('reservations.notes.view');
   const messages = permissions.includes('communications.view');
   return (
-    <div key={reservation.reference} id="reservation-details"  className={`${styles.reservationPanel} ${styles.scrollTarget}`} ref={panelRef} tabIndex={-1}
+    <div id="reservation-details" className={`${styles.reservationPanel} ${styles.scrollTarget}`} ref={panelRef} tabIndex={-1}
       role="region" aria-labelledby="reservation-details-heading">
-      <ReservationActionBar reservation={reservation} propertyDate={propertyDate} onEdit={onEdit}
+      <ReservationActionBar key={reservation.reference} reservation={reservation} propertyDate={propertyDate} onEdit={onEdit}
         onStayAction={onStayAction} onPayment={onPayment} onException={onException} />
       <Card className={`${layout.tile} ${styles.raisedCard} ${styles.detailsCard}`}>
         <span className={layout.panelSurface} aria-hidden="true" />
@@ -262,8 +264,8 @@ export function ReservationDetails({ reservation, propertyDate, panelRef, backHr
               </Tabs.List>
             </Tabs.ListContainer>
             <Tabs.Panel id="summary"><ReservationSummary reservation={reservation} /></Tabs.Panel>
-            {notes && <Tabs.Panel id="notes"><GuestNotes reference={reservation.reference} /></Tabs.Panel>}
-            {messages && <Tabs.Panel id="messages"><CommunicationHistory reference={reservation.reference} /></Tabs.Panel>}
+            {notes && <Tabs.Panel id="notes"><GuestNotes key={reservation.reference} reference={reservation.reference} /></Tabs.Panel>}
+            {messages && <Tabs.Panel id="messages"><CommunicationHistory key={reservation.reference} reference={reservation.reference} /></Tabs.Panel>}
           </Tabs>
         ) : <ReservationSummary reservation={reservation} />}
         <Card.Footer className={styles.detailsBack}>

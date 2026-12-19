@@ -99,7 +99,7 @@ export function GuestDetails({ entry, panel, onClose }: {
           <h2>{guest.name}</h2>
           <CloseButton className={board.detailsClose} aria-label="Close guest profile" onPress={onClose} />
         </Card.Header>
-        <Card.Content className={styles.content} key={guest.id}>
+        <Card.Content className={styles.content}>
           <div>
             <p>{guest.email || 'No email'}</p>
             <p>{guest.phone || 'No contact number'}</p>
@@ -124,8 +124,8 @@ export function GuestDetails({ entry, panel, onClose }: {
               {canViewHistory && <Tabs.Panel id="Stays">
                 {history.length ? <History items={history} /> : <p>No reservations yet.</p>}
               </Tabs.Panel>}
-              {notes && <Tabs.Panel id="Notes"><GuestNotes guestId={guest.id} /></Tabs.Panel>}
-              {communication && <Tabs.Panel id="Messages"><CommunicationHistory guestId={guest.id} /></Tabs.Panel>}
+              {notes && <Tabs.Panel id="Notes"><GuestNotes key={guest.id} guestId={guest.id} /></Tabs.Panel>}
+              {communication && <Tabs.Panel id="Messages"><CommunicationHistory key={guest.id} guestId={guest.id} /></Tabs.Panel>}
             </Tabs>
           )}
         </Card.Content>

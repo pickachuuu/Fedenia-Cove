@@ -10,6 +10,7 @@ import { createWorkspace } from '../../supabase/functions/_shared/demo/workspace
 import { staffSnapshot } from '../../supabase/functions/_shared/demo/snapshot.ts';
 import { demoRequest } from '../../supabase/functions/_shared/demo/commands.ts';
 import { allowed, applyChange } from '../../supabase/functions/operations-demo/actions.ts';
+import { readPhoto } from '../../supabase/functions/_shared/demo/photos.ts';
 
 export const base = 'https://127.0.0.1:4672';
 const user = { id: crypto.randomUUID(), email: 'staff@example.test', email_confirmed_at: new Date().toISOString(), user_metadata: { full_name: 'Test Staff' } };
@@ -18,6 +19,7 @@ const token = ['{"alg":"HS256"}', JSON.stringify({ sub: user.id, exp: Math.floor
 const auth = { access_token: token, token_type: 'bearer', refresh_token: 'mock', expires_in: 3600, user };
 
 export async function startFixture() {
+  const photos = new Map();
   // Production auth uses __Host- cookies. Provide HTTPS even on WebKit, with
   // an ephemeral loopback certificate kept only in this process.
   const pem = execFileSync('openssl',['req','-x509','-nodes','-newkey','rsa:2048',
@@ -35,7 +37,7 @@ export async function startFixture() {
   const day = today('Asia/Manila').toString();
   const store = createWorkspace(day, 'Test Staff', true);
   let version = 1;
-  const state = { role: 'resort_admin', paused: [], sends: [], changes: [], store, day };
+  const state = { role: 'resort_admin', paused: [], sends: [], changes: [], store, day, photos };
   function handle(path, data) {
     const role = state.role;
     const permissions = role === 'calendar' ? ['calendar.view'] : permissionsForStaffRole(role);
@@ -51,7 +53,7 @@ export async function startFixture() {
       if (action === 'test') { state.sends.push(kind); return { accepted: true }; }
       return { paused: state.paused, tests: {} };
     }
-    const input = demoRequest.parse(data.guestRequest);
+    const input = demoRequest.parse(data.unitRequest ?? data.spaceRequest ?? data.guestRequest);
     if (input.change) {
       if (!allowed(input.change, role, permissions)) return {error:'Action not permitted.'};
       if (input.version !== version) return {stale:true,error:'Demo data changed. Reload before saving.'};
@@ -64,10 +66,34 @@ export async function startFixture() {
       ...(permissions.includes('communications.view') ? {testRecipient:'inbox@example.test'} : {}) } };
   }
   const mock = http.createServer(async (req,res) => {
+    if (req.url.endsWith('/space-media') && req.headers['content-type']?.includes('multipart/form-data')) {
+      const form = await new Response(req, { headers: req.headers }).formData();
+      const files = await readPhoto(form);
+      const id = crypto.randomUUID();
+      if (files) photos.set(id, files);
+      res.writeHead(files ? 200 : 400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(files ? { id } : { error:'Invalid photo' }));
+      return;
+    }
     let body = '';
     for await (const part of req) body += part;
     try {
-      const result = handle(req.url.split('?')[0], body ? JSON.parse(body) : {});
+      const input = body ? JSON.parse(body) : {};
+      if (req.url.endsWith('/space-media')) {
+        const file = photos.get(input.id)?.[input.size];
+        if (!file || !store.getState().rooms.some(room => room.photoIds?.includes(input.id))) {
+          res.writeHead(404, { 'Content-Type':'application/json' });
+          res.end(JSON.stringify({ error:'Photo unavailable.' }));
+        } else if (input.delivery === 'validate') {
+          res.writeHead(200, { 'Content-Type':'application/json' });
+          res.end(JSON.stringify({ authorized:true }));
+        } else {
+          res.writeHead(200, { 'Content-Type':'application/octet-stream' });
+          res.end(Buffer.from(await file.arrayBuffer()));
+        }
+        return;
+      }
+      const result = handle(req.url.split('?')[0], input);
       res.writeHead(200, { 'Content-Type':'application/json' });
       res.end(JSON.stringify(result));
     } catch (error) {

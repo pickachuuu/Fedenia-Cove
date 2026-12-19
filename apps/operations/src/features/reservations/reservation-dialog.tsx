@@ -1,5 +1,8 @@
 'use client';
 
+import { Button } from '@heroui/react/button';
+import { assignmentLabel, assignLines, begins, ends, freeUnits, moveBooking, suggestMove, unitName, type Choices, type Move } from './preview-data';
+
 import { ReservationGuestFields } from './reservation-guest-fields';
 import { GuestPicker } from '../guests/guest-picker';
 import { TextField } from '@heroui/react/textfield';
@@ -95,6 +98,14 @@ export function ReservationDialog({ profiles = [], policy = defaultPolicy, tempo
       ...toStay(dates), schedule: isWholeResort ? exclusiveSchedule : plan.kind === 'overnight'
         ? { kind: 'overnight', start: plan.start, end: plan.end } : undefined,
     } : null;
+  const scope = JSON.stringify([mode, stay]);
+  const [approval, approve] = useState<{ scope: string; type: string; move: Move; label: string }>();
+  const proposal = approval?.scope === scope && quantities[approval.type] ? approval : undefined;
+  const source = proposal && reservations.find(r => r.reference === proposal.move.reference);
+  const moved = source && proposal && moveBooking(source, proposal.move, rooms, reservations, '', true);
+  const working = moved && typeof moved !== 'string' ? reservations.map(r => r === source ? moved : r) : reservations;
+  const [manual, choose] = useState<{ scope: string; picks: Choices }>();
+  const picks = manual?.scope === scope ? manual.picks : {};
   const options = isWholeResort ? [] : inventory.flatMap((type) => {
     const rate = ratesFor(type).find(rate => planKey(rate) === planKey(plan));
     const original = reservation && !reservation.wholeResort && bookedTypes.has(type.id) && key === initial;
@@ -104,10 +115,10 @@ export function ReservationDialog({ profiles = [], policy = defaultPolicy, tempo
     const minimum = plan.kind === 'overnight' ? type.minimumNights ?? 1 : 0;
     const eligible = originalTime || (rate && stay && matchesRate(rate, stay) && nights(stay) >= minimum);
     return [{
-      type, rate,
+      type, rate, eligible,
       name: compactAccommodationName(type.name),
       quantity: quantities[type.id] ?? 0,
-      available: closed || !stay ? null : eligible ? availableUnits(type, stay, reservations, reservation?.reference) : 0,
+      available: closed || !stay ? null : eligible ? availableUnits(type, stay, working, reservation?.reference) : 0,
     }];
   }).sort((first, second) => Number(bookedTypes.has(second.type.id)) - Number(bookedTypes.has(first.type.id))
     || Number(first.available === 0) - Number(second.available === 0));
@@ -127,16 +138,29 @@ export function ReservationDialog({ profiles = [], policy = defaultPolicy, tempo
     ? { total: packageAmount, deposit: depositAmount, holdUntil: closed ? reservation.holdUntil : holdValue } : undefined;
   const conflict = isWholeResort && stay && !closed ? exclusiveProblem(stay, Number(guestCount), rooms, reservations, policy, reservation) : undefined;
   const quote = !closed && stay && (isWholeResort ? terms !== undefined : roomCount > 0)
-    ? quoteStay(stay, Number(guestCount), quantities, reservations, reservation, terms, rooms, policy) : null;
+    ? quoteStay(stay, Number(guestCount), quantities, working, reservation, terms, rooms, policy) : null;
   const message = quote && 'error' in quote ? quote.error : undefined;
   const price = quote && 'total' in quote ? quote : null;
+  const assigned = price && stay ? assignLines(price.units, stay, rooms, working, reservation, picks) : [];
   const received = reservation ? amountReceived(reservation) : 0;
   const hasSelection = isWholeResort || roomCount > 0;
   const details = JSON.stringify({ mode, dates, visitDate, key, time, hours, guestCount, arrivalTime, customTotal,
     customDeposit, holdUntil, quantities: Object.entries(quantities).filter(([, count]) => count) });
   const [original] = useState(details);
 
+  function resetAssignments() {
+    approve(undefined);
+    choose(undefined);
+  }
+
   function changeQuantity(id: AccommodationId, delta: number, available: number | null) {
+    if (delta < 0 && proposal?.type === id) approve(undefined);
+    if (delta < 0 && picks[id]) {
+      const next = { ...picks };
+      if ((quantities[id] ?? 0) <= 1) delete next[id];
+      else next[id] = next[id].slice(0, -1);
+      choose({ scope, picks: next });
+    }
     setQuantities((current) => {
       const next = (current[id] ?? 0) + delta;
       if (next < 0 || (delta > 0 && (available === null || next > available))) return current;
@@ -159,6 +183,8 @@ export function ReservationDialog({ profiles = [], policy = defaultPolicy, tempo
       if (isWholeResort && holdDate && !holdValue) return 'Enter a valid hold expiry.';
       if (!hasSelection) return 'Choose at least one unit.';
       if (message) return message;
+      if (typeof assigned === 'string') return assigned;
+      if (typeof moved === 'string') return moved;
     }
     if (index === 2) {
       if (lookup && !d.guestId && !d.separateGuest && profiles.some(profile => sameContact(profile, guest))) {
@@ -173,7 +199,7 @@ export function ReservationDialog({ profiles = [], policy = defaultPolicy, tempo
     if (!stay) return 'Check the stay dates.';
     return onSave({
       ...stay,
-      guest,
+      guest, choices: picks, move: proposal?.move,
       guestId: d.guestId, separateGuest: d.separateGuest, note: d.note.trim() || undefined,
       partySize: Number(guestCount),
       quantities: isWholeResort ? {} : quantities,
@@ -213,6 +239,7 @@ export function ReservationDialog({ profiles = [], policy = defaultPolicy, tempo
           ...(dayPackage || savedDay ? { event: 'Entire resort · Day use' } : {}),
         }} set={value => {
           if (value === mode) return;
+          resetAssignments();
           setMode(value);
           setKey('');
           const nextItems = rooms.filter(item => !!item.facility === (value === 'facility'));
@@ -225,19 +252,19 @@ export function ReservationDialog({ profiles = [], policy = defaultPolicy, tempo
         }} />
         {!isWholeResort && choices.size > 1 ? <Choice popoverClassName={s.choiceMenu} label="Stay rate" value={planKey(plan)}
           options={Object.fromEntries([...choices.keys()].map(label => [label, label]))}
-          set={value => { setKey(value); setQuantities({}); setError(''); }} /> :
+          set={value => { resetAssignments(); setKey(value); setQuantities({}); setError(''); }} /> :
           <div className={s.rate}><strong>Stay rate</strong><span>{isWholeResort ? timed ? 'Day use' : 'Overnight' : rateLabels[plan.kind]}</span></div>}
       </div>
       {timed ? <>
         <BookingDatePicker label="Visit date" value={visitDate} minimum={reservation ? undefined : propertyDate}
-          onChange={value => { setVisitDate(value); setError(''); }} />
+          onChange={value => { resetAssignments(); setVisitDate(value); setError(''); }} />
         {!isWholeResort && plan.kind !== 'day' && <div className={s.pair}>
-          <StayTimeField label="Start time" initial={time} onChange={value => { setTime(value); setError(''); }} />
+          <StayTimeField label="Start time" initial={time} onChange={value => { resetAssignments(); setTime(value); setError(''); }} />
           {plan.kind === 'hourly' && <Field label="Hours" type="number" min={1} max={24} value={hours}
-            set={value => { setHours(value); setError(''); }} />}
+            set={value => { resetAssignments(); setHours(value); setError(''); }} />}
         </div>}
       </> : <StayDateRange minimumDate={reservation ? undefined : today} isDisabled={form.pending}
-        value={dates} onChange={next => { setDates(next); setError(''); }} />}
+        value={dates} onChange={next => { resetAssignments(); setDates(next); setError(''); }} />}
       <div className={s.pair}>
         <Field label="Guests" type="number" min={1} value={guestCount} set={value => { setGuestCount(value); setError(''); }} />
         {!timed && <ExpectedArrival value={arrivalTime} onChange={setArrivalTime} />}
@@ -263,6 +290,40 @@ export function ReservationDialog({ profiles = [], policy = defaultPolicy, tempo
         onChange={value => { setHoldUntil(value); setError(''); }} />}
     </> : <ReservationAccommodationPicker categories={categoriesFor(policy)} options={options} stay={stay}
       selection={selection} onChangeQuantity={changeQuantity} />)}
+    {!closed && steps.step === 1 && stay && !isWholeResort && <>
+      {!reservation && !proposal && permissions.includes('reservations.edit') && options.map(({ type, eligible, quantity, available }) => {
+        if (!eligible || available !== quantity || quantity >= type.capacity) return null;
+        const move = suggestMove(type, begins(stay), ends(stay) + (type.cleaning ?? 0), reservations);
+        if (!move) return null;
+        const line = reservations.find(r => r.reference === move.reference)?.units.find(l => l.lineId === move.lineId);
+        const label = move.reference + ' · ' + unitName(type, line?.assignment?.unitId) + ' → ' + unitName(type, move.target);
+        return <div key={type.id}>
+          <p>Free one {type.name} by moving a future stay</p>
+          <p>{label}</p>
+          <Button variant="outline" onPress={() => {
+            approve({ scope, type: type.id, move, label });
+            changeQuantity(type.id, 1, quantity + 1);
+          }}>Approve move and add unit</Button>
+        </div>;
+      })}
+      {proposal && <p>Move on save · {proposal.label}</p>}
+      {!reservation && selected.map(({ type, quantity, name }) => {
+        const free = freeUnits(type, begins(stay), ends(stay) + (type.cleaning ?? 0), working);
+        const lines = typeof assigned === 'string' ? [] : assigned.filter(l => l.type === type.id);
+        return type.physical && Array.from({ length: quantity }, (_, i) => {
+          const values = picks[type.id] ?? [];
+          const current = lines[i]?.assignment;
+          return <Choice key={type.id + i} label={name + ' · Unit ' + (i + 1)}
+            options={{ auto: current && !values[i] ? 'Automatic · ' + current.name : 'Automatic',
+              ...Object.fromEntries(free.filter(u => !values.includes(u.id) || values[i] === u.id).map(u => [u.id, u.name])) }}
+            value={values[i] || 'auto'} set={value => {
+              const next = Array.from({ length: quantity }, (_, j) => j === i ? value === 'auto' ? '' : value : values[j] ?? '');
+              choose({ scope, picks: { ...picks, [type.id]: next } });
+              setError('');
+            }} />;
+        });
+      })}
+    </>}
     {steps.step === 2 && <>
       <h3>Guest details</h3>
       {lookup && <GuestPicker profiles={profiles} contact={guest} selected={d.guestId} separate={d.separateGuest}
@@ -280,7 +341,9 @@ export function ReservationDialog({ profiles = [], policy = defaultPolicy, tempo
     </>}
     {steps.step === 3 && <Review edit={steps.edit} sections={[
       ['Stay details', staySummary, closed],
-      ['Spaces', spaces, closed],
+      ['Spaces', <>{spaces}
+        {typeof assigned !== 'string' && <p>{assigned.map(l => assignmentLabel(l, rooms)).filter(Boolean).join(', ')}</p>}
+        {proposal && <p>Reassign on save · {proposal.label}</p>}</>, closed],
       ['Guest details', <>{[guest.name, guest.email, guest.phone].filter(Boolean).join(' · ')}
         {d.note.trim() && <p>Staff note · {d.note}</p>}</>],
     ]} />}

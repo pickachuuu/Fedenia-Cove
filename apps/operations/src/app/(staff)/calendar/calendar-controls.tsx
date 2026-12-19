@@ -14,7 +14,7 @@ import { useStore } from 'zustand';
 import { useReservationPreview } from '../../../features/reservations/reservation-preview';
 import { useState } from 'react';
 import { addDays, formatDate, isClosedBooking, type Reservation } from '../../../features/reservations/preview-data';
-import { accommodationFilters, allAccommodations, categoryFilters, daysInWeek, weekBeginning } from './availability-data';
+import { accommodationFilters, allAccommodations, categoryFilters, daysInWeek } from './availability-data';
 import styles from './calendar-layout.module.css';
 
 const weekFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
@@ -28,26 +28,28 @@ function WeekArrow({ next = false }: { next?: boolean }) {
   );
 }
 
-function WeekPicker({ weekStart, onWeekChange }: { weekStart: string; onWeekChange: (date: string) => void }) {
+function DatePicker({ date, daily, onChange }: { daily: boolean; date: string; onChange: (date: string) => void }) {
   const [isOpen, setOpen] = useState(false);
-  const weekEnd = addDays(weekStart, daysInWeek - 1);
-  const weekLabel = weekFormat.formatRange(new Date(weekStart), new Date(weekEnd)).replace(/[\u00a0\u2009\u202f]/g, ' ');
+  const weekEnd = addDays(date, daysInWeek - 1);
+  const period = daily ? 'day' : 'week';
+  const label = daily ? new Date(date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+    : weekFormat.formatRange(new Date(date), new Date(weekEnd)).replace(/[\u00a0\u2009\u202f]/g, ' ');
 
   return (
     <>
       <Popover isOpen={isOpen} onOpenChange={setOpen}>
-        <Button variant="outline" size="sm" className={styles.weekPicker} aria-label={`Choose week, ${weekLabel}`}>
-          {weekLabel}
+        <Button variant="outline" size="sm" className={styles.weekPicker} aria-label={`Choose ${period}, ${label}`}>
+          {label}
           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"
             strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
             <path d="m4 6 4 4 4-4" />
           </svg>
         </Button>
         <Popover.Content placement="bottom start">
-          <Popover.Dialog aria-label="Jump to week">
-            <Calendar aria-label="Choose a date to jump to its week" value={parseDate(weekStart)} firstDayOfWeek="mon"
+          <Popover.Dialog aria-label={`Jump to ${period}`}>
+            <Calendar aria-label={daily ? 'Choose a day' : 'Choose a date to jump to its week'} value={parseDate(date)} firstDayOfWeek="mon"
               onChange={(date) => {
-                onWeekChange(weekBeginning(date.toString()));
+                onChange(date.toString());
                 setOpen(false);
               }}>
               <Calendar.Header>
@@ -69,7 +71,7 @@ function WeekPicker({ weekStart, onWeekChange }: { weekStart: string; onWeekChan
           </Popover.Dialog>
         </Popover.Content>
       </Popover>
-      <span className="sr-only" aria-live="polite">Showing week of {weekLabel}</span>
+      <span className="sr-only" aria-live="polite">Showing {daily ? label : 'week of ' + label}</span>
     </>
   );
 }
@@ -171,27 +173,37 @@ function BookingFinder({ reservations, onSelect }: BookingLookup) {
   );
 }
 
-export function CalendarControls({ weekStart, propertyDate, accommodation, onWeekChange, onAccommodationChange, bookingLookup }: {
+export function CalendarControls({ day, weekStart, propertyDate, accommodation, onDateChange, onAccommodationChange, bookingLookup }: {
+  day?: string;
   weekStart: string;
   propertyDate: string;
   accommodation: string;
-  onWeekChange: (date: string) => void;
+  onDateChange: (date: string, daily: boolean) => void;
   onAccommodationChange: (value: string) => void;
   bookingLookup?: BookingLookup;
 }) {
+  const daily = !!day;
+  const date = day ?? weekStart;
+  const period = daily ? 'day' : 'week';
+  const step = daily ? 1 : daysInWeek;
+  const defaultDay = propertyDate >= weekStart && propertyDate < addDays(weekStart, daysInWeek) ? propertyDate : weekStart;
   return (
     <div className={styles.controls} role="group" aria-label="Calendar controls">
-      <div className={styles.navigation} role="group" aria-label="Week navigation">
+      <div className={styles.navigation} role="group" aria-label="Calendar navigation">
         <div className={styles.weekControls}>
-          <Button variant="outline" size="sm" isIconOnly aria-label="Previous week" onPress={() => onWeekChange(addDays(weekStart, -daysInWeek))}>
+          <Button variant="outline" size="sm" isIconOnly aria-label={`Previous ${period}`} onPress={() => onDateChange(addDays(date, -step), daily)}>
             <WeekArrow />
           </Button>
-          <WeekPicker weekStart={weekStart} onWeekChange={onWeekChange} />
-          <Button variant="outline" size="sm" isIconOnly aria-label="Next week" onPress={() => onWeekChange(addDays(weekStart, daysInWeek))}>
+          <DatePicker date={date} daily={daily} onChange={value => onDateChange(value, daily)} />
+          <Button variant="outline" size="sm" isIconOnly aria-label={`Next ${period}`} onPress={() => onDateChange(addDays(date, step), daily)}>
             <WeekArrow next />
           </Button>
         </div>
-        <Button variant="outline" size="sm" onPress={() => onWeekChange(weekBeginning(propertyDate))}>Today</Button>
+        <Button variant="outline" size="sm" onPress={() => onDateChange(propertyDate, daily)}>Today</Button>
+        <div className={styles.period} role="group" aria-label="Calendar view">
+          <Button size="sm" variant={daily ? 'primary' : 'outline'} aria-pressed={daily} onPress={() => onDateChange(day ?? defaultDay, true)}>Day</Button>
+          <Button size="sm" variant={daily ? 'outline' : 'primary'} aria-pressed={!daily} onPress={() => onDateChange(date, false)}>Week</Button>
+        </div>
       </div>
       <div className={styles.filters}>
         {bookingLookup ? <BookingFinder {...bookingLookup} /> : null}

@@ -16,7 +16,7 @@ for (const engine of (process.env.UI_BROWSERS || 'chromium').split(',')) {
           const message = sampleEmail(kind, '2027-03-02', crypto.randomUUID());
           await page.setContent(bookingEmailHtml(message, 'preview'), { timeout: 5000 });
           const result = await page.evaluate(() => ({
-            embedded: document.images[0]?.naturalWidth > 0,
+            embedded: document.images.length === 2 && [...document.images].every(image => image.naturalWidth > 0),
             width: document.documentElement.scrollWidth,
             reference: document.body.innerText.includes('SAMPLE-001'),
             title: document.querySelector('h1')?.textContent,
