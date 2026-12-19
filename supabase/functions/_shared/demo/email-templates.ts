@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { bookingCancellation, bookingUpdate, makeConfirmation, type Communication } from './communications.ts';
-import { accommodationSummary, addDays, depositSummary, formatArrivalTime, formatDate, formatMoney,
-  formatStayEvent, overnight, sampleReservations, type Reservation } from './preview-data.ts';
+import { emailCover } from './email-covers.ts';
+import { accommodationGroups, type AccommodationType, accommodationSummary, addDays, depositSummary, formatArrivalTime, formatDate, formatMoney,
+  formatStayEvent, nights, ratesFor, overnight, sampleReservations, type Reservation } from './preview-data.ts';
 
 export const scheduleKinds = ['pending', 'reminder', 'expired', 'upcoming', 'arrival', 'thanks', 'review'] as const;
 export type ScheduledKind = typeof scheduleKinds[number];
@@ -88,6 +89,7 @@ function content(kind: AdditionalKind, b: Reservation) {
 export function scheduledMessage(kind: ScheduledKind, b: Reservation, now: number): Communication {
   if (!b.guestId) throw new Error('Missing guest profile.');
   return {
+    rooms: b.wholeResort ? undefined : accommodationGroups(b.units),
     id: crypto.randomUUID(), guestId: b.guestId, reference: b.reference, kind, actor: 'System',
     origin: 'automatic', at: new Date(now).toISOString(), recipient: b.guest.email.trim(),
     status: z.email().safeParse(b.guest.email.trim()).success ? 'simulated' : 'skipped',
@@ -96,9 +98,20 @@ export function scheduledMessage(kind: ScheduledKind, b: Reservation, now: numbe
 }
 
 // Use only fictional fixtures. No guest input or payment identifiers from the browser.
-export function sampleEmail(kind: TemplateKind, day: string, id: string): Communication {
+export function sampleEmail(kind: TemplateKind, day: string, id: string, rooms: AccommodationType[] = []): Communication {
   const offset = kind === 'upcoming' ? 2 : kind === 'arrival' ? 1 : kind === 'thanks' || kind === 'review' ? -4 : 7;
   const b = { ...sampleReservations(addDays(day, offset))[0], guestId: 'sample' };
+  // Keep the fictional guest and use published overnight rates for the illustrated example.
+  const published = rooms.filter(room => emailCover(room)).sort((a,b) => a.id.localeCompare(b.id));
+  if (published.length) {
+    b.units = published.slice(0, 2).map(room => ({
+      type: room.id, name: room.name,
+      nightlyPrice: ratesFor(room).find(rate => rate.kind === 'overnight')?.price ?? room.nightlyPrice,
+    }));
+    b.total = b.units.reduce((sum, unit) => sum + unit.nightlyPrice, 0) * nights(b);
+    b.deposit = Math.round(b.total / 2);
+    b.deposits = [{ ...b.deposits[0], amount: b.deposit }];
+  }
   const base = makeConfirmation(b, 'Template test', 'manual', id);
   if (kind === 'confirmation') return base;
   if (kind === 'update') return { ...bookingUpdate(b, { ...b, partySize: 3 }, 'Template test')!, id };

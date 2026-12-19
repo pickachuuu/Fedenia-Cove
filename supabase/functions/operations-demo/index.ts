@@ -1,7 +1,9 @@
+import { emailMedia } from '../_shared/demo/email-media.ts';
+import { sweepPhotos } from '../_shared/demo/photo-storage.ts';
 import { z } from 'zod';
 import { templateKinds, scheduleKinds } from '../_shared/demo/email-templates.ts';
 import { testTemplate } from './template-test.ts';
-import { configuredMailbox, saveDeliveryResult, sendTestConfirmation } from './resend.ts';
+import { configuredMailbox, commitWithConfirmation } from '../_shared/demo/resend.ts';
 import { staffSnapshot } from '../_shared/demo/snapshot.ts';
 import { today } from '@internationalized/date';
 import { staffEndpoint, TeamError } from '../_shared/team.ts';
@@ -41,7 +43,7 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
     if (error || !data) throw new TeamError(503, 'Email settings are unavailable.');
     return data;
   }
-  const parsed = demoRequest.safeParse(body?.guestRequest ?? body?.inventoryRequest ?? body?.ratedRequest ?? body);
+  const parsed = demoRequest.safeParse(body?.unitRequest ?? body?.spaceRequest ?? body?.guestRequest ?? body?.inventoryRequest ?? body?.ratedRequest ?? body);
   if (!parsed.success) throw new TeamError(400, 'Check the details and try again.');
   const input = parsed.data;
   const change = 'change' in input ? input.change : undefined;
@@ -54,10 +56,12 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
     return data as Omit<DemoSnapshot, 'startDate'> | null;
   }
 
+  const savingPhotos = change?.kind === 'room' && change.photoIds !== undefined;
   async function save(version: number, action: string, changes: DemoData | { id?: string }) {
-    const { data, error } = await admin.rpc('save_operations_demo', {
+    const { data, error } = await admin.rpc(savingPhotos && action !== 'expire' && action !== 'seed' ? 'save_demo_space' : 'save_operations_demo', {
       ...ids, p_version: version, p_action: action, p_changes: changes,
     });
+    if (error?.code === '22023' && savingPhotos) throw new TeamError(400, 'Photo selection expired. Reopen the space and upload again.');
     if (error) throw error;
     return data === true;
   }
@@ -74,6 +78,7 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
   if (change && ['category', 'room', 'policy'].includes(change.kind) && !saved.policy) return { error: 'Install the resort settings migration before saving.' };
   if ('version' in input && input.version !== saved.version) return stale;
 
+  if (change && saved.rooms.some(room => !room.physical)) return { error: 'Physical inventory setup is in progress. Refresh shortly.' };
   const store = createWorkspace(startDate, actor, false);
   store.setState(saved);
   store.getState().expireHolds();
@@ -90,7 +95,7 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
 
   if (change) {
     // Older editors always sent "room" on edit, even for villas and cottages.
-    if (change.kind === 'room' && change.id && !body?.guestRequest && !body?.inventoryRequest) {
+    if (change.kind === 'room' && change.id && !body?.unitRequest && !body?.spaceRequest && !body?.guestRequest && !body?.inventoryRequest) {
       const current = saved.rooms.find(item => item.id === change.id);
       if (current) change.category = categoryId(current);
     }
@@ -99,11 +104,7 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
     if (result.error) return { error: result.error };
     const { rooms, reservations, notifications, guests, notes, communications } = store.getState();
     // Only attempt a newly generated email. Loading a workspace never sends its history.
-    const pending = bookingKey && communications.find(item => item.status === 'simulated' && !before.communications.includes(item));
-    if (pending) {
-      pending.status = 'pending';
-      pending.testRecipient = testMailbox;
-    }
+    const message = communications.find(item => !before.communications.includes(item));
     const changes = change.kind === 'read-notifications' ? { id: change.id } : {
       guests: guests.filter(item => !saved.guests.includes(item)),
       notes: notes.filter(item => !saved.notes.includes(item)),
@@ -115,21 +116,15 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
       notifications: notifications.filter((item) => !saved.notifications.includes(item)),
     };
     // The policy RPC writes the catalog and inventory together under one property lock.
-    if (!await save(saved.version, 'policy' in changes ? 'policy' : change.kind, changes)) return stale;
+    const { committed, resultSaved } = await commitWithConfirmation(message, bookingKey, testMailbox,
+      () => save(saved.version, 'policy' in changes ? 'policy' : change.kind, changes),
+      (id, outcome) => admin.rpc('finish_demo_confirmation', {
+        p_property_id: propertyId, p_id: id, p_result: outcome,
+      }), fetch, emailMedia(admin, propertyId, rooms));
+    if (!committed) return stale;
+    if (savingPhotos) await sweepPhotos(admin, propertyId);
     if (change.kind !== 'read-notifications') saved.version++;
-    // Commit the reservation first. A failed or stale save must never trigger an email.
-    if (pending) {
-      const outcome = await sendTestConfirmation(pending, bookingKey, testMailbox);
-      const savedResult = await saveDeliveryResult(() => admin.rpc('finish_demo_confirmation', {
-        p_property_id: propertyId, p_id: pending.id, p_result: outcome,
-      }));
-      if (!savedResult) {
-        console.error('Booking email status not saved', { id: pending.id });
-      } else {
-        Object.assign(pending, outcome);
-        saved.version++;
-      }
-    }
+    if (resultSaved) saved.version++;
   }
 
   const snapshot = staffSnapshot(store.getState(), saved.version, permissions);

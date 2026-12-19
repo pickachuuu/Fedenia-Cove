@@ -1,10 +1,11 @@
 import type { TemplateKind } from './email-templates.ts';
 import { z } from 'zod';
 import {
-  accommodationSummary, amountReceived, formatArrivalTime, formatDate, formatMoney, overnight, type Reservation,
+  accommodationGroups, accommodationSummary, amountReceived, formatArrivalTime, formatDate, formatMoney, overnight, type Reservation,
 } from './preview-data.ts';
 
 export type Communication = {
+  rooms?: ReturnType<typeof accommodationGroups>;
   id: string;
   guestId: string;
   reference: string;
@@ -51,6 +52,7 @@ export function confirmationContent(reservation: Reservation, changes?: string[]
   const paid = amountReceived(reservation);
   const details = stayDetails(reservation);
   return {
+    rooms: reservation.wholeResort ? undefined : accommodationGroups(reservation.units),
     recipient: guest.email.trim(),
     subject: (changes ? 'Booking update' : 'Booking confirmation') + ' · ' + reference,
     body: [
@@ -96,7 +98,7 @@ export function bookingCancellation(reservation: Reservation, actor: string): Co
       ].join('\n'),
       'If you have questions about this cancellation, please contact Fedenia Cove and include your booking reference.',
     ].join('\n\n');
-    return { ...attempt, body, status: address.safeParse(recipient).success ? 'simulated' : 'skipped' };
+    return { ...attempt, rooms: reservation.wholeResort ? undefined : accommodationGroups(reservation.units), body, status: address.safeParse(recipient).success ? 'simulated' : 'skipped' };
   } catch {
     return { ...attempt, status: 'failed', body: 'Could not generate the cancellation preview.' };
   }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { saveDeliveryResult, sendTestConfirmation } from './resend.ts';
+import { saveDeliveryResult, sendTestConfirmation } from '../_shared/demo/resend.ts';
 import { bookingEmailHtml } from '../_shared/demo/booking-email.ts';
 
 const testMailbox = 'tester@example.test';

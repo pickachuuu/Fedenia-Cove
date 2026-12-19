@@ -14,7 +14,10 @@ test('Edge handlers → PostgreSQL → simulated provider → signed delivery re
   const user=crypto.randomUUID();
   await pool.query('insert into auth.users(id) values ($1)',[user]);
   await pool.query("insert into staff_memberships(property_id,user_id,role,is_active) values ($1,$2,'reservations_staff',true)",[property,user]);
-  const permitted = new Set(['read_operations_demo','save_operations_demo','staff_role_for_member',
+  const admin=crypto.randomUUID();
+  await pool.query('insert into auth.users(id) values ($1)',[admin]);
+  await pool.query("insert into staff_memberships(property_id,user_id,role,is_active) values ($1,$2,'resort_admin',true)",[property,admin]);
+  const permitted = new Set(['demo_space_photo','demo_photo_cleanup','save_demo_space','read_operations_demo','save_operations_demo','staff_role_for_member',
     'finish_demo_confirmation','demo_email_candidates','claim_demo_email','record_booking_delivery']);
   const errors=[];
   let loseResult = true;
@@ -25,6 +28,7 @@ test('Edge handlers → PostgreSQL → simulated provider → signed delivery re
       res.end(JSON.stringify(out));
     };
     if(path==='/auth/v1/user'){
+      if(req.headers.authorization==='Bearer qa-admin') return reply({id:admin,email_confirmed_at:new Date().toISOString(),email:'admin@example.test'});
       if(req.headers.authorization!=='Bearer qa-session') return reply({message:'Expired'},401);
       return reply({id:user,email_confirmed_at:new Date().toISOString(),email:'staff@example.test'});
     }
@@ -55,6 +59,7 @@ test('Edge handlers → PostgreSQL → simulated provider → signed delivery re
       const membership=fn==='staff_role_for_member';
       const sql=(membership?'select * from ':'select ')+'public.'+fn+'('+placeholders.join(',')+')';
       const {rows}=await client.query(sql,Object.values(args));
+      if (fn==='demo_photo_cleanup') return reply(rows.map(row=>row[fn]));
       return reply(membership ? rows : rows[0][fn]);
     } catch(e) {
       errors.push(e.message);

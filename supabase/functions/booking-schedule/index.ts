@@ -1,8 +1,10 @@
+import { emailMedia, mailRooms } from '../_shared/demo/email-media.ts';
+import { guestCatalog } from '../_shared/demo/guest-catalog.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import { timingSafeEqual } from 'node:crypto';
 import { dueEmails, scheduledMessage } from '../_shared/demo/email-templates.ts';
 import type { Reservation } from '../_shared/demo/preview-data.ts';
-import { configuredMailbox, saveDeliveryResult, sendTestConfirmation } from '../operations-demo/resend.ts';
+import { configuredMailbox, saveDeliveryResult, sendTestConfirmation } from '../_shared/demo/resend.ts';
 
 Deno.serve(async req => {
   const secret = Deno.env.get('BOOKING_SCHEDULE_KEY');
@@ -23,6 +25,7 @@ Deno.serve(async req => {
   const args = { p_property_id: property };
   const { data, error } = await admin.rpc('demo_email_candidates', args);
   if (error) return new Response(null, { status: 503 });
+  let media: ReturnType<typeof emailMedia> | undefined;
   let processed = 0;
   let errors = 0;
   for (const { booking, excluded } of data as { booking: Reservation; excluded: string[] }[]) {
@@ -41,7 +44,10 @@ Deno.serve(async req => {
       if (!claimed.data) continue;
       processed++;
       if (message.status === 'skipped') continue;
-      const outcome = await sendTestConfirmation(message, apiKey, mailbox);
+      if (!media && message.rooms?.some(room => guestCatalog.has(room.id))) {
+        media = emailMedia(admin, property, await mailRooms(admin, property));
+      }
+      const outcome = await sendTestConfirmation(message, apiKey, mailbox, fetch, media);
       const saved = await saveDeliveryResult(() => admin.rpc('finish_demo_confirmation', {
         ...args, p_id: message.id, p_result: outcome,
       }));
