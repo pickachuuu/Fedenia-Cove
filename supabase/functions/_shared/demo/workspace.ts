@@ -1,3 +1,4 @@
+import { assignLines, checkInProblem, migrateInventory, type Choices, type Move } from './physical.ts';
 import { makeConfirmation, type Communication } from './communications.ts';
 import type { GuestNote, GuestProfile } from './preview-data.ts';
 import { sampleRooms } from './room-inventory.ts';
@@ -12,7 +13,7 @@ import {
   type Activity, type ActivityChange, type Guest, type Quantities, type Reservation, type ReservationException, type Stay, type StayAction, type WholeResortTerms,
 } from './preview-data.ts';
 
-export type ReservationDraft = Stay & { guest: Guest; guestId?: string; separateGuest?: boolean; note?: string; partySize: number; quantities: Quantities; expectedArrivalMinutes?: number; wholeResort?: WholeResortTerms };
+export type ReservationDraft = Stay & { choices?: Choices; move?: Move; guest: Guest; guestId?: string; separateGuest?: boolean; note?: string; partySize: number; quantities: Quantities; expectedArrivalMinutes?: number; wholeResort?: WholeResortTerms };
 export type CheckoutPayment = { amount: number; reference: string };
 export type WorkspaceState = {
   actor: string;
@@ -70,6 +71,9 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
         const existing = state.reservations.find((item) => item.reference === reference);
         if (!existing) return state;
         const reservation = change(existing);
+        if (existing.source === 'website' && existing.status === 'pending' && reservation.status === 'confirmed') {
+          reservation.emailScheduleStartedAt = reservation.activity[0].at;
+        }
         return {
           reservations: state.reservations.map((item) => item === existing ? reservation : item),
           notifications: event ? [reservationNotification(reservation, event), ...state.notifications] : state.notifications,
@@ -194,12 +198,12 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
         communications.push(makeConfirmation(booking, 'Preview', 'manual', crypto.randomUUID()));
       }
     }
+    const inventory = migrateInventory(preview ? sampleRooms(startDate) : [], examples);
     return {
       actor, guests, notes, communications,
       startDate,
       policy: defaultPolicy,
-      reservations: examples,
-      rooms: preview ? sampleRooms(startDate) : [],
+      ...inventory,
       notifications: preview ? sampleReservationNotifications(examples) : [],
       markNotificationsRead(id) {
         set(({ notifications }) => ({
@@ -207,7 +211,7 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
         }));
       },
       expireHolds,
-      createReservation({ guest, guestId, note, arrival, departure, schedule, partySize, quantities, expectedArrivalMinutes, wholeResort }) {
+      createReservation({ choices, guest, guestId, note, arrival, departure, schedule, partySize, quantities, expectedArrivalMinutes, wholeResort }) {
         expireHolds();
         const { reservations } = get();
         if (!guest.name) return { error: 'Enter the lead guest’s name.' };
@@ -216,12 +220,14 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
         if ('error' in quote) return { error: quote.error };
 
         if (guestId && !get().guests.some(item => item.id === guestId)) return { error: 'Guest profile unavailable.' };
+        const units = assignLines(quote.units, { arrival, departure, schedule }, get().rooms, reservations, undefined, choices, true);
+        if (typeof units === 'string') return { error: units };
         const id = guestId ?? crypto.randomUUID();
         const reference = `SAMPLE-${String(reservations.length + 1).padStart(3, '0')}`;
         const status = quote.wholeResort && quote.deposit === 0 ? 'confirmed' : 'pending';
         const activity = entry('Reservation created');
         const reservation: Reservation = {
-          ...quote, reference, guest, guestId: id, emailScheduleStartedAt: activity.at, source: 'staff', arrival, departure, schedule, expectedArrivalMinutes, partySize, status,
+          ...quote, units, reference, guest, guestId: id, emailScheduleStartedAt: activity.at, source: 'staff', arrival, departure, schedule, expectedArrivalMinutes, partySize, status,
           holdUntil: status === 'pending' ? quote.holdUntil : undefined,
           deposits: [], activity: [activity],
         };
@@ -248,8 +254,10 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
           return 'This reservation’s stay cannot be edited.';
         }
 
-        if (reservation.checkedInAt && arrival !== reservation.arrival && arrival > startDate) {
-          return 'Undo check-in before moving arrival to a future date.';
+        if (reservation.checkedInAt && stayChanged && (arrival !== reservation.arrival || !!reservation.wholeResort !== !!wholeResort ||
+            !wholeResort && (Object.keys(quantities).some(id => (quantities[id] ?? 0) !== reservation.units.filter(u => u.type === id).length) ||
+              reservation.units.some(u => !quantities[u.type])))) {
+          return 'Occupied rooms cannot be reassigned.';
         }
 
         let updated = reservation;
@@ -258,7 +266,9 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
           const quote = quoteStay(draft, partySize, quantities, reservations, reservation, wholeResort, get().rooms, get().policy);
           if ('error' in quote) return quote.error;
           const status = reservation.status === 'pending' && amountReceived(reservation) >= quote.deposit ? 'confirmed' : reservation.status;
-          updated = { ...reservation, ...quote, arrival, departure, schedule, partySize, status,
+          const units = assignLines(quote.units, draft, get().rooms, reservations, reservation, draft.choices, true);
+          if (typeof units === 'string') return units;
+          updated = { ...reservation, ...quote, units, arrival, departure, schedule, partySize, status,
             wholeResort: quote.wholeResort, holdUntil: status === 'pending' ? quote.holdUntil : undefined };
           const changes = stayActivityChanges(reservation, updated);
           if (status !== reservation.status) changes.push(bookingStatusChange(reservation.status, status));
@@ -304,6 +314,10 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
         }
 
         const checkingIn = action === 'check-in';
+        if (checkingIn) {
+          const problem = checkInProblem(reservation, get().rooms, get().reservations);
+          if (problem) return problem;
+        }
         const activity = entry(checkingIn ? 'Guest checked in' : 'Guest checked out', [{
           label: 'Stay status', previous: stayStatusLabel(reservation), value: checkingIn ? 'Checked in' : 'Checked out',
         }]);

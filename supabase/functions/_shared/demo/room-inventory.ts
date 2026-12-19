@@ -11,7 +11,7 @@ export function sampleRooms(today: string): AccommodationType[] {
     'couples-room-5': { id: 'plumbing', units: 1, kind: 'out', reason: 'Bathroom repairs',
       arrival: today, departure: addDays(today, 4) },
     'cottage-4': { id: 'deck', units: 1, kind: 'maintenance', reason: 'Deck inspection',
-      arrival: addDays(today, 2), departure: addDays(today, 3) },
+      arrival: addDays(today, 7), departure: addDays(today, 8) },
   };
   return accommodationTypes.map((room) => ({ ...room, blocks: examples[room.id] ? [examples[room.id]] : [] }));
 }

@@ -1,3 +1,5 @@
+import { blockStart, blockEnd, freeUnits } from './physical.ts';
+export * from './physical.ts';
 import { defaultPolicy, resortSchedule, type ResortPolicy, begins, dayMinute, duration, ends, matchesRate, overnight, rateLabels, ratesFor, sameSchedule, validSchedule, type Rate, type Schedule } from './rates.ts';
 export * from './rates.ts';
 export * from './catalog.ts';
@@ -25,13 +27,25 @@ export const accommodationTypes = [
     }))),
 ] as const;
 
+export type PhysicalUnit = { id: string; name: string; archived?: boolean };
+export type Assignment = {
+  unitId: string; name: string; source: 'auto' | 'manual' | 'migration'; locked: boolean;
+  from: number; until: number;
+};
 export type RoomBlock = Stay & {
+  unitId?: string;
+  startMinute?: number;
+  endMinute?: number;
+  releasedAt?: string;
+  releasedBy?: string;
   id: string;
   units: number;
   kind: 'maintenance' | 'out';
   reason: string;
 };
 export type AccommodationType = {
+  physical?: PhysicalUnit[];
+  photoIds?: string[];
   category?: string;
   facility?: boolean;
   id: string;
@@ -82,7 +96,7 @@ export const offlineDepositMessage = 'Offline deposit recorded';
 export const offlinePaymentMessage = 'Offline payment recorded';
 export const sampleLoadedMessage = 'Example reservation loaded';
 
-type Unit = { cleaning?: number; ratePrice?: number; type: AccommodationId; name: string; nightlyPrice: number };
+export type Unit = { lineId?: string; assignment?: Assignment; cleaning?: number; ratePrice?: number; type: AccommodationId; name: string; nightlyPrice: number };
 export type WholeResortTerms = { total: number; deposit: number; holdUntil?: string };
 type Quote = WholeResortTerms & { units: Unit[]; wholeResort?: true };
 
@@ -304,7 +318,7 @@ export function peakCommitments(type: AccommodationType, stay: Stay, reservation
     const units = booking.units.filter(unit => unit.type === type.id);
     reserve(begins(booking), ends(booking) + (units[0]?.cleaning ?? 0), booking.wholeResort ? type.capacity : units.length);
   }
-  for (const block of type.blocks ?? []) reserve(dayMinute(block.arrival), dayMinute(block.departure), block.units);
+  for (const block of type.blocks ?? []) reserve(blockStart(block), blockEnd(block), block.units);
   let occupied = 0;
   let peak = 0;
   for (const time of [...changes.keys()].sort((a, b) => a - b)) {
@@ -316,6 +330,8 @@ export function peakCommitments(type: AccommodationType, stay: Stay, reservation
 
 export function availableUnits(type: AccommodationType, stay: Stay, reservations: Reservation[], editingReference?: string, fullDay = false) {
   if (fullDay ? stay.arrival >= stay.departure : !validSchedule(stay)) return 0;
+  if (type.physical) return freeUnits(type, fullDay ? dayMinute(stay.arrival) : begins(stay),
+    fullDay ? dayMinute(stay.departure) : ends(stay) + (type.cleaning ?? 0), reservations, editingReference).length;
   return Math.max(0, type.capacity - peakCommitments(type, stay, reservations, editingReference, fullDay));
 }
 
@@ -346,7 +362,7 @@ export function exclusiveProblem(stay: Stay, guests: number, rooms: readonly Acc
   if (!limit) return 'No overnight accommodation is configured.';
   if (guests > limit) return `This package allows up to ${limit} guests.`;
   const closed = rooms.find(room => room.blocks?.some(block =>
-    dayMinute(block.arrival) < ends(stay) + (room.cleaning ?? 0) && dayMinute(block.departure) > begins(stay)));
+    blockEnd(block) > blockStart(block) && blockStart(block) < ends(stay) + (room.cleaning ?? 0) && blockEnd(block) > begins(stay)));
   if (closed) return compactAccommodationName(closed.name) + ' is closed during this period.';
   const conflict = wholeResortConflict(stay, reservations, editing?.reference, rooms);
   if (conflict) return `Unavailable on ${formatDate(conflict)} due to a booking, hold or cleaning time.`;

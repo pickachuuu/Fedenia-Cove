@@ -56,7 +56,11 @@ export function staffEndpoint(handler: StaffHandler) {
       if (!membership) throw new TeamError(403, 'Active staff access is required.');
       const { permissions } = membership;
 
-      return Response.json(await handler(request, { admin, propertyId, actorId: user.id, role: membership.role, actor: user.email ?? user.id, permissions }), { headers });
+      const result = await handler(request, { admin, propertyId, actorId: user.id, role: membership.role, actor: user.email ?? user.id, permissions });
+      if (result instanceof Blob) {
+        return new Response(result, { headers: { ...headers, 'Content-Type': 'application/octet-stream' } });
+      }
+      return Response.json(result, { headers });
     } catch (error) {
       if (error instanceof TeamError) {
         return Response.json({ error: error.message }, { status: error.status, headers });

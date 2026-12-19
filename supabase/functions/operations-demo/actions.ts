@@ -1,7 +1,8 @@
+import { activeUnits, activeBooking, blockStart, blockEnd, commitments, freeUnits, inventoryNames, localMinute, moveBooking, suggestMove, begins, ends } from '../_shared/demo/preview-data.ts';
 import { bookingCancellation, bookingUpdate, makeConfirmation, confirmationError } from '../_shared/demo/communications.ts';
 import { sameContact } from '../_shared/demo/preview-data.ts';
 import type { DemoChange } from '../_shared/demo/commands.ts';
-import { categoriesFor, changeCategory, applyPolicy, availableUnits } from '../_shared/demo/preview-data.ts';
+import { categoriesFor, changeCategory, applyPolicy } from '../_shared/demo/preview-data.ts';
 import { validateRoom } from '../_shared/demo/room-inventory.ts';
 import { canPerformReservationAction } from '../_shared/demo/reservation-permissions.ts';
 import type { createWorkspace } from '../_shared/demo/workspace.ts';
@@ -26,7 +27,9 @@ export function allowed(change: DemoChange, role: string, permissions: readonly 
       return role === 'resort_admin' && permissions.includes('accommodations.view');
     case 'read-notifications':
       return permissions.includes('reservations.view');
+    case 'assign': return canPerformReservationAction(permissions, 'edit');
     case 'create':
+      if (change.draft.move && !has('reservations.edit')) return false;
       return has('reservations.view') && has('reservations.create') && (!change.draft.guestId || has('guests.view'))
         && (!change.draft.note || (has('reservations.notes.view') && has('reservations.notes.manage')));
     default:
@@ -51,9 +54,30 @@ function editRoom(store: Workspace, change: RoomChange) {
     }
     if (room?.rates && !change.rates) return 'Refresh the app before editing this accommodation.';
     const rates = change.rates;
-    const updated = applyPolicy({ ...room, customHours: change.customHours, customCleaning: change.customCleaning,
+    const updated = applyPolicy({ ...room, ...(change.photoIds ? { photoIds: change.photoIds } : {}), customHours: change.customHours, customCleaning: change.customCleaning,
       minimumNights: change.minimumNights ?? 1, category: selected.id, facility: selected.facility, id: room?.id ?? crypto.randomUUID(), name, capacity, occupancy,
       rates, cleaning: change.cleaning ?? 0, nightlyPrice: rates ? rates.find(rate => rate.kind === 'overnight')?.price ?? 0 : nightlyPrice }, store.getState().policy);
+    if (capacity > 999) return 'Use up to 999 units.';
+    const previous = room?.physical ?? [];
+    if (previous.length && !change.physical && capacity < room!.capacity) return 'Manage individual units to change capacity.';
+    const extra = capacity - (room?.physical ? room.capacity : 0);
+    const generated = inventoryNames(name, previous.length + extra).slice(previous.length);
+    const input = change.physical ?? [...previous, ...generated.map(name => ({ name, id: undefined, archived: false }))];
+    const ids = new Set(input.map(u => u.id).filter(Boolean));
+    if (previous.some(u => !ids.has(u.id)) || input.some(u => u.id && !previous.some(old => old.id === u.id)) ||
+        ids.size !== input.filter(u => u.id).length) return 'Refresh the list of rooms before saving.';
+    const names = new Set(rooms.filter(r => r !== room).flatMap(r => r.physical?.map(u => u.name.toLowerCase()) ?? []));
+    updated.physical = input.map(u => ({ ...u, name: u.name.trim().replace(/\s+/g, ' '), id: u.id ?? crypto.randomUUID() }));
+    updated.capacity = activeUnits(updated).length;
+    if (updated.capacity !== capacity) return 'Check the number of active units.';
+    for (const u of updated.physical) {
+      if (!u.name || names.has(u.name.toLowerCase())) return 'Give every unit a unique name.';
+      names.add(u.name.toLowerCase());
+      if (u.archived && room && !previous.find(p => p.id === u.id)?.archived &&
+          (commitments(room, u.id, reservations).some(c => c.end > localMinute()) ||
+          reservations.some(r => activeBooking(r) && r.checkedInAt && !r.checkedOutAt && r.units.some(l => l.assignment?.unitId === u.id))))
+        return u.name + ' has an active or upcoming commitment.';
+    }
     const error = validateRoom(updated, rooms, reservations, startDate);
     if (error) return error;
     store.setState({ policy: change.newCategory ? { ...policy, categories } : policy, rooms: room ? rooms.map((item) => item === room ? updated : item) : [updated, ...rooms] });
@@ -63,12 +87,20 @@ function editRoom(store: Workspace, change: RoomChange) {
   let blocks = room.blocks ?? [];
   if (change.kind === 'block') {
     const block = change.block;
-    if (block.arrival < startDate || block.departure <= block.arrival) return 'Choose valid closure dates.';
-    if (block.units > availableUnits(room, block, reservations, undefined, true)) return 'There are too few free units for this block.';
-    blocks = [...blocks, { ...block, id: crypto.randomUUID() }];
+    const start = blockStart(block), end = blockEnd(block);
+    if (block.arrival < startDate || end <= localMinute() || start >= end || !block.reason.trim()) return 'Choose a valid closure period and reason.';
+    const available = freeUnits(room, start, end, reservations);
+    const ids = block.unitIds ?? available.slice(0, block.units).map(u => u.id);
+    if (ids.length !== block.units || new Set(ids).size !== ids.length || ids.some(id => !available.some(u => u.id === id)))
+      return 'There are too few free units for this block.';
+    if (start <= localMinute() && reservations.some(r => r.checkedInAt && !r.checkedOutAt && r.units.some(u => u.assignment && ids.includes(u.assignment.unitId))))
+      return 'Check out the guest before closing the room.';
+    const { unitIds: _, ...details } = block;
+    blocks = [...blocks, ...ids.map(unitId => ({ ...details, unitId, units: 1, id: crypto.randomUUID() }))];
   } else {
-    if (!blocks.some((block) => block.id === change.blockId && block.departure > startDate)) return 'Block no longer active.';
-    blocks = blocks.filter((block) => block.id !== change.blockId);
+    const existing = blocks.find(b => b.id === change.blockId);
+    if (!existing || existing.releasedAt || blockEnd(existing) <= localMinute()) return 'Block no longer active.';
+    blocks = blocks.map(b => b !== existing ? b : { ...b, releasedAt: new Date().toISOString(), releasedBy: store.getState().actor });
   }
   store.setState({ rooms: rooms.map((item) => item === room ? { ...room, blocks } : item) });
 }
@@ -79,7 +111,30 @@ export function applyChange(store: Workspace, change: DemoChange, canSearch = tr
     && before.guests.some(item => sameContact(item, change.draft.guest))) {
     return { error: 'Select the matching guest or create a separate profile.' };
   }
+  if (change.kind === 'edit' && (change.draft.move || Object.keys(change.draft.choices ?? {}).length))
+    return { error: 'Use Change room to reassign an existing stay.' };
+  if (change.kind === 'assign' || change.kind === 'create' && change.draft.move) {
+    const move = change.kind === 'assign' ? change.move : change.draft.move!;
+    const original = before.reservations.find(r => r.reference === move.reference);
+    if (!original) return { error: 'Reservation unavailable.' };
+    if (change.kind === 'create') {
+      const line = original.units.find(l => l.lineId === move.lineId);
+      const room = before.rooms.find(r => r.id === line?.type);
+      const stay = change.draft;
+      if (!room || stay.wholeResort) return { error: 'Review the proposed move.' };
+      const start = begins(stay), end = ends(stay) + (room.cleaning ?? 0);
+      const proposal = suggestMove(room, start, end, before.reservations);
+      if (!proposal || proposal.reference !== move.reference || proposal.lineId !== move.lineId || proposal.target !== move.target ||
+          stay.quantities[room.id] !== freeUnits(room, start, end, before.reservations).length + 1)
+        return { error: 'Availability changed. Review the proposed move.' };
+    }
+    const moved = moveBooking(original, move, before.rooms, before.reservations, before.actor, change.kind === 'create');
+    if (typeof moved === 'string') return { error: moved };
+    store.setState({ reservations: before.reservations.map(r => r === original ? moved : r) });
+    if (change.kind === 'assign') return {};
+  }
   const result = applyCommand(store, change);
+  if (result.error && change.kind === 'create' && change.draft.move) store.setState(before);
   if (result.error || !['create', 'edit', 'payment', 'cancel'].includes(change.kind)) return result;
   const reference = result.reference ?? ('reference' in change ? change.reference : undefined);
   const booking = store.getState().reservations.find(item => item.reference === reference);
@@ -105,6 +160,7 @@ export function applyChange(store: Workspace, change: DemoChange, canSearch = tr
 function applyCommand(store: Workspace, change: DemoChange): { error?: string; reference?: string } {
   const state = store.getState();
   switch (change.kind) {
+    case 'assign': return { error: 'Review this assignment.' };
     case 'guest-edit': {
       const profile = state.guests.find(item => item.id === change.id);
       if (!profile) return { error: 'Guest profile unavailable.' };

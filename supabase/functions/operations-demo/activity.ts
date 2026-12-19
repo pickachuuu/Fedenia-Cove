@@ -1,7 +1,7 @@
 import type { ActivityEvent } from '../_shared/activity.ts';
 import type { DemoChange } from '../_shared/demo/commands.ts';
 import type { WorkspaceState } from '../_shared/demo/workspace.ts';
-import { accommodationSummary, categoriesFor, categoryId, formatArrivalTime, formatMoney, ratesFor, rateLabels, scheduleLabel, type AccommodationType } from '../_shared/demo/preview-data.ts';
+import { assignmentLabel, blockStart, blockEnd, unitName, accommodationSummary, categoriesFor, categoryId, formatArrivalTime, formatMoney, ratesFor, rateLabels, scheduleLabel, type AccommodationType } from '../_shared/demo/preview-data.ts';
 
 const actions = {
   create: 'Created reservation', edit: 'Updated reservation', 'check-in': 'Checked guest in',
@@ -54,19 +54,35 @@ export function describeChange(change: DemoChange, before: WorkspaceState, after
         categoriesFor(state.policy).find(item => item.id === categoryId(room))?.name;
       return [{ module: 'spaces', action: old ? 'Updated space' : 'Created space', target: space.name, details: [
         ...difference('Name', old?.name, space.name), ...difference('Units', old?.capacity, space.capacity),
+        ...difference('Unit names', old?.physical?.map(u => u.name + (u.archived ? ' (archived)' : '')).join(', '),
+          space.physical?.map(u => u.name + (u.archived ? ' (archived)' : '')).join(', ')),
         ...difference('Guests', old?.occupancy, space.occupancy), ...difference('Rates', rates(old), rates(space)),
         ...difference('Category', old && category(before, old), category(after, space)),
         ...difference('Cleaning minutes', old?.cleaning, space.cleaning),
+        ...((old?.photoIds ?? []).join() !== (space.photoIds ?? []).join() ? [
+          'Photos · ' + (old?.photoIds?.length ?? 0) + ' → ' + (space.photoIds?.length ?? 0) +
+          (old?.photoIds?.[0] !== space.photoIds?.[0] ? ' · Cover changed' : ' · Gallery updated'),
+        ] : []),
         ...difference('Minimum nights', old?.minimumNights, space.minimumNights),
         ...(change.newCategory ? ['Created category · ' + change.newCategory.name] : []),
       ] }];
+    }
+    case 'assign': {
+      const r = after.reservations.find(r => r.reference === change.move.reference)!;
+      const moved = r.activity[0].changes![0];
+      return [{ module: 'reservations', action: 'Reassigned room', target: r.reference,
+        details: [moved.previous + ' → ' + moved.value, change.move.reason] }];
     }
     case 'block':
     case 'release': {
       const space = before.rooms.find(item => item.id === change.id)!;
       const block = change.kind === 'block' ? change.block : space.blocks?.find(item => item.id === change.blockId);
+      const affected = change.kind === 'block' ? after.rooms.find(r => r.id === space.id)!.blocks!.slice(-change.block.units) :
+        space.blocks!.filter(b => b.id === change.blockId);
       return [{ module: 'spaces', action: change.kind === 'block' ? 'Closed units' : 'Reopened units', target: space.name,
-        details: block ? [block.arrival + ' to ' + block.departure, 'Units · ' + block.units, block.reason] : [] }];
+        details: block ? [block.arrival + ' to ' + block.departure, 'Units · ' + block.units, block.reason,
+          ...affected.map(b => (unitName(space,b.unitId) ?? space.name) + ' · ' +
+            [blockStart(b), blockEnd(b)].map(m => new Date(m*60000).toISOString().slice(0,16).replace('T',' ')).join(' – '))] : [] }];
     }
     default: {
       const booking = change.kind === 'create' ? after.reservations[0] : after.reservations.find(item => item.reference === change.reference);
@@ -74,11 +90,14 @@ export function describeChange(change: DemoChange, before: WorkspaceState, after
       const target = booking.reference;
       const old = before.reservations.find(item => item.reference === target);
       if (old === booking) return [];
-      const events: ActivityEvent[] = [];
+      const events: ActivityEvent[] = change.kind === 'create' && change.draft.move ?
+        describeChange({ kind:'assign', move:change.draft.move }, before, after) : [];
       if (change.kind !== 'payment') {
         const details = [
           ...difference('Arrival', old?.arrival, booking.arrival), ...difference('Departure', old?.departure, booking.departure),
           ...difference('Spaces', old && accommodationSummary(old), accommodationSummary(booking)),
+          ...difference('Assigned rooms', old?.units.map(l => assignmentLabel(l,before.rooms)).join(', '),
+            booking.units.map(l => assignmentLabel(l,after.rooms)).join(', ')),
           ...difference('Schedule', old && scheduleLabel(old), scheduleLabel(booking)),
           ...difference('Expected arrival', old?.expectedArrivalMinutes == null ? undefined : formatArrivalTime(old.expectedArrivalMinutes),
             booking.expectedArrivalMinutes == null ? undefined : formatArrivalTime(booking.expectedArrivalMinutes)),

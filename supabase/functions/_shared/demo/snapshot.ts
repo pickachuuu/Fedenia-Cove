@@ -16,8 +16,8 @@ export function staffSnapshot(state: WorkspaceState, version: number, permission
       : bookings && permissions.includes('reservations.notes.view')),
     communications: bookings && permissions.includes('communications.view') ? communications : [],
     notifications: bookings ? notifications : [],
-    reservations: bookings ? reservations : !inventory ? [] : reservations.map(({ reference, status, arrival, departure, schedule, units, wholeResort }) => ({
-      reference, status, arrival, departure, schedule, wholeResort,
+    reservations: bookings ? reservations : !inventory ? [] : reservations.map(({ reference, status, arrival, departure, schedule, units, checkedInAt, checkedOutAt, wholeResort }) => ({
+      reference, status, arrival, departure, schedule, checkedInAt, checkedOutAt, wholeResort,
       units: units.map(unit => ({ ...unit, nightlyPrice: 0, ratePrice: 0 })),
       guest: { name: 'Reserved', email: '', phone: '' },
       partySize: 0, total: 0, deposit: 0, deposits: [], activity: [], source: 'staff',
