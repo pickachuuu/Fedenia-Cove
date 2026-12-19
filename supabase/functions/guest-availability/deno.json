@@ -1,0 +1,5 @@
+{
+  "imports": {
+    "@internationalized/date": "npm:@internationalized/date@3.12.4"
+  }
+}

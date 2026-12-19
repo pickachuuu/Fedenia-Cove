@@ -21,3 +21,15 @@ verify_jwt = false
 [auth.email.template.recovery]
 subject = "Your Fedenia Cove Operations reset code"
 content_path = "./supabase/templates/staff-recovery.html"
+
+[functions.guest-availability]
+# Anonymous, read-only projection of the demo booking catalog.
+verify_jwt = false
+
+[functions.guest-checkout]
+# Only the local Astro preview server holds DEMO_CHECKOUT_KEY.
+verify_jwt = false
+
+[functions.guest-photo]
+# Anonymous reads require an attached photo on a listed overnight room.
+verify_jwt = false
