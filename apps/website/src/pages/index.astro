@@ -9,7 +9,7 @@ import poolAtNight from '../assets/santorini-pool-at-night.webp';
 import stayInterior from '../assets/stay-interior.webp';
 import stayTerrace from '../assets/stay-terrace.webp';
 
-const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim();
+const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
 const socialLinks = [
   {
     name: 'Instagram',
@@ -98,14 +98,7 @@ const heroSrcSet = [
           <ul class="site-nav-links">
             <li><a href="/">Home</a></li>
           </ul>
-          {bookingUrl ? (
-            <a class="booking-cta" href={bookingUrl}>Book Now</a>
-          ) : (
-            <>
-              <button class="booking-cta" type="button" aria-haspopup="dialog" aria-controls="booking-dialog" data-booking-trigger hidden>Coming soon</button>
-              <noscript><span>Booking coming soon</span></noscript>
-            </>
-          )}
+          <a class="booking-cta" href={bookingUrl}>Book Now</a>
         </div>
       </nav>
     </header>
@@ -134,11 +127,7 @@ const heroSrcSet = [
           </div>
           <div class="hero-actions" data-hero-intro>
             <p class="hero-description">A new resort is taking shape.</p>
-            {bookingUrl ? (
-              <a class="booking-cta hero-booking" href={bookingUrl}>Book Now</a>
-            ) : (
-              <button class="booking-cta hero-booking" type="button" aria-haspopup="dialog" aria-controls="booking-dialog" data-booking-trigger hidden>Coming soon</button>
-            )}
+            <a class="booking-cta hero-booking" href={bookingUrl}>Book Now</a>
           </div>
         </section>
       </div>
@@ -202,20 +191,7 @@ const heroSrcSet = [
       </section>
       <section id="book" class="closing-cta" aria-labelledby="closing-title">
         <h2 id="closing-title">See you in Minglanilla</h2>
-        {bookingUrl ? (
-          <a class="booking-cta" href={bookingUrl}>Book your stay</a>
-        ) : (
-          <>
-            <p>We’ll share our opening date here.</p>
-            <button class="booking-cta" type="button" aria-haspopup="dialog" aria-controls="booking-dialog" data-booking-trigger hidden>Booking information</button>
-            <noscript>
-              <details class="booking-preview">
-                <summary class="booking-cta">Booking information</summary>
-                <p>Online reservations aren’t open yet.</p>
-              </details>
-            </noscript>
-          </>
-        )}
+        <a class="booking-cta" href={bookingUrl}>Book your stay</a>
         {exclusiveUseUrl ? (
           <div class="exclusive-use">
             <p>Planning a private stay? Share your dates and guest count for a whole-resort quote.</p>
@@ -226,30 +202,6 @@ const heroSrcSet = [
         )}
       </section>
     </main>
-    {!bookingUrl && (
-      <dialog id="booking-dialog" class="booking-dialog" aria-labelledby="booking-title" aria-describedby="booking-description" data-lenis-prevent>
-        <div class="booking-dialog-layout">
-          <div class="booking-dialog-media">
-            <Image
-              src={stayInterior}
-              alt=""
-              width={640}
-              widths={[320, 480, 640]}
-              sizes="(max-width: 38rem) 0px, (max-width: 47rem) 40vw, 18rem"
-              loading="lazy"
-              decoding="async"
-            />
-          </div>
-          <div class="booking-dialog-content">
-            <h2 id="booking-title">Coming soon</h2>
-            <p id="booking-description">We’ll post the opening date and reservation details here.</p>
-            <form method="dialog">
-              <button class="dialog-close" type="submit" autofocus>Close</button>
-            </form>
-          </div>
-        </div>
-      </dialog>
-    )}
     <footer class="site-footer">
       <div class="footer-scene">
         <div class="footer-photo" aria-hidden="true">
@@ -399,109 +351,6 @@ const heroSrcSet = [
     font-weight: 600;
     text-decoration: underline;
     text-underline-offset: 0.2em;
-  }
-
-  .closing-cta .booking-preview p {
-    position: static;
-    margin: 0.75rem auto 0;
-    padding: 0;
-    background: none;
-    color: inherit;
-  }
-
-  :global(html.booking-dialog-open) {
-    overflow: hidden;
-    padding-inline-end: var(--booking-scrollbar-width, 0px);
-  }
-
-  :global(html.booking-dialog-open) .site-header {
-    inset-inline-end: var(--booking-scrollbar-width, 0px);
-  }
-
-  .booking-dialog {
-    inline-size: min(45rem, calc(100% - 2rem));
-    box-sizing: border-box;
-    padding: 0;
-    border: 0;
-    background: #fff;
-    color: #252c30;
-    box-shadow: 0 1rem 4rem rgb(8 31 58 / 30%);
-  }
-
-  .booking-dialog::backdrop {
-    background: rgb(8 31 58 / 62%);
-  }
-
-  .booking-dialog-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  }
-
-  .booking-dialog-media {
-    position: relative;
-    min-block-size: clamp(15rem, 26vw, 19rem);
-    overflow: hidden;
-    background: #fcfaf5;
-  }
-
-  .booking-dialog-media img {
-    position: absolute;
-    inset: 0;
-    inline-size: 100%;
-    block-size: 100%;
-    object-fit: cover;
-    object-position: 42% center;
-  }
-
-  .booking-dialog-content {
-    display: grid;
-    align-content: center;
-    padding: clamp(1.5rem, 4vw, 2.75rem);
-  }
-
-  .booking-dialog h2 {
-    margin: 0;
-    color: var(--santorini-blue);
-    font: 400 clamp(1.75rem, 5vw, 2.25rem)/1.15 Zodiak, Georgia, serif;
-  }
-
-  .booking-dialog p {
-    margin: 0.75rem 0 1.5rem;
-    line-height: 1.5;
-  }
-
-  .dialog-close {
-    inline-size: 100%;
-    min-block-size: 2.75rem;
-    padding-inline: 1.25rem;
-    border: 0;
-    background: var(--santorini-blue);
-    color: #fff;
-    font: inherit;
-    cursor: pointer;
-  }
-
-  .dialog-close:hover {
-    background: #102c48;
-  }
-
-  .dialog-close:focus-visible {
-    outline: 2px solid var(--santorini-blue);
-    outline-offset: 3px;
-  }
-
-  @media (max-width: 38rem), (max-height: 28rem) {
-    .booking-dialog {
-      inline-size: min(28rem, calc(100% - 2rem));
-    }
-
-    .booking-dialog-layout {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    .booking-dialog-media {
-      display: none;
-    }
   }
 
   .site-footer {
@@ -1107,10 +956,6 @@ const heroSrcSet = [
     cursor: pointer;
   }
 
-  .booking-cta[hidden] {
-    display: none;
-  }
-
   .booking-cta:hover {
     background-color: #214f80;
   }
@@ -1122,26 +967,6 @@ const heroSrcSet = [
 
   .hero-booking {
     display: none;
-  }
-
-  .booking-cta::-webkit-details-marker {
-    display: none;
-  }
-
-  .booking-preview {
-    position: relative;
-  }
-
-  .booking-preview p {
-    position: absolute;
-    inset: calc(100% + 0.5rem) 0 auto auto;
-    inline-size: max-content;
-    max-inline-size: min(16rem, 70vw);
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0.75rem 1rem;
-    background-color: #102c48;
-    color: #fff;
   }
 
   @media (max-width: 42rem), (max-width: 64rem) and (max-height: 30rem) and (pointer: coarse) {
@@ -1270,29 +1095,6 @@ const heroSrcSet = [
 
   gsap.registerPlugin(ScrollTrigger);
 
-  const bookingDialog = document.querySelector<HTMLDialogElement>('#booking-dialog');
-  let smoothScroll: Lenis | undefined;
-  if (bookingDialog) {
-    const root = document.documentElement;
-    document.querySelectorAll<HTMLButtonElement>('[data-booking-trigger]').forEach(trigger => {
-      trigger.addEventListener('click', () => {
-        root.style.setProperty('--booking-scrollbar-width', `${innerWidth - root.clientWidth}px`);
-        root.classList.add('booking-dialog-open');
-        bookingDialog.showModal();
-        smoothScroll?.stop();
-      });
-      trigger.hidden = false;
-    });
-    bookingDialog.addEventListener('close', () => {
-      smoothScroll?.start();
-      root.classList.remove('booking-dialog-open');
-      root.style.removeProperty('--booking-scrollbar-width');
-    });
-    bookingDialog.addEventListener('click', event => {
-      if (event.target === bookingDialog) bookingDialog.close();
-    });
-  }
-
   const header = document.querySelector<HTMLElement>('.site-header')!;
   const hero = document.querySelector<HTMLElement>('.hero-stage')!;
   let heroBottom = 0;
@@ -1375,8 +1177,6 @@ const heroSrcSet = [
 
   motion.add(motionAllowed, () => {
     const lenis = new Lenis({ autoRaf: false, lerp: 0.11 });
-    smoothScroll = lenis;
-    if (bookingDialog?.open) lenis.stop();
     const tick = (seconds: number) => lenis.raf(seconds * 1000);
     lenis.on('scroll', ScrollTrigger.update);
     gsap.ticker.add(tick);
@@ -1411,7 +1211,6 @@ const heroSrcSet = [
       sectionTitles.forEach(title => title.classList.remove('is-revealing'));
       gsap.ticker.remove(tick);
       lenis.destroy();
-      smoothScroll = undefined;
     };
   });
 </script>

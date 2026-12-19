@@ -1,0 +1,13 @@
+---
+import BookingSkeleton from '../components/BookingSkeleton';
+import BookingPreview from '../components/BookingPreview';
+import BookingLayout from '../layouts/BookingLayout.astro';
+---
+<BookingLayout title="Plan your stay">
+  <BookingPreview client:only="react">
+    <div slot="fallback">
+      <BookingSkeleton />
+      <noscript>Enable JavaScript to explore stays and rates.</noscript>
+    </div>
+  </BookingPreview>
+</BookingLayout>

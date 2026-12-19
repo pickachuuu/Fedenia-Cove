@@ -1,0 +1,54 @@
+import { useEffect, useState } from 'react';
+import type { Room } from '../lib/booking-preview';
+
+type ResponseState = { dates: string; options?: Room[]; error?: string };
+
+export function useAvailability(arrival: string, departure: string, valid: boolean) {
+  const dates = valid ? new URLSearchParams({ arrival, departure }).toString() : '';
+  const [result, setResult] = useState<ResponseState>();
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => { setResult(undefined); setAttempt(n => n + 1); };
+
+  useEffect(() => {
+    if (!dates) return;
+    let controller: AbortController | undefined;
+    let timeout: number;
+    async function load() {
+      controller?.abort();
+      window.clearTimeout(timeout);
+      const request = controller = new AbortController();
+      timeout = window.setTimeout(() => request.abort(), 15000);
+      try {
+        const url = import.meta.env.PUBLIC_SUPABASE_URL;
+        const apikey = import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+        if (!url || !apikey) throw Error('Missing website configuration');
+        const response = await fetch(url + '/functions/v1/guest-availability?' + dates,
+          { headers: { apikey }, signal: request.signal, cache: 'no-store' });
+        if (!response.ok) throw Error('Unavailable');
+        const { options } = await response.json();
+        if (!Array.isArray(options)) throw Error('Invalid availability');
+        if (controller === request) setResult({ dates, options });
+      } catch {
+        if (controller === request) setResult({ dates, error: 'We couldn’t check availability. Please try again.' });
+      } finally {
+        if (controller === request) window.clearTimeout(timeout);
+      }
+    }
+    function refresh() { if (document.visibilityState === 'visible') void load(); }
+    function restore(event: PageTransitionEvent) { if (event.persisted) refresh(); }
+    void load();
+    const timer = window.setInterval(refresh, 5 * 60_000);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('pageshow', restore);
+    return () => {
+      window.clearInterval(timer);
+      window.clearTimeout(timeout);
+      controller?.abort();
+      controller = undefined;
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('pageshow', restore);
+    };
+  }, [dates, attempt]);
+
+  return { ...(dates === result?.dates ? result : {}), retry };
+}

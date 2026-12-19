@@ -1,0 +1,283 @@
+import MayaPreview from './MayaPreview';
+import { useEffect, useRef, useState } from 'react';
+import Checkout, { resumeCheckout, type Trip } from './Checkout';
+import { ResultsSkeleton, RoomSkeleton } from './BookingSkeleton';
+import StaySearch from './StaySearch';
+import RoomGallery, { RoomPhoto } from './RoomGallery';
+import { useAvailability } from './useAvailability';
+import { time, money } from '../lib/room-details';
+import { addDays, validateSearch, depositPercent, manilaToday, quote, type Search, type Selection } from '../lib/booking-preview';
+
+const checkoutEnabled = import.meta.env.DEV && import.meta.env.DEV_CHECKOUT &&
+  ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+
+const shortDate = (date: string) => new Date(date).toLocaleDateString('en-GB', {
+  timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric',
+});
+
+function initialStay(today: string): { search: Search; selection: Selection } {
+  try {
+    const saved = sessionStorage.getItem('guest-stay');
+    if (saved) {
+      const { search, selection } = JSON.parse(saved);
+      if (typeof search.guests === 'string' && !validateSearch(search, today).error &&
+        Object.values(selection).every(n => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0))
+        return { search, selection };
+    }
+  } catch {
+    // Storage may be disabled or contain an outdated preview.
+  }
+  return {
+    search: { arrival: addDays(today, 1), departure: addDays(today, 3), guests: '2' },
+    selection: {},
+  };
+}
+
+export default function BookingPreview({ roomId }: { roomId?: string }) {
+  const [trip, setTrip] = useState<Trip | null>(() => checkoutEnabled ? resumeCheckout() : null);
+  if (trip) return <Checkout trip={trip} close={() => setTrip(null)} />;
+  return <ChooseStay roomId={roomId} proceed={setTrip} />;
+}
+
+function ChooseStay({ roomId, proceed }: { roomId?: string; proceed(trip: Trip): void }) {
+  const today = manilaToday();
+  const [initial] = useState(() => initialStay(today));
+  const [search, setSearch] = useState(initial.search);
+  const [requested, setSelection] = useState(initial.selection);
+  const [feedback, setFeedback] = useState('');
+  const focusTarget = useRef<Element | null>(null);
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = window.setTimeout(() => setFeedback(''), 3000);
+    return () => window.clearTimeout(timer);
+  }, [feedback]);
+
+  useEffect(() => {
+    const target = focusTarget.current;
+    if (!target) return;
+    if (target.isConnected) {
+      const controls = target.querySelectorAll<HTMLButtonElement>('button:enabled');
+      controls[controls.length - 1]?.focus({ preventScroll: true });
+    } else {
+      (document.getElementById('quote') ?? document.querySelector<HTMLElement>('.room-choice .room-action'))?.focus();
+    }
+    focusTarget.current = null;
+  }, [requested]);
+
+  const { nights = 0, party, error } = validateSearch(search, today);
+  const result = useAvailability(search.arrival, search.departure, !error);
+  const options = result.options ?? [];
+  const capacity = options.reduce((sum, room) => sum + room.available * room.sleeps, 0);
+  const limited = options.filter(room => requested[room.id] > room.available);
+  const selection: Selection = Object.fromEntries(options.map(room =>
+    [room.id, Math.min(requested[room.id] ?? 0, room.available)]));
+
+  const saved = result.options ? JSON.stringify({ search, selection }) : null;
+  useEffect(() => {
+    if (!saved) return;
+    try {
+      sessionStorage.setItem('guest-stay', saved);
+    } catch {
+      // Room links still work without session storage.
+    }
+  }, [saved]);
+
+  useEffect(() => {
+    function restoreStay(event: PageTransitionEvent) {
+      if (!event.persisted) return;
+      const stay = initialStay(manilaToday());
+      setFeedback('');
+      setSearch(stay.search);
+      setSelection(stay.selection);
+    }
+    window.addEventListener('pageshow', restoreStay);
+    return () => window.removeEventListener('pageshow', restoreStay);
+  }, []);
+
+  const { lines, sleeps, total, deposit, balance } = quote(options, selection);
+
+  const summary = useRef<HTMLElement>(null);
+  const [viewingStay, setViewingStay] = useState(false);
+  const hasStay = total > 0;
+  useEffect(() => {
+    const card = summary.current;
+    if (!card || !hasStay) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setViewingStay(entry.isIntersecting);
+    }, { rootMargin: '0px 0px -80px' });
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, [hasStay]);
+
+  const roomCount = lines.reduce((sum, line) => sum + line.quantity, 0);
+  const currentRoom = options.find(room => room.id === roomId);
+
+  useEffect(() => {
+    if (!roomId) return;
+    const heading = document.querySelector('header h1');
+    const title = currentRoom?.name ?? 'Plan your stay';
+    if (heading) heading.textContent = title;
+    document.title = title + ' | Fedenia Cove';
+  }, [roomId, currentRoom?.name]);
+
+  function quantity({ id, name, available }: typeof options[number]) {
+    const count = selection[id] ?? 0;
+    function change(button: HTMLButtonElement, next: number) {
+      if (button === document.activeElement && (!count || !next || next === available)) {
+        focusTarget.current = button.closest('.room-controls');
+      }
+      setSelection({ ...selection, [id]: next });
+      setFeedback(next === 0 ? name + ' removed from your stay'
+        : name + (next > count ? ' added' : ' updated') + ' · ' + next + ' in your stay');
+    }
+
+    if (!count) {
+      return <button className="room-action" disabled={!available} aria-label={available ? `Add to stay, ${name}` : `Sold out, ${name}`}
+        onClick={event => change(event.currentTarget, 1)}>
+        {available ? 'Add to stay' : 'Sold out'}
+      </button>;
+    }
+    return <div className="stepper" role="group" aria-label={`${name} quantity`}>
+      <button aria-label={`Remove one ${name}`} disabled={!count}
+        onClick={event => change(event.currentTarget, count - 1)} />
+      <span key={count}>{count}</span>
+      <button aria-label={`Add one ${name}`} disabled={count >= available}
+        onClick={event => change(event.currentTarget, count + 1)} />
+    </div>;
+  }
+
+  const canContinue = !!party && sleeps >= party && hasStay;
+  function checkoutTrip(): Trip {
+    return { ...search, total, deposit,
+      thumbnails: Object.fromEntries(lines.map(room => [room.id, room.photos[0]?.thumbnail])),
+      lines:lines.map(({ id,name,nightly,start,end,quantity,subtotal }) =>
+      ({ id,name,nightly,start,end,quantity,subtotal })) };
+  }
+
+  const loading = !error && !result.error && !result.options;
+  const booking = <>
+    <div className="stay-feedback" role="status" aria-atomic="true">
+      {feedback && <div className="stay-toast" key={feedback}>
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="12" fill="currentColor" />
+          <path d="m7 12 3.5 3.5L17 9" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        {feedback}
+      </div>}
+    </div>
+    <StaySearch today={today} search={search} onChange={next => {
+      setFeedback('');
+      setSearch(next);
+    }} />
+    <p className="notice"><strong>Booking preview</strong> · {checkoutEnabled ? 'Use sample guest details. Payments are simulated.' : 'Demo availability and rates. Reservations and payments are closed.'}</p>
+    <div role="status">
+      {error && <p className="warning">{error}</p>}
+      {loading && <span className="sr-only">Checking availability…</span>}
+      {result.error && <p className="warning">{result.error} <button className="room-action" onClick={result.retry}>Retry</button></p>}
+      {result.options && party && capacity < party && <p className="warning">{capacity
+        ? 'These dates can accommodate up to ' + capacity + ' guests. Try a smaller group or different dates.'
+        : 'No stays available for these dates. Try different dates.'}</p>}
+      {roomId && result.options && !currentRoom && <p>This space is unavailable. <a href="/book/">View other stays</a></p>}
+      {limited.map(room => <p key={room.id} className="warning">
+        Only {room.available} available for {room.name} on these dates. Your total reflects this limit.
+      </p>)}
+    </div>
+    {loading && <ResultsSkeleton detail={!!roomId} />}
+    {result.options && party && (!roomId || currentRoom) && <div className="layout">
+      {currentRoom ? <div className="room-choice row">
+        <span>{currentRoom.available} available · {nights < currentRoom.minimum ? currentRoom.minimum + ' nights minimum' :
+          money(currentRoom.nightly * nights) + ' for ' + nights + (nights === 1 ? ' night' : ' nights')}</span>
+        <div className="room-controls">{quantity(currentRoom)}</div>
+      </div> : <section>
+        <h2>Rooms &amp; villas</h2>
+        {options.map((room, index) => {
+          const { id, name, sleeps, available, nightly } = room;
+          const href = `/book/${id}/`;
+          return <article key={id}>
+            <div className="room-media">
+              <a href={href} aria-label={`View ${name}`}>
+                {room.photos[0] ? <RoomPhoto src={room.photos[0].card} alt="" lazy={index > 0} /> : <span>Photo unavailable</span>}
+              </a>
+              <RoomGallery room={room} />
+            </div>
+            <div className="details">
+              <h3><a href={href}>{name}</a></h3>
+              <p className="room-description">Check-in {time(room.start)} · Checkout {time(room.end)}
+                {room.minimum > 1 && ' · ' + room.minimum + ' nights minimum'}</p>
+              <p>Up to {sleeps} guests · {available} available</p>
+              <div className="row">
+                <span><b>{money(nightly)}</b> / night</span>
+                <div className="room-controls">{quantity(room)}</div>
+              </div>
+            </div>
+          </article>;
+        })}
+      </section>}
+      {(!roomId || hasStay) && <aside ref={summary} id="quote" tabIndex={-1} aria-label="Your stay">
+        <div className="folio-cover">
+          <h2>Your stay</h2>
+          <p>{party} {party === 1 ? 'guest' : 'guests'}{roomCount > 0 && ` · ${roomCount} ${roomCount === 1 ? 'room' : 'rooms'}`}</p>
+        </div>
+        <div className="stay-dates">
+          <p>Check-in<strong>{shortDate(search.arrival)}</strong></p>
+          <p className="night-stamp"><span>{nights}</span> {nights === 1 ? 'night' : 'nights'}</p>
+          <p>Check-out<strong>{shortDate(search.departure)}</strong></p>
+        </div>
+        <div className="lines">
+          {!lines.length && <p>Select rooms or villas to see your quote.</p>}
+          {lines.map(line => (
+            <div className="stay-item" key={line.id}>
+              <a href={`/book/${line.id}/`}>
+                {line.photos[0] && <img key={line.photos[0].thumbnail} loading="lazy" src={line.photos[0].thumbnail} alt="" onError={event => { event.currentTarget.hidden = true; }} />}
+                <span>{line.name}<small>{money(line.nightly)} per night</small></span>
+              </a>
+              <div className="row">
+                <div className="room-controls">{quantity(options.find(room => room.id === line.id)!)}</div>
+                <strong>{money(line.subtotal)}</strong>
+              </div>
+            </div>
+          ))}
+          {!!sleeps && <p className={sleeps < party ? 'capacity warning' : 'capacity'}>
+            Sleeps up to {sleeps} guests{sleeps < party && ' · Add more rooms for your group.'}
+          </p>}
+        </div>
+        <div className="folio-slip">
+          <p className="row total" aria-live="polite" aria-atomic="true">Stay total <span>{money(total)}</span></p>
+          <p className="row">Deposit due now ({depositPercent}%) <b>{money(deposit)}</b></p>
+          <p className="row">Balance on arrival <span>{money(balance)}</span></p>
+          {checkoutEnabled && <button type="button" className="checkout-primary" disabled={!canContinue}
+            onClick={() => proceed(checkoutTrip())}>Continue to booking <span aria-hidden="true">→</span></button>}
+          {checkoutEnabled && canContinue && <MayaPreview trip={checkoutTrip()} amount={deposit} />}
+        </div>
+      </aside>}
+      {hasStay && !viewingStay && (checkoutEnabled && canContinue
+        ? <button type="button" className="mobile-total row" onClick={() => proceed(checkoutTrip())}>Continue to booking <b>{money(total)} →</b></button>
+        : <a className="mobile-total row" href="#quote">
+          {sleeps < party ? `Sleeps ${sleeps} of ${party}` : 'View stay'} <b>{money(total)}</b>
+        </a>)}
+    </div>}
+  </>;
+
+  if (!roomId) return booking;
+  return <div className="room-page">
+    <div>
+      {loading && <RoomSkeleton />}
+      {currentRoom && <>
+        {currentRoom.photos[0] && <RoomPhoto src={currentRoom.photos[0].gallery} alt={currentRoom.name} />}
+        <RoomGallery room={currentRoom} />
+        <h2>About your stay</h2>
+        <p>Check-in {time(currentRoom.start)} · Checkout {time(currentRoom.end)}</p>
+        {currentRoom.minimum > 1 && <p>Minimum stay of {currentRoom.minimum} nights</p>}
+      </>}
+    </div>
+    <section className="room-booking">
+      <h2>Plan your stay</h2>
+      {currentRoom && <p><b>{money(currentRoom.nightly)}</b> / night · Up to {currentRoom.sleeps} guests</p>}
+      {booking}
+      {options.length > 1 && <h3>Other stays</h3>}
+      {options.filter(other => other.id !== roomId).map(other => (
+        <a key={other.id} className="other-stay row" href={`/book/${other.id}/`}>{other.name}</a>
+      ))}
+    </section>
+  </div>;
+}

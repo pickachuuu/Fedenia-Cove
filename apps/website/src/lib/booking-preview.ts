@@ -1,0 +1,43 @@
+export const depositPercent = 50;
+export type Photo = { card: string; thumbnail: string; gallery: string };
+export type Room = {
+  id: string; name: string; photos: Photo[]; nightly: number; sleeps: number;
+  start: number; end: number; minimum: number; available: number; stayPrice: number;
+};
+
+export type Search = { arrival: string; departure: string; guests: string };
+export type Selection = Record<string, number>;
+
+export function manilaToday() {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Manila' }).format(new Date());
+}
+
+const day = 86_400_000;
+export function addDays(date: string, days: number) {
+  return new Date(Date.parse(date) + days * day).toISOString().slice(0, 10);
+}
+
+function validDate(date: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) && addDays(date, 0) === date;
+}
+
+export function validateSearch({ arrival, departure, guests }: Search, today: string) {
+  if (!validDate(arrival) || !validDate(departure)) return { error: 'Choose valid arrival and departure dates.' };
+  if (arrival < today) return { error: 'Choose an arrival date today or later in the Philippines.' };
+  if (departure <= arrival) return { error: 'Departure must be after arrival.' };
+  const party = Number(guests);
+  if (!Number.isSafeInteger(party) || party < 1) return { error: 'Enter a whole number of guests, at least one.' };
+
+  const nights = (Date.parse(departure) - Date.parse(arrival)) / day;
+  return { nights, party };
+}
+
+export function quote(options: Room[], selection: Selection) {
+  const lines = options.filter(room => selection[room.id]).map(room => ({
+    ...room, quantity: selection[room.id], subtotal: selection[room.id] * room.stayPrice,
+  }));
+  const sleeps = lines.reduce((sum, line) => sum + line.quantity * line.sleeps, 0);
+  const total = lines.reduce((sum, line) => sum + line.subtotal, 0);
+  const deposit = Math.round(total * depositPercent / 100);
+  return { lines, sleeps, total, deposit, balance: total - deposit };
+}

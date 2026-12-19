@@ -15,7 +15,7 @@
     "build:website": "npm run build --workspace=@fedenia/website",
     "build:operations": "npm run build --workspace=@fedenia/operations",
     "preview": "npm run preview --workspace=@fedenia/website",
-    "test": "node --test supabase/functions/operations-demo/*.test.mjs \"apps/operations/src/app/(staff)/activity/booking-events.test.mjs\" apps/operations/src/app/forgot-password/*.test.mjs",
+    "test": "node --test apps/website/src/lib/*.test.mjs supabase/functions/operations-demo/*.test.mjs \"apps/operations/src/app/(staff)/activity/booking-events.test.mjs\" apps/operations/src/app/forgot-password/*.test.mjs",
     "test:database": "node --test tests/database/*.test.mjs",
     "test:email": "deno test --no-lock --config supabase/functions/booking-delivery/deno.json supabase/functions/booking-delivery && deno test --no-lock --config supabase/functions/booking-schedule/deno.json supabase/functions/booking-schedule",
     "test:browser": "node --test --test-concurrency=1 tests/operations/*.test.mjs tests/recovery/*.test.mjs",
