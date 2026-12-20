@@ -1,0 +1,24 @@
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import assert from 'node:assert/strict';
+import { edgeFixture } from '../database/edge-fixture.mjs';
+
+export async function systemFixture(t, identity) {
+  const db = await edgeFixture(t,identity);
+  const server = spawn(process.env.DENO_BIN || 'deno', [
+    'run','--cached-only','--no-lock','--allow-net=127.0.0.1','--config','tests/database/deno.json',
+    'tests/system/server.ts',db.local,db.property,
+  ], {stdio:['ignore','pipe','inherit']});
+  t.after(()=>server.kill());
+  const port = await new Promise((resolve,reject)=>{
+    server.once('error',reject);
+    server.once('exit',code=>reject(Error('Edge server exited with code '+code)));
+    once(server.stdout,'data',{signal:AbortSignal.timeout(10000)})
+      .then(([data])=>resolve(Number(data.toString().trim())),reject);
+  });
+  assert.ok(Number.isInteger(port) && port>0);
+  const origin = 'http://127.0.0.1:'+port;
+  const snapshot = async () => (await db.pool.query(
+    'select read_operations_demo($1,$2) as data',[db.property,db.user])).rows[0].data;
+  return {...db,origin,snapshot};
+}
