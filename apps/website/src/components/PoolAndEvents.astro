@@ -37,14 +37,15 @@ import lamplight from '../assets/evening-detail.webp';
     --header: 4.375rem;
     margin-inline: calc(-1 * var(--page-gutter));
     scroll-margin-block-start: var(--header);
-    background: #fcfaf5;
+    background: #e5eff5;
     isolation: isolate;
   }
 
   .experience {
     position: relative;
     display: grid;
-    align-items: center;
+    place-items: center;
+    text-align: center;
     isolation: isolate;
     overflow: hidden;
     box-sizing: border-box;
@@ -64,7 +65,6 @@ import lamplight from '../assets/evening-detail.webp';
     object-fit: cover;
   }
 
-  .pool { text-align: center; justify-items: center; }
   .pool img { object-position: center 92%; }
   .experience::after {
     content: '';
@@ -72,10 +72,10 @@ import lamplight from '../assets/evening-detail.webp';
     background: linear-gradient(#081a2d42, #0319329e 56%, #0627473d);
   }
 
-  .gatherings { background: #493324; padding-inline: 9vw; }
+  .gatherings { background: #493324; }
   .gatherings img { object-position: center 53%; }
   .gatherings::after {
-    background: linear-gradient(90deg, #21160edd, #21160e8f 41%, transparent 80%);
+    background: radial-gradient(ellipse at center, #20140dbd, #20140d91 50%, #20140d42);
   }
 
   svg { width: clamp(3rem, 4vw, 5rem); height: auto; }
@@ -90,9 +90,7 @@ import lamplight from '../assets/evening-detail.webp';
     font: 400 min(11vw, 19svh)/0.95 'Instrument Serif', Georgia, serif;
     letter-spacing: -0.035em;
   }
-  .gatherings h2 { font-size: min(9vw, 16svh); }
-  p:not(.kicker) { margin: 0.8em 0 0; max-width: 38ch; text-wrap: balance; }
-  .pool p { margin-inline: auto; }
+  p:not(.kicker) { margin: 0.8em auto 0; max-width: 38ch; text-wrap: balance; }
   a {
     display: inline-flex;
     align-items: center;
@@ -115,10 +113,7 @@ import lamplight from '../assets/evening-detail.webp';
 
   @media (max-width: 48rem) {
     #activities { --header: 4rem; }
-    .experience { padding-inline: var(--page-gutter); }
-    .gatherings { align-items: end; }
-    .gatherings::after { background: linear-gradient(transparent, #20140fbf 55%, #1b100cee); }
-    h2, .gatherings h2 { font-size: 16vw; }
+    h2 { font-size: min(16vw, 14svh); }
     .pool img { object-position: 40% center; }
   }
 </style>

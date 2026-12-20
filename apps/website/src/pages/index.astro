@@ -6,7 +6,6 @@ import SiteHeader from '../components/SiteHeader.astro';
 import heroPhoto from '../assets/hero-resort-render.webp';
 import footerResort from '../assets/footer-santorini.png';
 import diningTerrace from '../assets/santorini-dining-terrace.webp';
-import AccommodationPreview from '../components/AccommodationPreview.astro';
 import PoolAndEvents from '../components/PoolAndEvents.astro';
 import eveningLounge from '../assets/evening-lounge.webp';
 import CoveStory from '../components/CoveStory.astro';
@@ -1072,14 +1071,20 @@ const heroSrcSet = [
       scrollTrigger: { trigger: preview, start: 'top bottom', end: 'bottom top', scrub: true },
     });
 
-    gsap.timeline({
-      defaults: { ease: 'none' },
-      scrollTrigger: { trigger: '#activities', start: 'top bottom', end: 'top 12%', scrub: true },
-    })
-      .fromTo(pool, { clipPath: 'inset(8% 14% round 40px)' }, { clipPath: 'inset(0% 0% round 0px)', duration: 1 }, 0)
-      .from(pool.querySelector('img'), { scale: 1.16, duration: 1 }, 0)
-      .from(pool.querySelector('.caption'), { y: 50, opacity: 0, duration: 0.55 }, 0.25);
+    function expandExperience(panel: HTMLElement, trigger: HTMLElement) {
+      return gsap.timeline({
+        defaults: { ease: 'none' },
+        scrollTrigger: { trigger, start: 'top bottom', end: 'top 12%', scrub: true },
+      })
+        .fromTo(panel, { clipPath: 'inset(8% 14% round 40px)' }, { clipPath: 'inset(0% 0% round 0px)', duration: 1 }, 0)
+        .from(panel.querySelector('img'), { scale: 1.16, duration: 1 }, 0)
+        .from(panel.querySelector('.caption'), { y: 50, opacity: 0, duration: 0.55 }, 0.25);
+    }
 
+    // Measure the sticky pool from its parent so scrolling back reverses the reveal.
+    expandExperience(pool, pool.parentElement!);
+    expandExperience(gatherings, gatherings)
+      .to(pool.querySelector('.caption'), { y: -55, opacity: 0, duration: 0.45 }, 0);
     // The hall rises over the pool in normal document flow.
     gsap.timeline({
       defaults: { ease: 'none' },
