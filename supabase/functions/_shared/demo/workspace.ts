@@ -268,8 +268,10 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
           const status = reservation.status === 'pending' && amountReceived(reservation) >= quote.deposit ? 'confirmed' : reservation.status;
           const units = assignLines(quote.units, draft, get().rooms, reservations, reservation, draft.choices, true);
           if (typeof units === 'string') return units;
+          // Website deadlines belong to the checkout session, not the revised quote.
+          const deadline = reservation.source === 'website' ? reservation.holdUntil : quote.holdUntil;
           updated = { ...reservation, ...quote, units, arrival, departure, schedule, partySize, status,
-            wholeResort: quote.wholeResort, holdUntil: status === 'pending' ? quote.holdUntil : undefined };
+            wholeResort: quote.wholeResort, holdUntil: status === 'pending' ? deadline : undefined };
           const changes = stayActivityChanges(reservation, updated);
           if (status !== reservation.status) changes.push(bookingStatusChange(reservation.status, status));
           const activity = entry('Stay details updated', changes);

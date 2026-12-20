@@ -142,3 +142,19 @@ test('missing configuration and provider failure never undo a paid website stay'
     assert.deepEqual(await run(pay,saved(paid)),{result:paid.result});
   }
 });
+
+test('a staff edit cannot turn a website checkout into an indefinite hold', async () => {
+  const started = Date.now();
+  const held = saved(await checkout(hold, state, date, started));
+  const [pending] = held.reservations;
+  const store = createWorkspace(date, 'Staff', false);
+  store.setState(held);
+  const draft = { guest:pending.guest, arrival:pending.arrival, departure:pending.departure,
+    schedule:pending.schedule, partySize:1, quantities:{[id]:1} };
+  const edit = applyChange(store, {kind:'edit',reference:pending.reference,draft});
+  assert.equal(edit.error, undefined);
+  const updated = store.getState();
+  assert.equal(updated.reservations[0].partySize, 1);
+  assert.equal(updated.reservations[0].holdUntil, pending.holdUntil);
+  assert.equal((await checkout(pay, updated, date, started + 600000)).result.status, 'expired');
+});
