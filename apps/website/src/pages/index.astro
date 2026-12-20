@@ -5,9 +5,9 @@ import { getImage, Image } from 'astro:assets';
 import SiteHeader from '../components/SiteHeader.astro';
 import heroPhoto from '../assets/hero-resort-render.webp';
 import footerResort from '../assets/footer-santorini.png';
-import diningTerrace from '../assets/santorini-dining-terrace.webp';
+import Dining from '../components/Dining.astro';
+import AccommodationPreview from '../components/AccommodationPreview.astro';
 import PoolAndEvents from '../components/PoolAndEvents.astro';
-import eveningLounge from '../assets/evening-lounge.webp';
 import CoveStory from '../components/CoveStory.astro';
 
 const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
@@ -122,34 +122,7 @@ const heroSrcSet = [
         <CoveStory />
         <AccommodationPreview />
         <PoolAndEvents />
-        <div id="evenings" class="stay-layout stay-layout--evening">
-          <div class="stay-copy">
-            <h3 id="dining" data-reveal-title>Dining &amp; Bar</h3>
-            <p>After a swim, have a drink at the bar before taking a table on the terrace for dinner.</p>
-          </div>
-          <figure class="stay-photos" data-reveal-photos>
-            <div class="stay-photo">
-              <Image
-                src={diningTerrace}
-                alt="Open-air dining terrace with white walls, wooden chairs, and a view over the sea"
-                widths={[480, 800, 1200, 1600]}
-                sizes="(max-width: 36rem) 85vw, (max-width: 50rem) 48vw, 34vw"
-                loading="lazy"
-                decoding="async"
-              />
-            </div>
-            <div class="stay-photo stay-photo--offset stay-photo--lounge">
-              <Image
-                src={eveningLounge}
-                alt="A warmly lit lounge with an arched opening at dusk"
-                widths={[480, 800, 1200, 1600]}
-                sizes="(max-width: 36rem) 85vw, (max-width: 50rem) 42vw, 30vw"
-                loading="lazy"
-                decoding="async"
-              />
-            </div>
-          </figure>
-        </div>
+        <Dining />
       </section>
       <section id="book" class="closing-cta" aria-labelledby="contact">
         <h2 id="contact">Contact Us</h2>
@@ -260,8 +233,8 @@ const heroSrcSet = [
 
   .stay-section {
     scroll-margin-block-start: 4rem;
-    padding: 0 var(--page-gutter) clamp(2.75rem, 4vw, 5rem);
-    background: linear-gradient(to bottom, #fcfaf5 50%, #fff);
+    padding-inline: var(--page-gutter);
+    background: #fcfaf5;
     color: #252c30;
   }
 
@@ -545,140 +518,6 @@ const heroSrcSet = [
     }
   }
 
-  .stay-layout {
-    display: grid;
-    align-items: center;
-    gap: clamp(1.75rem, 3vw, 4.5rem);
-  }
-
-  .stay-layout--evening {
-    grid-template-columns: minmax(0, 1.65fr) minmax(0, 0.85fr);
-    grid-template-areas: 'photo copy';
-    margin-block-start: clamp(3.75rem, 7vw, 8rem);
-    scroll-margin-block-start: var(--header-scroll-offset);
-  }
-
-  .stay-layout--evening .stay-copy {
-    grid-area: copy;
-  }
-
-  .stay-layout--evening .stay-photos {
-    grid-area: photo;
-  }
-
-  .stay-copy h3 {
-    inline-size: fit-content;
-    margin: 0;
-    color: var(--santorini-blue);
-    font-family: Zodiak, Georgia, serif;
-    font-weight: 400;
-    line-height: 1.1;
-    letter-spacing: -0.035em;
-    text-wrap: balance;
-  }
-
-  #contact { scroll-margin-block-start: calc(var(--header-scroll-offset) + 3rem); }
-  .stay-copy h3 {
-    scroll-margin-block-start: calc(var(--header-scroll-offset) + 1.5rem);
-    font-size: clamp(1.75rem, 3.3vw, 4.25rem);
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    [data-reveal-title].is-revealing {
-      position: relative;
-      animation: section-title-text 1s step-end both;
-    }
-
-    [data-reveal-title].is-revealing::after {
-      position: absolute;
-      inset-block: -0.12em -0.22em;
-      inset-inline: 0;
-      background: var(--santorini-blue);
-      pointer-events: none;
-      animation: section-title-block 1s cubic-bezier(0.86, 0, 0.07, 1) both;
-      content: '';
-    }
-
-    @keyframes section-title-text {
-      0% { color: transparent; }
-      50%, 100% { color: var(--santorini-blue); }
-    }
-
-    @keyframes section-title-block {
-      0% { clip-path: inset(0 100% 0 0); }
-      50% { clip-path: inset(0); }
-      100% { clip-path: inset(0 0 0 100%); }
-    }
-  }
-
-  .stay-copy p {
-    max-inline-size: 43ch;
-    margin: 1.5rem 0 0;
-    font-size: clamp(1rem, 1.3vw, 1.375rem);
-    line-height: 1.65;
-    text-wrap: pretty;
-  }
-
-  .stay-photos {
-    display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    align-items: start;
-    gap: clamp(0.625rem, 1.1vw, 1.25rem);
-    margin: 0;
-  }
-
-  .stay-photo {
-    overflow: hidden;
-    aspect-ratio: 21 / 20;
-  }
-
-  .stay-photo--offset {
-    margin-block-start: clamp(2.5rem, 5vw, 6rem);
-    aspect-ratio: 1;
-  }
-
-  .stay-photo img {
-    display: block;
-    inline-size: 100%;
-    block-size: 100%;
-    object-fit: cover;
-  }
-
-  .stay-layout--evening .stay-photo img {
-    object-position: center bottom;
-  }
-
-  .stay-layout--evening .stay-photo--lounge img {
-    object-position: center 85%;
-  }
-
-  @media (max-width: 50rem) {
-    .stay-layout {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    .stay-layout--evening {
-      grid-template-areas: 'copy' 'photo';
-    }
-  }
-
-  @media (max-width: 36rem) {
-    .stay-photos {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-    }
-
-    .stay-photo {
-      inline-size: 94%;
-      aspect-ratio: 6 / 5;
-    }
-
-    .stay-photo--offset {
-      align-self: flex-end;
-      margin-block-start: 0;
-    }
-  }
 
   .hero-stage {
     --photo-position: 65% bottom;
@@ -1085,14 +924,6 @@ const heroSrcSet = [
     expandExperience(pool, pool.parentElement!);
     expandExperience(gatherings, gatherings)
       .to(pool.querySelector('.caption'), { y: -55, opacity: 0, duration: 0.45 }, 0);
-    // The hall rises over the pool in normal document flow.
-    gsap.timeline({
-      defaults: { ease: 'none' },
-      scrollTrigger: { trigger: gatherings, start: 'top bottom', end: 'top 10%', scrub: true },
-    })
-      .to(pool.querySelector('.caption'), { y: -55, opacity: 0, duration: 0.45 }, 0)
-      .from(gatherings.querySelector('img'), { scale: 1.14, duration: 1 }, 0)
-      .from(gatherings.querySelector('h2'), { y: 55, clipPath: 'inset(0 0 100% 0)', duration: 0.42 }, 0.15);
 
     const story = document.querySelector<HTMLElement>('.story')!;
     const storyMotion = gsap.timeline({
@@ -1107,33 +938,23 @@ const heroSrcSet = [
       .from(story.querySelectorAll('h2 span, h2 em'), { opacity: 0, y: 32, stagger: 0.035, duration: 0.14 }, 0.04)
       .from(story.querySelector('.sun'), { scale: 0.6, opacity: 0, duration: 0.18 }, 0);
 
-    document.querySelectorAll('[data-reveal-photos]').forEach(photos => {
-      gsap.fromTo(photos.querySelectorAll('img'), {
-        clipPath: 'inset(0% 0% 100% 0%)',
-      }, {
-        clipPath: 'inset(0% 0% 0% 0%)',
-        ease: 'none',
-        scrollTrigger: {
-          trigger: photos,
-          start: 'clamp(top bottom)',
-          end: 'clamp(bottom 85%)',
-          scrub: true,
-        },
-      });
+    const dining = document.getElementById('dining')!;
+    const diningPhotos = dining.querySelectorAll('img');
+    gsap.fromTo(diningPhotos, { yPercent: -7 }, {
+      yPercent: 0,
+      ease: 'none',
+      scrollTrigger: { trigger: dining, start: 'top bottom', end: 'bottom top', scrub: true },
     });
-
-    const sectionTitles = document.querySelectorAll('[data-reveal-title]');
-    sectionTitles.forEach(title => {
-      ScrollTrigger.create({
-        trigger: title,
-        start: 'clamp(top bottom)',
-        end: 'clamp(bottom top)',
-        toggleClass: 'is-revealing',
-      });
+    gsap.from(diningPhotos, {
+      opacity: 0, duration: 0.8, stagger: 0.18, ease: 'sine.out',
+      scrollTrigger: { trigger: dining.querySelector('.photographs'), start: 'top 95%', once: true },
     });
+    const details = dining.querySelector('details')!;
+    const refreshDining = () => ScrollTrigger.refresh();
+    details.addEventListener('toggle', refreshDining);
 
     return () => {
-      sectionTitles.forEach(title => title.classList.remove('is-revealing'));
+      details.removeEventListener('toggle', refreshDining);
       gsap.ticker.remove(tick);
       lenis.destroy();
     };

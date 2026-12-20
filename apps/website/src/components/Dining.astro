@@ -1,0 +1,101 @@
+---
+import { Image } from 'astro:assets';
+import terrace from '../assets/santorini-dining-terrace.webp';
+import spritz from '../assets/citrus-spritz.webp';
+---
+<section id="dining" aria-labelledby="dining-title">
+  <div class="layout" id="evenings">
+    <div class="intro">
+      <svg class="olive" viewBox="0 0 126 78" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 73Q55 50 91 22M26 62Q42 47 44 30M59 44Q72 40 88 41M70 37Q77 26 78 15"/>
+        <path d="M87 25Q100 6 122 6Q110 23 87 25ZM44 32Q41 12 57 3Q57 19 44 32ZM78 20Q69 9 73 2Q82 9 78 20ZM82 41Q102 30 117 45Q96 49 82 41ZM34 58Q53 55 67 68Q48 69 34 58ZM29 57Q12 43 17 24Q32 40 29 57Z"/>
+        <path d="M50 49L56 33M77 41L84 53M90 24L113 10M44 32L53 11M82 41L107 43M29 57L20 34"/>
+        <ellipse cx="59" cy="28" rx="4.6" ry="7.6" transform="rotate(28 59 28)"/>
+        <ellipse cx="86" cy="57" rx="5" ry="8" transform="rotate(-32 86 57)"/>
+      </svg>
+      <p class="label">Dining &amp; Bar</p>
+      <h2 id="dining-title">A taste of the <em>Mediterranean</em></h2>
+    </div>
+    <div class="photographs">
+      <div class="terrace">
+        <Image src={terrace} alt="A whitewashed dining terrace overlooking the blue sea" widths={[480, 800, 1200, 1600]} sizes="(max-width: 48rem) 75vw, 46vw" loading="lazy" />
+      </div>
+      <div class="spritz">
+        <Image src={spritz} alt="An orange spritz with rosemary in the afternoon sun" widths={[320, 480, 720]} sizes="(max-width: 48rem) 32vw, 17vw" loading="lazy" />
+      </div>
+    </div>
+    <div class="copy">
+      <p>Long lunches on the terrace, a drink at sunset and one more story before everyone leaves the table.</p>
+      <details>
+        <summary>
+          <span>Explore dining</span><span>Close details</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14" /></svg>
+        </summary>
+        <p>Fedenia Cove’s plans include a restaurant with open-air terrace seating and a bar for drinks before dinner. Menus and opening hours will be shared closer to opening.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<style>
+  #dining {
+    --ivory: #fcfaf5;
+    margin-inline: calc(-1 * var(--page-gutter));
+    padding: clamp(4rem, 8vw, 11rem) var(--page-gutter);
+    scroll-margin-top: 4rem;
+    background: var(--ivory);
+    color: var(--santorini-blue);
+    font: 400 clamp(1rem, 1.28vw, 1.375rem)/1.65 Manrope, system-ui, sans-serif;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 55% 1fr;
+    grid-template-areas: 'photos intro' 'photos copy';
+    column-gap: 7%;
+    max-width: 110rem;
+    margin-inline: auto;
+    scroll-margin-top: 5rem;
+  }
+  .intro { grid-area: intro; align-self: end; }
+  .olive { display: block; width: clamp(5rem, 7vw, 8rem); margin-bottom: 1.75rem; color: #6e7955; }
+  p { margin: 0; text-wrap: pretty; }
+  .label { font-size: clamp(0.6875rem, 0.8vw, 0.875rem); font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; }
+  h2 { margin: 1.125rem 0 0; font: 400 min(6.7vw, 8.25rem)/0.98 'Instrument Serif', Georgia, serif; letter-spacing: -0.035em; }
+  em { display: block; }
+  .copy { grid-area: copy; color: #233f56; max-width: 35ch; padding-top: 1.75rem; }
+  summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 1.5rem;
+    margin-top: 2rem;
+    border: 1px solid;
+    padding: 0.75rem 1.5rem;
+    border-radius: 99px;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--santorini-blue);
+    cursor: pointer;
+  }
+  summary::-webkit-details-marker, details:not([open]) span + span, details[open] span:first-child { display: none; }
+  summary svg { width: 1rem; height: 1rem; stroke: currentColor; stroke-width: 1.6; fill: none; }
+  summary:hover svg { translate: 2px -2px; }
+  details[open] svg { rotate: -90deg; }
+  details p { margin-top: 1.25rem; font-size: 1rem; }
+  .photographs { grid-area: photos; position: relative; align-self: center; aspect-ratio: 1.12; }
+  .photographs div { position: absolute; overflow: hidden; }
+  .terrace { inset: 0 11% 20% 0; }
+  .spritz { right: 0; bottom: 0; width: 35%; aspect-ratio: 4 / 5; border: clamp(6px, 0.75vw, 14px) solid var(--ivory); }
+  img { display: block; width: 100%; height: 108%; object-fit: cover; object-position: center 97%; }
+  .spritz img { object-position: center; }
+  @media (prefers-reduced-motion: no-preference) {
+    summary svg { transition: translate 220ms, rotate 220ms; }
+  }
+  @media (max-width: 48rem) {
+    .layout { grid-template-columns: 1fr; grid-template-areas: 'intro' 'photos' 'copy'; }
+    .intro, .copy { text-align: center; justify-self: center; }
+    .olive { margin: 0 auto 1.25rem; width: 4rem; }
+    h2 { font-size: min(15vw, 6rem); margin: 0.75rem 0 2rem; }
+    .photographs { width: 100%; }
+    summary { margin-top: 1.5rem; }
+  }
+</style>
