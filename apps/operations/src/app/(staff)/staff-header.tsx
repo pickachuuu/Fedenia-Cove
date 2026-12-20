@@ -12,6 +12,7 @@ import { SearchField } from '@heroui/react/search-field';
 import Image from 'next/image';
 import { StaffLink as Link } from './staff-route';
 import { useStore } from 'zustand';
+import { assignedRoomNames, matchesBooking } from '../../features/reservations/register-data';
 import { formatDate } from '../../features/reservations/preview-data';
 import { useTransition, useState } from 'react';
 
@@ -101,11 +102,14 @@ export function StaffHeader({ firstName }: { firstName: string | null }) {
 function BookingSearch() {
   const { workspace, pending } = useReservationPreview();
   const reservations = useStore(workspace, (state) => state.reservations);
+  const rooms = useStore(workspace, state => state.rooms);
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const query = search.trim().toLowerCase();
-  const results = query ? reservations.filter(({ guest, reference }) =>
-    guest.name.toLowerCase().includes(query) || reference.toLowerCase().includes(query)) : [];
+  const results = query ? reservations.flatMap(booking => {
+    const roomNames = assignedRoomNames(booking, rooms);
+    return matchesBooking(booking.guest.name, booking.reference, roomNames, query) ? [{ booking, roomNames }] : [];
+  }) : [];
 
   return (
     <Popover isOpen={open} onOpenChange={(next) => { setOpen(next); setSearch(''); }}>
@@ -117,19 +121,20 @@ function BookingSearch() {
       </Button>
       <Popover.Content placement="bottom end">
         <Popover.Dialog aria-label="Find a reservation" className={styles.searchDialog}>
-          <SearchField fullWidth value={search} onChange={setSearch} aria-label="Guest name or reference">
+          <SearchField fullWidth value={search} onChange={setSearch} aria-label="Guest, room or reference">
             <SearchField.Group>
               <SearchField.SearchIcon />
-              <SearchField.Input autoFocus placeholder="Guest name or reference" />
+              <SearchField.Input autoFocus placeholder="Guest, room or reference" />
               <SearchField.ClearButton />
             </SearchField.Group>
           </SearchField>
           <div role="status">{query && (results.length ? `${results.length} matching` : 'No bookings found.')}</div>
           <ul>
-            {results.map(({ reference, guest, arrival, departure }) => (
+            {results.map(({ booking: { reference, guest, arrival, departure }, roomNames }) => (
               <li key={reference}>
                 <Link href={`/reservations?reference=${encodeURIComponent(reference)}`} onClick={() => setOpen(false)}>
                   <strong>{guest.name} · {reference}</strong>
+                  {roomNames.length > 0 && <strong className="text-accent">{roomNames.join(', ')}</strong>}
                   <span>{formatDate(arrival)} – {formatDate(departure)}</span>
                 </Link>
               </li>

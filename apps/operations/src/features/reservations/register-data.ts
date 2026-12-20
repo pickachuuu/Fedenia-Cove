@@ -1,4 +1,4 @@
-import { accommodationSummary, depositSummary, isClosedBooking, remainingBalance, stayStatusLabel, type BookingStatus, type Reservation, type Stay } from './preview-data';
+import { accommodationSummary, assignmentLabel, type AccommodationType, depositSummary, isClosedBooking, remainingBalance, stayStatusLabel, type BookingStatus, type Reservation, type Stay } from './preview-data';
 
 export const registerViews = [
   { id: 'all', label: 'All bookings' },
@@ -16,6 +16,7 @@ export type RegisterEntry = Stay & {
   total: number;
   source: Reservation['source'];
   accommodation: string;
+  roomNames: string[];
   status: BookingStatus;
   depositDue: number | null;
   balance: number | null;
@@ -24,7 +25,16 @@ export type RegisterEntry = Stay & {
   checkedOutAt?: string;
 };
 
-export function toRegisterEntry(reservation: Reservation): RegisterEntry {
+export function assignedRoomNames(reservation: Reservation, rooms: AccommodationType[]) {
+  return reservation.wholeResort ? [] : reservation.units.flatMap(line => assignmentLabel(line, rooms) ?? []);
+}
+
+export function matchesBooking(guestName: string, reference: string, roomNames: string[], query: string) {
+  return !query || guestName.toLocaleLowerCase('en-PH').includes(query) || reference.toLowerCase().includes(query) ||
+    roomNames.some(name => name.toLocaleLowerCase('en-PH').includes(query));
+}
+
+export function toRegisterEntry(reservation: Reservation, rooms: AccommodationType[]): RegisterEntry {
   const { reference, guest, source, arrival, departure, status } = reservation;
 
   return {
@@ -37,6 +47,7 @@ export function toRegisterEntry(reservation: Reservation): RegisterEntry {
     arrival,
     departure,
     accommodation: accommodationSummary(reservation),
+    roomNames: assignedRoomNames(reservation, rooms),
     status,
     depositDue: depositSummary(reservation).due,
     balance: remainingBalance(reservation),

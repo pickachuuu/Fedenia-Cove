@@ -96,7 +96,7 @@ export function ReservationFilters({ propertyDate, filters, onChange, children, 
   const hasFilters = hasReservationFilters(filters);
 
   return (
-    <StaffTableFilters searchLabel="Search reservations" placeholder="Guest name or reference" search={search}
+    <StaffTableFilters searchLabel="Search reservations" placeholder="Guest, room or reference" search={search}
       onSearchChange={(value) => onChange({ ...filters, search: value })}
       onClear={hasFilters ? () => onChange(emptyFilters) : undefined}>
       {!queue ? (

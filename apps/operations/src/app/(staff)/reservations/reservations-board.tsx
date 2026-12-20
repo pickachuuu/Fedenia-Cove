@@ -37,7 +37,7 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
   const policy = useStore(workspace, state => state.policy);
   const rooms = useStore(workspace, (state) => state.rooms);
   const hasRooms = rooms.length > 0;
-  const entries = useMemo(() => reservations.map(toRegisterEntry), [reservations]);
+  const entries = useMemo(() => reservations.map(r => toRegisterEntry(r, rooms)), [reservations, rooms]);
   const [filters, setFilters] = useState<ReservationFilterValues>(() => {
     const filter = searchParams.get('filter');
     if (filter === 'deposits') return { ...emptyFilters, depositStatus: 'due' };

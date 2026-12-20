@@ -12,7 +12,7 @@ import { Tabs } from '@heroui/react/tabs';
 import tabs from '../staff-view-tabs.module.css';
 import { useState, type ComponentProps, type CSSProperties } from 'react';
 import { scheduleLabel, isClosedBooking, bookingSourceLabels, formatDate, formatMoney, includesNight, type StayAction } from '../../../features/reservations/preview-data';
-import { inRegisterView, isOverdue, registerViews, type RegisterEntry, type RegisterView } from '../../../features/reservations/register-data';
+import { matchesBooking, inRegisterView, isOverdue, registerViews, type RegisterEntry, type RegisterView } from '../../../features/reservations/register-data';
 import { canPerformReservationAction } from '../../../features/reservations/reservation-permissions';
 import type { StaffPermission } from '../../../lib/staff-permissions';
 import { useStaffPermissions } from '../../../lib/staff-permissions-context';
@@ -37,6 +37,15 @@ const firstVisit = {
   'in-house': { scene: 'rooms', title: 'No guests in-house', description: 'Guests will appear here after check-in and stay until checkout.' },
   departures: { scene: 'departures', title: 'No departures yet', description: 'Checked-in guests will appear here when they’re due to check out.' },
 } as const;
+
+function RoomLabel({ entry, query }: { entry: RegisterEntry; query: string }) {
+  const { roomNames, accommodation } = entry;
+  if (!roomNames.length) return accommodation;
+  const name = roomNames.find(room => room.toLocaleLowerCase('en-PH').includes(query)) ?? roomNames[0];
+  return <span className={styles.roomName} title={roomNames.join(', ') + ' · ' + accommodation}>
+    {name}{roomNames.length > 1 && ` +${roomNames.length - 1}`}
+  </span>;
+}
 
 function Deposit({ due }: { due: number | null }) {
   if (due === null) return <><span aria-hidden="true">—</span><span className="sr-only">Not applicable</span></>;
@@ -88,7 +97,7 @@ export function BookingRegister({ entries, showSamples, showEmptyState, filters,
     if (filters.period === 'overdue' && !isOverdue(entry, propertyDate)) return false;
     if (filters.period && filters.period !== 'overdue' &&
       (isClosedBooking(entry.status) || entry[filters.period] !== propertyDate)) return false;
-    return (!query || entry.guestName.toLocaleLowerCase('en-PH').includes(query) || entry.reference.toLowerCase().includes(query)) &&
+    return matchesBooking(entry.guestName, entry.reference, entry.roomNames, query) &&
       (filters.bookingStatus === 'all' || entry.status === filters.bookingStatus) &&
       (filters.depositStatus === 'all' || depositStatus === filters.depositStatus) &&
       (filters.bookingSource === 'all' || entry.source === filters.bookingSource) &&
@@ -166,7 +175,7 @@ export function BookingRegister({ entries, showSamples, showEmptyState, filters,
                             <span>{formatDate(entry.arrival)}{entry.arrival === entry.departure
                               ? ' · ' + scheduleLabel(entry) : ' – ' + formatDate(entry.departure)}</span>
                             <span className={list.meta}>
-                              {entry.accommodation} · {entry.partySize} {entry.partySize === 1 ? 'guest' : 'guests'}
+                              <RoomLabel entry={entry} query={query} /> · {entry.partySize} {entry.partySize === 1 ? 'guest' : 'guests'}
                             </span>
                             <span className={`${list.line} ${list.meta}`}>
                               <span>{entry.reference} · {bookingSourceLabels[entry.source]}</span>
@@ -212,7 +221,7 @@ export function BookingRegister({ entries, showSamples, showEmptyState, filters,
                             </Table.SortableColumnHeader>
                           )}
                         </Table.Column>
-                        <Table.Column className={`${styles.column} ${styles.accommodationColumn} ${styles.wideColumn}`}>Accommodation</Table.Column>
+                        <Table.Column className={`${styles.column} ${styles.accommodationColumn} ${styles.wideColumn}`}>Assigned room</Table.Column>
                         <Table.Column className={`${styles.column} ${queue ? styles.queueBalanceColumn : styles.statusColumn} ${styles.wideColumn}`}>
                           {queue ? 'Balance due' : 'Booking status'}
                         </Table.Column>
@@ -248,7 +257,7 @@ export function BookingRegister({ entries, showSamples, showEmptyState, filters,
                                     </Chip>
                                   ) : null}
                                 </div>
-                                <span className={queue ? styles.queueAccommodation : styles.compactAccommodation}>{entry.accommodation}</span>
+                                <span className={queue ? styles.queueAccommodation : styles.compactAccommodation}><RoomLabel entry={entry} query={query} /></span>
                                 <span className={styles.denseStatus}>
                                   {queue ? <span className={queueStatus}>{overdue ?? entry.stayStatus}</span> : <BookingStatusChip status={entry.status} />}
                                 </span>
@@ -274,7 +283,7 @@ export function BookingRegister({ entries, showSamples, showEmptyState, filters,
                                   )}
                                 </div>
                               </Table.Cell>
-                              <Table.Cell className={`${styles.cell} ${styles.accommodationColumn} ${styles.wideColumn}`}>{entry.accommodation}</Table.Cell>
+                              <Table.Cell className={`${styles.cell} ${styles.accommodationColumn} ${styles.wideColumn}`}><RoomLabel entry={entry} query={query} /></Table.Cell>
                               <Table.Cell className={`${styles.cell} ${styles.wideColumn}${queue ? ` ${styles.queueBalanceColumn}` : ''}`}>
                                 {queue ? <Balance amount={entry.balance} /> : <BookingStatusChip status={entry.status} />}
                               </Table.Cell>

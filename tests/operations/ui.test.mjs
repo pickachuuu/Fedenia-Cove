@@ -225,6 +225,15 @@ for (const engine of (process.env.UI_BROWSERS || 'chromium').split(',')) {
           await page.locator('[data-slot="modal-dialog"]').waitFor({state:'hidden'});
           const updated = state.store.getState().reservations.find(r=>r.reference===saved[0].reference);
           assert.notEqual(updated.units[0].assignment.unitId,saved[0].units[0].assignment.unitId);
+          const newRoom = updated.units[0].assignment.name;
+          await assigned.getByText(newRoom,{exact:true}).waitFor();
+          await page.getByRole('searchbox',{name:'Search reservations'}).fill(newRoom.toLowerCase());
+          await page.getByRole('row',{name}).getByText(newRoom,{exact:true}).last().waitFor();
+          await button(page,'Find a reservation').click();
+          const finder = page.getByRole('dialog',{name:'Find a reservation'});
+          await finder.getByRole('searchbox').fill(newRoom.toLowerCase());
+          await finder.getByRole('link',{name}).getByText(newRoom,{exact:true}).waitFor();
+          await page.keyboard.press('Escape');
         }
         await go('/guests');
         await page.getByPlaceholder('Name, email or phone').fill(name);
