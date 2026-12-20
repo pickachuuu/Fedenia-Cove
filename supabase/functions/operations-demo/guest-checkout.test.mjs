@@ -157,4 +157,7 @@ test('a staff edit cannot turn a website checkout into an indefinite hold', asyn
   assert.equal(updated.reservations[0].partySize, 1);
   assert.equal(updated.reservations[0].holdUntil, pending.holdUntil);
   assert.equal((await checkout(pay, updated, date, started + 600000)).result.status, 'expired');
+  store.setState({reservations:[{...updated.reservations[0],holdUntil:new Date(0).toISOString()}]});
+  store.getState().expireHolds();
+  assert.equal(store.getState().reservations[0].activity[0].message, 'Website hold expired');
 });

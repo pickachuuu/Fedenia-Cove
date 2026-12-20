@@ -18,3 +18,10 @@ test('global history shows booking milestones across channels without private or
   records[1].activity.unshift(entry('Guest checked out', 6));
   assert.deepEqual(bookingEvents(records).slice(1), rows);
 });
+
+test('website expirations keep their channel across legacy and current records', () => {
+  const records = ['Entire resort hold expired', 'Website hold expired'].map((message, i) => ({
+    reference: 'WEB-' + i, source: 'website', activity: [{message, at:'2026-12-20T00:00:00Z'}],
+  }));
+  assert.deepEqual(bookingEvents(records).map(row => row.action), ['Website hold expired', 'Website hold expired']);
+});

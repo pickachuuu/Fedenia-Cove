@@ -91,7 +91,10 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
       const activity = { ...entry('Entire resort hold expired', [bookingStatusChange('pending', 'expired')]), actor: 'System' };
       set((state) => ({
         reservations: reservations.map((item) => references.has(item.reference) ? {
-          ...item, status: 'expired', activity: [activity, ...item.activity],
+          ...item, status: 'expired', activity: [
+            item.source === 'website' ? { ...activity, message: 'Website hold expired' } : activity,
+            ...item.activity,
+          ],
         } : item),
         notifications: [
           ...expired.map((item) => reservationNotification(item, { kind: 'hold_expired', at: activity.at })),
