@@ -11,8 +11,8 @@ import { Link } from '@heroui/react/link';
 import { StaffRecordLink } from '../staff-route';
 import type { Ref } from 'react';
 import {
-  accommodationGroups, amountReceived, depositSummary, exceptionLabels, formatArrivalTime, formatDate, formatMoney, formatStayEvent,
-  nextStayAction, scheduleLabel, nights, remainingBalance, reservationExceptions, stayStatusLabel, wholeResortLabel, type Reservation, type ReservationException, type StayAction,
+  amountReceived, depositSummary, exceptionLabels, formatArrivalTime, formatDate, formatMoney, formatStayEvent,
+  nextStayAction, scheduleLabel, nights, remainingBalance, reservationExceptions, stayStatusLabel, type Reservation, type ReservationException, type StayAction,
 } from '../../../features/reservations/preview-data';
 import { canPerformReservationAction } from '../../../features/reservations/reservation-permissions';
 import { useStaffPermissions } from '../../../lib/staff-permissions-context';
@@ -148,6 +148,7 @@ function ReservationSummary({ reservation }: { reservation: Reservation }) {
 
   return (
     <Card.Content className={styles.detailsContent}>
+      <RoomAssignments key={reservation.reference} reservation={reservation} />
       <div className={`${styles.detailsGroup} ${styles.stayOverview}`}>
         <div className={styles.detailsGroupHeader}>
           <h3>Stay</h3>
@@ -176,20 +177,6 @@ function ReservationSummary({ reservation }: { reservation: Reservation }) {
             </dd>
           </div>
         </dl>
-      </div>
-
-      <div className={styles.detailsGroup}>
-        <h3>Reserved inventory</h3>
-        <RoomAssignments key={reservation.reference} reservation={reservation} />
-        {reservation.wholeResort ? (
-          <p>{wholeResortLabel} · {reservation.units.length} {reservation.units.length === 1 ? 'unit' : 'units'} reserved</p>
-        ) : (
-          <ul>
-            {accommodationGroups(reservation.units).map(({ id, name, count }) => (
-              <li key={id}>{count} × {name}</li>
-            ))}
-          </ul>
-        )}
       </div>
 
       <dl className={styles.detailFields}>

@@ -214,7 +214,10 @@ for (const engine of (process.env.UI_BROWSERS || 'chromium').split(',')) {
         await page.waitForURL(url=>url.pathname==='/reservations');
         if (viewport === desktop) {
           await page.goto(base+'/reservations?reference='+saved[0].reference);
-          await button(page,'Change room').click();
+          const assigned = page.getByRole('region',{name:'Room assignment',exact:true});
+          const room = saved[0].units[0].assignment.name;
+          await assigned.getByText(room,{exact:true}).waitFor();
+          await assigned.getByRole('button',{name:'Change room for '+room}).click();
           await dialog.locator('[aria-haspopup="listbox"]').click();
           await page.getByRole('option').first().click();
           await dialog.getByLabel('Reason for change').fill('Near reception');

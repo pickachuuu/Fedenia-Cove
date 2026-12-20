@@ -1,3 +1,4 @@
+import styles from './room-assignment.module.css';
 import { useState } from 'react';
 import { Button } from '@heroui/react/button';
 import { useStore } from 'zustand';
@@ -6,7 +7,7 @@ import { useStaffPermissions } from '../../lib/staff-permissions-context';
 import { useReservationPreview } from './reservation-preview';
 import { canPerformReservationAction } from './reservation-permissions';
 import { Choice } from './choice';
-import { activeBooking, assignmentLabel, begins, ends, freeUnits, type Reservation, type Unit } from './preview-data';
+import { activeBooking, assignmentLabel, begins, ends, freeUnits, wholeResortLabel, type Reservation, type Unit } from './preview-data';
 
 export function RoomAssignments({ reservation }: { reservation: Reservation }) {
   const { workspace, save, showSaveNotice } = useReservationPreview();
@@ -17,18 +18,33 @@ export function RoomAssignments({ reservation }: { reservation: Reservation }) {
   const room = rooms.find(r => r.id === editing?.type);
   const targets = room && editing ? freeUnits(room, begins(reservation), ends(reservation) + (editing.cleaning ?? 0),
     reservations, reservation.reference).filter(u => !reservation.units.some(l => l.assignment?.unitId === u.id)) : [];
-  return <>
-    {reservation.units.map(line => line.assignment && <p key={line.lineId}>
-      {assignmentLabel(line, rooms)} {line.assignment.locked && '· Fixed '}
-      {canEdit && <Button size="sm" variant="outline" onPress={() => setEditing(line)}>Change room</Button>}
-    </p>)}
+  const count = reservation.units.length;
+  const heading = reservation.wholeResort ? wholeResortLabel : count === 1 ? 'Room assignment' : 'Room assignments';
+  return <section className={styles.assignments} aria-label={heading}>
+    <h3>{heading}{count > 1 && <span> · {count} units</span>}</h3>
+    <ul>
+      {reservation.units.map((line, index) => {
+        const name = assignmentLabel(line, rooms);
+        return <li key={line.lineId ?? index}>
+          <div className={styles.identity}>
+            <strong>{name ?? 'Unassigned'}</strong>
+            <span>{line.name}{line.assignment?.locked && ' · Fixed'}</span>
+          </div>
+          {canEdit && line.assignment && line.lineId && (
+            <Button size="sm" variant="outline" aria-haspopup="dialog" onPress={() => setEditing(line)}>
+              Change room<span className="sr-only"> for {name}</span>
+            </Button>
+          )}
+        </li>;
+      })}
+    </ul>
     {editing && <ChangeRoom name={assignmentLabel(editing, rooms)!} options={Object.fromEntries(targets.map(u => [u.id, u.name]))}
       close={() => setEditing(undefined)} submit={async (target, reason) => {
         const error = await save({ kind: 'assign', move: { reference: reservation.reference, lineId: editing.lineId!, target, reason } });
         if (!error) { setEditing(undefined); showSaveNotice('Room changed'); }
         return error;
       }} />}
-  </>;
+  </section>;
 }
 
 function ChangeRoom({ name, options, close, submit }: {
