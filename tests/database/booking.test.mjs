@@ -11,7 +11,7 @@ test('isolated PostgreSQL booking lifecycle', async t => {
   const prop = (await db.query('select id from properties')).rows[0].id;
   const staff = [crypto.randomUUID(),crypto.randomUUID()];
   const day='2027-05-12';
-  const room={ id:'suite',name:'Suite',occupancy:2,capacity:1,nightlyPrice:400000 };
+  const room={ id:'suite',name:'Suite',physical:[{id:'suite-1',name:'Suite 1'}],occupancy:2,capacity:1,nightlyPrice:400000 };
   const draft = {arrival:day, departure:'2027-05-13',partySize:2,quantities:{suite:1},
     guest:{name:'QA Guest',email:'test@example.test',phone:'09171234567'}};
   const scalar = async (sql,params,connection=db) => (await connection.query('select '+sql+' as result',params)).rows[0].result;
@@ -269,7 +269,7 @@ test('isolated PostgreSQL booking lifecycle', async t => {
     const create={kind:'create',draft:{...draft,separateGuest:true}};
     const block={kind:'block',id:'suite',block:{arrival:day,departure:draft.departure,units:1,reason:'QA closure',kind:'maintenance'}};
     const orders=[block,create].map(command=>prepare(current,command));
-    assert.ok(orders.every(order=>!order.error));
+    for (const order of orders) assert.equal(order.error, undefined);
     const [blocked,booked]=await Promise.all([
       commit(current.version,'block',orders[0].changes),
       commit(current.version,'create',orders[1].changes,staff[1]),
