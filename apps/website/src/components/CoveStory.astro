@@ -1,0 +1,144 @@
+---
+import { Image } from 'astro:assets';
+import sunset from '../assets/santorini-sunset.png';
+import terrace from '../assets/stay-terrace.webp';
+---
+
+<div class="story">
+  <div class="story-copy">
+    <svg class="sun" viewBox="0 0 120 80" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+      {Array.from({ length: 19 }, (_, i) => (
+        <path d={`M60 24V${i % 2 ? 13 : 5}`} transform={`rotate(${i * 10 - 90} 60 54)`} />
+      ))}
+      <path d="M37 54a23 23 0 0 1 46 0M7 54h106" />
+      <g class="waves">
+        <path d="M21 62q6-4 13 0t13 0 13 0 13 0 13 0 13 0M34 70q6-4 13 0t13 0 13 0 13 0" />
+      </g>
+    </svg>
+    <p class="eyebrow">The story of Fedenia Cove</p>
+    <h2 id="stay-title"><span>From Santorini</span> <em>to Cebu</em></h2>
+    <p class="story-text">Our owner’s love of vintage design led to a fascination with Santorini. A blue dome above a whitewashed wall. A glimpse of the sea through an arch.</p>
+    <p class="story-text">Those details are finding a new home at Fedenia Cove, now taking shape in Minglanilla, Cebu.</p>
+  </div>
+  <div class="window window-west">
+    <div class="view">
+      <Image src={sunset} alt="Whitewashed houses on the cliffs of Santorini at sunset" widths={[640, 960, 1280, 1600]} sizes="(max-width: 48rem) 120vw, 70vw" format="webp" quality={88} loading="lazy" />
+    </div>
+  </div>
+  <div class="window window-east">
+    <div class="view">
+      <img src={terrace.src} alt="A curved white terrace looking out over a plunge pool toward the sea" width={terrace.width} height={terrace.height} loading="lazy" decoding="async" />
+    </div>
+  </div>
+</div>
+
+<style>
+  @font-face {
+    font-family: 'Instrument Serif';
+    font-style: italic;
+    src: url('/fonts/instrument-serif-latin-400-italic.woff2') format('woff2');
+    font-display: swap;
+  }
+
+  .story {
+    display: grid;
+    grid-template-areas: 'west copy east';
+    grid-template-columns: 26% 1fr 26%;
+    align-items: center;
+    margin-inline: calc(-1 * var(--page-gutter));
+    padding: clamp(5rem, 8vw, 12rem) 3.5vw;
+    overflow: clip;
+    color: var(--santorini-blue);
+    text-align: center;
+    background: #fcfaf5;
+  }
+
+  .story-copy { grid-area: copy; }
+  .sun { width: clamp(4.5rem, 6.5vw, 8rem); }
+  .eyebrow {
+    margin: 1.25rem 0 1.75rem;
+    font: 600 clamp(0.65rem, 0.78vw, 0.875rem)/1.4 Manrope, sans-serif;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+  h2 {
+    margin: 0 0 clamp(1.75rem, 2.5vw, 3rem);
+    font: 400 7.1vw/0.94 'Instrument Serif', Georgia, serif;
+    letter-spacing: -0.035em;
+  }
+  h2 span, em { display: block; }
+  .story-text {
+    max-width: min(33vw, 40ch);
+    margin: 1em auto 0;
+    font: 400 clamp(1rem, 1.2vw, 1.375rem)/1.65 Manrope, sans-serif;
+    color: #233f56;
+    text-wrap: pretty;
+  }
+
+  .window {
+    position: relative;
+    aspect-ratio: 2 / 3;
+    container-type: inline-size;
+  }
+  .window::before {
+    content: '';
+    position: absolute;
+    inset: -3cqw;
+    border-radius: 53cqw 53cqw 0 0;
+    /* Continue the arch's light and shade down the two jambs. */
+    background:
+      conic-gradient(from 270deg at 50% 53cqw, #c9c3b9, #ada699 45deg, #dbd6cc 105deg, #fffef9 175deg 180deg, transparent 180deg),
+      linear-gradient(90deg, #c9c3b9 10%, #fffef9 90%);
+    box-shadow:
+      inset 1cqw 1.4cqw 2.5cqw #49381830,
+      0 0 0 2px #fffef9,
+      0 7cqw 5cqw -4cqw #49381845;
+  }
+  .view {
+    position: absolute;
+    inset: 4cqw;
+    border-radius: 46cqw 46cqw 0 0;
+    overflow: hidden;
+    box-shadow: 0 0 1.2cqw #fffaf1;
+  }
+  .view::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 1cqw 1.5cqw 4cqw #19264245;
+  }
+  .window::after {
+    content: '';
+    position: absolute;
+    inset: auto -5cqw -6cqw;
+    height: 10cqw;
+    clip-path: polygon(8% 0, 92% 0, 100% 70%, 100% 100%, 0 100%, 0 70%);
+    background: linear-gradient(#e4e0d6, #fffdf6 67%, white 70%, #e5dfd2 72%, #d5cebf);
+    border-radius: 0 0 1cqw 1cqw;
+  }
+  .window-west { grid-area: west; bottom: 3vw; }
+  .window-east { grid-area: east; top: 3vw; }
+  .window img {
+    display: block;
+    width: 100%;
+    height: 120%;
+    position: absolute;
+    top: -10%;
+    object-fit: cover;
+  }
+  .window-west img { object-position: 33% center; }
+
+  @media (max-width: 48rem) {
+    .story {
+      grid-template-areas: 'copy copy' 'west east';
+      grid-template-columns: 1fr 1fr;
+      gap: 4rem 6vw;
+      padding: 4rem var(--page-gutter) 4.5rem;
+    }
+    h2 { font-size: min(15vw, 6rem); }
+    .story-text { max-width: 38ch; }
+    .window-west { bottom: 5vw; }
+    .window-east { top: 5vw; }
+  }
+</style>

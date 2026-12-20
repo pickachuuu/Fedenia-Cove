@@ -1,0 +1,124 @@
+---
+import { Image } from 'astro:assets';
+import pool from '../assets/santorini-pool-at-night.webp';
+import lamplight from '../assets/evening-detail.webp';
+---
+
+<section id="activities" aria-label="Things to do at Fedenia Cove">
+  <article class="experience pool">
+    <Image src={pool} alt="A swimming pool reflecting the lights of arched doorways at dusk" widths={[640, 960, 1280, 1600]} sizes="100vw" loading="lazy" />
+    <div class="caption">
+      <svg width="72" height="32" viewBox="0 0 72 32" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        {[7,16,25].map(y => <path d={`M3 ${y} q5.5 -5 11 0t11 0t11 0t11 0t11 0t11 0`} />)}
+      </svg>
+      <p class="kicker">Things to do</p>
+      <h2>By the <em>pool</em></h2>
+      <p>Slip into the water before sunset. Stay for the first golden reflections of the evening.</p>
+    </div>
+  </article>
+  <article class="experience gatherings">
+    <Image src={lamplight} alt="Warm lamplight and an olive branch beside an arched window at dusk" widths={[640, 960, 1280, 1600]} sizes="100vw" loading="lazy" />
+    <div class="caption">
+      <svg width="72" height="40" viewBox="0 0 72 40" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <path d="M36 2Q36 20 20 20Q36 20 36 38Q36 20 52 20Q36 20 36 2Z" />
+        <path d="M10 12v16M3 20h14m45-8v16m-7-8h14" />
+      </svg>
+      <p class="kicker">The function hall</p>
+      <h2>Private <em>events</em></h2>
+      <p>Bring friends and family together for a birthday, a reunion or a private dinner in our function hall.</p>
+      <p>Planning a wedding? Ask us whether the hall would suit your celebration.</p>
+      <a href="#contact">Contact us <span aria-hidden="true">↘</span></a>
+    </div>
+  </article>
+</section>
+
+<style>
+  #activities {
+    --header: 4.375rem;
+    margin-inline: calc(-1 * var(--page-gutter));
+    scroll-margin-block-start: var(--header);
+    background: #fcfaf5;
+    isolation: isolate;
+  }
+
+  .experience {
+    position: relative;
+    display: grid;
+    align-items: center;
+    isolation: isolate;
+    overflow: hidden;
+    box-sizing: border-box;
+    min-height: calc(100svh - var(--header));
+    padding: clamp(4rem, 8vh, 8rem) var(--page-gutter);
+    color: white;
+    background: #102c48;
+    font: 400 clamp(1rem, 1.25vw, 1.375rem)/1.6 Manrope, system-ui, sans-serif;
+  }
+
+  .experience img, .experience::after {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -2;
+    object-fit: cover;
+  }
+
+  .pool { text-align: center; justify-items: center; }
+  .pool img { object-position: center 92%; }
+  .experience::after {
+    content: '';
+    z-index: -1;
+    background: linear-gradient(#081a2d42, #0319329e 56%, #0627473d);
+  }
+
+  .gatherings { background: #493324; padding-inline: 9vw; }
+  .gatherings img { object-position: center 53%; }
+  .gatherings::after {
+    background: linear-gradient(90deg, #21160edd, #21160e8f 41%, transparent 80%);
+  }
+
+  svg { width: clamp(3rem, 4vw, 5rem); height: auto; }
+  .kicker {
+    margin: 1rem 0 1.5rem;
+    font-size: clamp(0.6875rem, 0.8vw, 0.9375rem);
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+  }
+  h2 {
+    margin: 0 0 1.75rem;
+    font: 400 min(11vw, 19svh)/0.95 'Instrument Serif', Georgia, serif;
+    letter-spacing: -0.035em;
+  }
+  .gatherings h2 { font-size: min(9vw, 16svh); }
+  p:not(.kicker) { margin: 0.8em 0 0; max-width: 38ch; text-wrap: balance; }
+  .pool p { margin-inline: auto; }
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 0.75rem 1.5rem;
+    margin-top: 2rem;
+    color: inherit;
+    background: #24160838;
+    border: 1px solid #fffc;
+    border-radius: 99px;
+    font-size: 1rem;
+    text-decoration: none;
+  }
+  a:hover, a:focus-visible { color: #302217; background: white; }
+
+  @media (prefers-reduced-motion: no-preference) and (min-height: 36rem) {
+    .pool { position: sticky; top: var(--header); }
+    a { transition: color 200ms, background 200ms; }
+  }
+
+  @media (max-width: 48rem) {
+    #activities { --header: 4rem; }
+    .experience { padding-inline: var(--page-gutter); }
+    .gatherings { align-items: end; }
+    .gatherings::after { background: linear-gradient(transparent, #20140fbf 55%, #1b100cee); }
+    h2, .gatherings h2 { font-size: 16vw; }
+    .pool img { object-position: 40% center; }
+  }
+</style>

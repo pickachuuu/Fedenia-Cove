@@ -2,14 +2,22 @@
 import 'lenis/dist/lenis.css';
 import '../styles/tailwind.css';
 import { getImage, Image } from 'astro:assets';
+import SiteHeader from '../components/SiteHeader.astro';
 import heroPhoto from '../assets/hero-resort-render.webp';
 import footerResort from '../assets/footer-santorini.png';
 import diningTerrace from '../assets/santorini-dining-terrace.webp';
-import poolAtNight from '../assets/santorini-pool-at-night.webp';
-import stayInterior from '../assets/stay-interior.webp';
-import stayTerrace from '../assets/stay-terrace.webp';
+import PoolAndEvents from '../components/PoolAndEvents.astro';
+import eveningLounge from '../assets/evening-lounge.webp';
+import CoveStory from '../components/CoveStory.astro';
 
 const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
+const resortLinks = [
+  { label: 'About Us', href: '#stay' },
+  { label: 'Accommodation', href: '/book' },
+  { label: 'Activities', href: '#activities' },
+  { label: 'Dining & Bar', href: '#dining' },
+  { label: 'Contact Us', href: '#contact' },
+];
 const socialLinks = [
   {
     name: 'Instagram',
@@ -56,14 +64,14 @@ const heroSrcSet = [
     <title>Fedenia Cove | Santorini-Inspired Resort in Minglanilla, Cebu</title>
     <meta name="description" content={siteDescription} />
     <link rel="icon" type="image/svg+xml" href="/brand/working-logo/emblem.svg" />
+    <link rel="preload" href="/fonts/instrument-serif-latin-400.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
     <link rel="preconnect" href="https://api.fontshare.com" />
     <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin="anonymous" />
     <script is:inline>
-      if (performance.getEntriesByType('navigation')[0]?.type === 'reload') {
+      if (!location.hash && performance.getEntriesByType('navigation')[0]?.type === 'reload') {
         const restoration = history.scrollRestoration;
         const resetScroll = () => window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
         history.scrollRestoration = 'manual';
-        if (location.hash) history.replaceState(history.state, '', location.href.split('#')[0]);
 
         document.addEventListener('DOMContentLoaded', resetScroll, { once: true });
         window.addEventListener('pageshow', () => {
@@ -74,36 +82,14 @@ const heroSrcSet = [
           });
         }, { once: true });
       }
-
-      if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
-        const root = document.documentElement;
-        root.classList.add('hero-motion-pending');
-        setTimeout(() => root.classList.remove('hero-motion-pending'), 2500);
-      }
     </script>
     <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f%5B%5D=zodiak%40400&amp;display=swap" />
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
-    <header class="site-header">
-      <nav class="site-nav" aria-label="Main navigation">
-        <a class="site-home" href="/" aria-label="Fedenia Cove home">
-          <img class="site-logo" src="/brand/working-logo/emblem.svg" alt="" width="972" height="962" />
-          <span class="site-wordmark">
-            <span class="site-wordmark-name">Fedenia Cove</span>
-            <span class="site-wordmark-location">Minglanilla</span>
-          </span>
-        </a>
-        <div class="site-menu">
-          <ul class="site-nav-links">
-            <li><a href="/">Home</a></li>
-          </ul>
-          <a class="booking-cta" href={bookingUrl}>Book Now</a>
-        </div>
-      </nav>
-    </header>
+    <SiteHeader overlay />
     <main id="main-content" tabindex="-1">
-      <div id="about" class="hero-stage" style={`--hero-image-ratio: ${heroPhoto.width} / ${heroPhoto.height}`}>
+      <div id="about" class="hero-stage">
         <picture class="hero-image">
           <source media="(max-width: 42rem)" srcset={mobileHeroSrcSet} sizes={heroSizes} />
           <img
@@ -122,48 +108,23 @@ const heroSrcSet = [
         </picture>
         <section class="hero-copy" aria-labelledby="welcome-title">
           <div class="hero-heading">
-            <p class="hero-location" data-hero-intro>Minglanilla, Cebu</p>
-            <h1 id="welcome-title" class="hero-name" data-hero-intro>Fedenia Cove</h1>
+            <p class="hero-location">Minglanilla, Cebu</p>
+            <h1 id="welcome-title" class="hero-name"><span>Fedenia</span> <span>Cove</span></h1>
           </div>
-          <div class="hero-actions" data-hero-intro>
-            <p class="hero-description">A new resort is taking shape.</p>
+          <div class="hero-actions">
+            <p class="hero-description">Inspired by Santorini. Rooted in Cebu.</p>
             <a class="booking-cta hero-booking" href={bookingUrl}>Book Now</a>
           </div>
         </section>
+        <a class="hero-explore" href="#stay">Scroll to explore</a>
       </div>
       <section id="stay" class="stay-section" aria-labelledby="stay-title">
-        <div class="stay-layout">
-          <div class="stay-copy">
-            <h2 id="stay-title" data-reveal-title>A nod to Santorini</h2>
-            <p>Fedenia Cove’s owner has a soft spot for vintage design. That’s what drew them to Santorini’s traditional architecture, which inspired the resort’s whitewashed walls, blue domes and rounded arches.</p>
-          </div>
-          <figure class="stay-photos" data-reveal-photos>
-            <div class="stay-photo">
-              <img
-                src={stayTerrace.src}
-                width={stayTerrace.width}
-                height={stayTerrace.height}
-                alt="A whitewashed terrace with a plunge pool and a view of the sea at dusk"
-                loading="lazy"
-                decoding="async"
-              />
-            </div>
-            <div class="stay-photo stay-photo--offset">
-              <img
-                src={stayInterior.src}
-                width={stayInterior.width}
-                height={stayInterior.height}
-                alt="An arched lounge with soft lighting and doors opening onto a sea-facing balcony"
-                loading="lazy"
-                decoding="async"
-              />
-            </div>
-          </figure>
-        </div>
+        <CoveStory />
+        <PoolAndEvents />
         <div id="evenings" class="stay-layout stay-layout--evening">
           <div class="stay-copy">
-            <h3 data-reveal-title>Stay for dinner</h3>
-            <p>Come down for a swim in the afternoon. Later, have a drink at the bar before taking a table on the terrace. The resort also has space for events and celebrations, with a stage for speeches and performances.</p>
+            <h3 id="dining" data-reveal-title>Dining &amp; Bar</h3>
+            <p>After a swim, have a drink at the bar before taking a table on the terrace for dinner.</p>
           </div>
           <figure class="stay-photos" data-reveal-photos>
             <div class="stay-photo">
@@ -176,10 +137,10 @@ const heroSrcSet = [
                 decoding="async"
               />
             </div>
-            <div class="stay-photo stay-photo--offset stay-photo--pool">
+            <div class="stay-photo stay-photo--offset stay-photo--lounge">
               <Image
-                src={poolAtNight}
-                alt="A blue pool at night beside warm-lit steps and an arched sitting area"
+                src={eveningLounge}
+                alt="A warmly lit lounge with an arched opening at dusk"
                 widths={[480, 800, 1200, 1600]}
                 sizes="(max-width: 36rem) 85vw, (max-width: 50rem) 42vw, 30vw"
                 loading="lazy"
@@ -189,8 +150,10 @@ const heroSrcSet = [
           </figure>
         </div>
       </section>
-      <section id="book" class="closing-cta" aria-labelledby="closing-title">
-        <h2 id="closing-title">See you in Minglanilla</h2>
+      <section id="book" class="closing-cta" aria-labelledby="contact">
+        <h2 id="contact">Contact Us</h2>
+        <p>Fedenia Cove · Minglanilla, Cebu, Philippines</p>
+        {socialLinks.map(({ name, url }) => <a class="exclusive-use-link" href={url}>{name}</a>)}
         <a class="booking-cta" href={bookingUrl}>Book your stay</a>
         {exclusiveUseUrl ? (
           <div class="exclusive-use">
@@ -228,7 +191,7 @@ const heroSrcSet = [
             <nav aria-labelledby="footer-explore">
               <h2 id="footer-explore">Explore</h2>
               <ul>
-                <li><a href="#stay">Discover the Cove</a></li>
+                {resortLinks.map(({ label, href }) => <li><a href={href}>{label}</a></li>)}
               </ul>
             </nav>
             <div class="footer-location">
@@ -257,6 +220,18 @@ const heroSrcSet = [
 </html>
 
 <style>
+  @font-face {
+    font-family: 'Instrument Serif';
+    src: url('/fonts/instrument-serif-latin-400.woff2') format('woff2');
+    font-display: swap;
+  }
+
+  @font-face {
+    font-family: 'Hero fallback';
+    src: local('Times New Roman');
+    size-adjust: 70%;
+  }
+
   body {
     --page-gutter: clamp(1.5rem, 5vw, 7rem);
     --header-scroll-offset: 4.75rem;
@@ -283,8 +258,8 @@ const heroSrcSet = [
   }
 
   .stay-section {
-    scroll-margin-block-start: var(--header-scroll-offset);
-    padding: clamp(2.75rem, 4vw, 5rem) var(--page-gutter);
+    scroll-margin-block-start: 4rem;
+    padding: 0 var(--page-gutter) clamp(2.75rem, 4vw, 5rem);
     background: linear-gradient(to bottom, #fcfaf5 50%, #fff);
     color: #252c30;
   }
@@ -571,7 +546,6 @@ const heroSrcSet = [
 
   .stay-layout {
     display: grid;
-    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.65fr);
     align-items: center;
     gap: clamp(1.75rem, 3vw, 4.5rem);
   }
@@ -591,7 +565,7 @@ const heroSrcSet = [
     grid-area: photo;
   }
 
-  .stay-copy :is(h2, h3) {
+  .stay-copy h3 {
     inline-size: fit-content;
     margin: 0;
     color: var(--santorini-blue);
@@ -602,11 +576,9 @@ const heroSrcSet = [
     text-wrap: balance;
   }
 
-  .stay-copy h2 {
-    font-size: clamp(1.875rem, 4.15vw, 5.5rem);
-  }
-
+  #contact { scroll-margin-block-start: calc(var(--header-scroll-offset) + 3rem); }
   .stay-copy h3 {
+    scroll-margin-block-start: calc(var(--header-scroll-offset) + 1.5rem);
     font-size: clamp(1.75rem, 3.3vw, 4.25rem);
   }
 
@@ -675,7 +647,7 @@ const heroSrcSet = [
     object-position: center bottom;
   }
 
-  .stay-layout--evening .stay-photo--pool img {
+  .stay-layout--evening .stay-photo--lounge img {
     object-position: center 85%;
   }
 
@@ -708,12 +680,12 @@ const heroSrcSet = [
   }
 
   .hero-stage {
-    --photo-position: 65% top;
+    --photo-position: 65% bottom;
     font-family: Zodiak, Georgia, serif;
     position: relative;
     display: grid;
     inline-size: 100%;
-    aspect-ratio: var(--hero-image-ratio);
+    aspect-ratio: 1.4;
     min-block-size: 100vh;
     min-block-size: 100dvh;
     overflow: hidden;
@@ -721,138 +693,52 @@ const heroSrcSet = [
     background: #004cb3;
   }
 
-  .site-header {
-    position: fixed;
-    inset: 0 0 auto;
-    z-index: 10;
-    padding: clamp(1rem, 2.25vh, 2rem) var(--page-gutter);
-    color: #fff;
-    font-family: Zodiak, Georgia, serif;
-  }
-
-  .site-header[data-scrolled] {
-    padding-block: 0.625rem;
-  }
-
-  .site-header::before {
-    position: absolute;
-    z-index: -1;
-    inset: 0 0 -1rem;
-    background: linear-gradient(to bottom, rgb(8 31 58 / 55%), transparent);
-    opacity: 0;
+  .hero-stage::before {
     content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 3;
     pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' width='160' height='160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23grain)' opacity='.055' d='M0 0h160v160H0z'/%3E%3C/svg%3E");
   }
 
-  .site-header[data-scrolled]:not([data-past-hero])::before {
-    opacity: 1;
-  }
-
-  .site-header[data-past-hero] {
-    background-color: #102c48;
-  }
-
-  .site-nav {
+  .hero-explore {
+    position: absolute;
+    top: min(100svh, 100%);
+    transform: translateY(-100%);
+    left: 0;
+    z-index: 4;
     display: flex;
+    gap: 1rem;
     align-items: center;
-    gap: clamp(0.75rem, 2.5vw, 2rem);
-  }
-
-  .site-menu {
-    display: flex;
-    align-items: center;
-    gap: inherit;
-    margin-inline-start: auto;
-  }
-
-  .site-nav-links {
-    display: flex;
-    align-items: center;
-    gap: clamp(1rem, 2.5vw, 2rem);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .site-nav-links a {
-    display: flex;
-    align-items: center;
-    min-block-size: 2.75rem;
-    color: inherit;
-    text-decoration: none;
-    text-shadow: 0 1px 4px rgb(8 38 83 / 80%);
-    white-space: nowrap;
-  }
-
-  .site-nav-links a:hover {
-    text-decoration: underline;
-    text-underline-offset: 0.3em;
-  }
-
-  .site-header[data-past-hero] .site-nav-links a {
-    text-shadow: none;
-  }
-
-  .site-home {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: clamp(0.5rem, 1.4vw, 0.875rem);
-    color: inherit;
-    text-decoration: none;
-  }
-
-  .site-wordmark {
-    display: none;
-  }
-
-  .site-header[data-past-hero] .site-wordmark {
-    display: grid;
-    gap: 0.25rem;
-  }
-
-  .site-wordmark-name {
-    font-size: clamp(1.125rem, 2.5vw, 1.625rem);
-    line-height: 1.1;
-    white-space: nowrap;
-  }
-
-  .site-wordmark-location {
-    color: #dce7f1;
-    font: 500 0.6875rem/1.2 system-ui, sans-serif;
+    padding: 2rem var(--page-gutter);
+    color: white;
+    background: radial-gradient(ellipse at center, #071e3999, transparent 70%);
+    font: 600 0.6875rem/1.5 Manrope, system-ui, sans-serif;
     letter-spacing: 0.17em;
     text-transform: uppercase;
+    text-decoration: none;
+    text-shadow: 0 1px 4px #071e39;
   }
 
-  .site-home:focus-visible,
-  .site-nav-links a:focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: 4px;
-  }
-
-  .site-logo {
-    display: block;
-    width: clamp(4.75rem, 29vw, 112px);
-    height: auto;
-    filter: brightness(0) invert(1);
-  }
-
-  .site-header[data-scrolled] .site-logo {
-    width: 52px;
+  .hero-explore::before {
+    content: '';
+    height: 2.75rem;
+    width: 1px;
+    background: currentColor;
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .site-header {
-      transition: padding-block 220ms ease, background-color 220ms ease;
-    }
+    .hero-explore::before { animation: explore-line 2.6s ease-in-out infinite; }
+  }
 
-    .site-header::before {
-      transition: opacity 220ms ease;
-    }
+  @keyframes explore-line {
+    0%, 100% { transform: translateY(-6px) scaleY(0.65); }
+    50% { transform: translateY(6px); }
+  }
 
-    .site-logo {
-      transition: width 220ms ease;
-    }
+  @media (max-height: 36rem), (min-aspect-ratio: 2/1) {
+    .hero-explore { display: none; }
   }
 
   .hero-image,
@@ -868,21 +754,20 @@ const heroSrcSet = [
     height: 100%;
     object-fit: cover;
     object-position: var(--photo-position);
+    filter: saturate(0.92) contrast(0.97) brightness(0.99);
   }
 
   .hero-foreground {
     z-index: 2;
     mask: url('../assets/hero-resort-foreground.svg') var(--photo-position) / cover no-repeat;
-    will-change: transform;
     pointer-events: none;
   }
 
   .hero-copy {
-    --hero-copy-offset: min(8.5vh, 78px);
     position: relative;
     align-self: start;
     margin-inline: var(--page-gutter);
-    margin-block-start: calc(clamp(9.5rem, 14vh, 13rem) + var(--hero-copy-offset));
+    margin-block-start: clamp(max(10rem, 26svh), 16.5vw, 28rem);
     color: #fff;
   }
 
@@ -891,32 +776,83 @@ const heroSrcSet = [
     z-index: 1;
   }
 
-  :global(.hero-motion-pending) [data-hero-intro] {
-    opacity: 0;
-  }
-
-  :global(.hero-motion-pending) :is(.hero-image, .hero-foreground) {
-    transform: translateY(64%);
-  }
-
   .hero-location {
-    margin: 0 0 0.3em;
-    font-size: clamp(1.375rem, 2.15vw, 2.625rem);
-    line-height: 1.08;
+    margin: 0 0 clamp(0.875rem, 1.5vw, 1.75rem);
+    font: 600 clamp(0.6875rem, 0.9vw, 1rem)/1.4 system-ui, sans-serif;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+
+  .hero-name span {
+    display: inline-block;
+  }
+
+  @keyframes hero-pull-back {
+    from { scale: var(--opening-scale, 1.1); }
+    to { scale: 1; }
+  }
+
+  @keyframes hero-rise {
+    from {
+      opacity: 0;
+      translate: 0 var(--rise, 0.875rem);
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* CSS scale handles the entrance while scroll controls transform on both layers. */
+    .hero-image,
+    .hero-foreground {
+      transform-origin: 58% 85%;
+      transform: scale(var(--camera-scale, 1));
+      animation: hero-pull-back 3.2s cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
+    }
+
+    .hero-location,
+    .hero-name span,
+    .hero-actions {
+      animation: hero-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) 300ms backwards;
+    }
+
+    .hero-name span {
+      --rise: 32%;
+      animation-duration: 1.4s;
+      animation-delay: 450ms;
+    }
+
+    .hero-name span + span {
+      animation-delay: 600ms;
+    }
+
+    .hero-actions {
+      animation-duration: 900ms;
+      animation-delay: 1.2s;
+    }
+
+    .hero-actions:focus-within {
+      /* Show focused controls without restarting the entrance on blur. */
+      opacity: 1 !important;
+      translate: none !important;
+    }
   }
 
   .hero-name {
     --title-line-height: 0.82;
-    --title-stretch: 2.55;
+    --title-stretch: 1.38;
     display: block;
     margin: 0;
     margin-block-end: calc(var(--title-line-height) * 1em * (var(--title-stretch) - 1));
-    font-size: clamp(2rem, min(11.25vw, 22vh), 18rem);
-    font-weight: inherit;
+    font-family: 'Instrument Serif', 'Hero fallback', serif;
+    font-size: clamp(2rem, min(17.5vw, 34vh), 29rem);
+    font-weight: 400;
     line-height: var(--title-line-height);
     font-kerning: normal;
-    letter-spacing: 0.01em;
-    word-spacing: 0.04em;
+    letter-spacing: -0.002em;
+    word-spacing: 0.03em;
     text-transform: uppercase;
     white-space: nowrap;
     transform: scaleY(var(--title-stretch));
@@ -932,8 +868,7 @@ const heroSrcSet = [
 
   .hero-description {
     margin: 0;
-    font-size: clamp(1.0625rem, 1.43vw, 1.25rem);
-    line-height: 1.5;
+    font: 400 clamp(1rem, 1.35vw, 1.5rem)/1.5 Manrope, system-ui, sans-serif;
     text-shadow: 0 1px 4px rgb(8 38 83 / 65%);
   }
 
@@ -969,30 +904,15 @@ const heroSrcSet = [
     display: none;
   }
 
-  @media (max-width: 42rem), (max-width: 64rem) and (max-height: 30rem) and (pointer: coarse) {
-    .site-header {
-      padding-block: 0.75rem;
-    }
-
-    .site-logo,
-    .site-header[data-scrolled] .site-logo {
-      width: 2.75rem;
-    }
-
-    .site-menu {
-      display: none;
-    }
-  }
-
   @media (min-width: 44rem) and (max-height: 33rem) {
     .hero-copy {
       margin-inline-start: calc(var(--page-gutter) + 8rem);
-      margin-block-start: calc(15vh + var(--hero-copy-offset));
+      margin-block-start: 23.5vh;
     }
 
     .hero-name {
-      --title-stretch: 2.35;
-      font-size: min(8.25vw, 14vh);
+      --title-stretch: 1.46;
+      font-size: min(13.2vw, 22.4vh);
     }
   }
 
@@ -1016,12 +936,19 @@ const heroSrcSet = [
       display: none;
     }
 
-    :global(.hero-motion-pending) [data-hero-intro] {
-      opacity: 1;
+    .hero-image {
+      --opening-scale: 1.05;
+      animation-duration: 2s;
     }
 
-    :global(.hero-motion-pending) .hero-image {
-      transform: none;
+    .hero-name span {
+      --rise: 18%;
+      animation-duration: 1s;
+      animation-delay: 260ms;
+    }
+
+    .hero-name span + span {
+      animation-delay: 380ms;
     }
 
     .hero-copy {
@@ -1033,16 +960,14 @@ const heroSrcSet = [
     .hero-location {
       margin-block-end: 0.75rem;
       color: #e5efff;
-      font: 600 0.6875rem/1.4 system-ui, sans-serif;
       letter-spacing: 0.16em;
-      text-transform: uppercase;
     }
 
     .hero-name {
       margin-block-end: 0;
-      font-size: clamp(2rem, min(13vw, 15svh), 4.75rem);
-      line-height: 1.05;
-      letter-spacing: -0.05em;
+      font-size: clamp(2rem, min(19vw, 16svh), 6.5rem);
+      line-height: 0.95;
+      letter-spacing: -0.02em;
       word-spacing: normal;
       text-transform: none;
       white-space: normal;
@@ -1052,12 +977,13 @@ const heroSrcSet = [
 
     .hero-actions {
       padding-block-start: 0.75rem;
+      animation-delay: 500ms;
     }
 
     .hero-description {
       color: #f3f7ff;
-      font: 400 1rem/1.45 system-ui, sans-serif;
-      text-wrap: pretty;
+      font: 400 1rem/1.45 Manrope, system-ui, sans-serif;
+      text-wrap: balance;
     }
 
     .hero-booking:not([hidden]) {
@@ -1095,29 +1021,7 @@ const heroSrcSet = [
 
   gsap.registerPlugin(ScrollTrigger);
 
-  const header = document.querySelector<HTMLElement>('.site-header')!;
   const hero = document.querySelector<HTMLElement>('.hero-stage')!;
-  let heroBottom = 0;
-  let headerHeight = 0;
-  const updateHeader = () => {
-    const scrollTop = window.scrollY;
-    const scrolled = scrollTop > 64;
-    const pastHero = scrolled && scrollTop >= heroBottom - headerHeight;
-    header.toggleAttribute('data-scrolled', scrolled);
-    header.toggleAttribute('data-past-hero', pastHero);
-  };
-  const measureHeader = () => {
-    heroBottom = hero.getBoundingClientRect().bottom + window.scrollY;
-    headerHeight = header.offsetHeight;
-    updateHeader();
-  };
-  const headerObserver = new ResizeObserver(measureHeader);
-  headerObserver.observe(header);
-  headerObserver.observe(hero);
-  window.addEventListener('scroll', updateHeader, { passive: true });
-  window.addEventListener('pageshow', measureHeader);
-  measureHeader();
-
   const motion = gsap.matchMedia();
   const motionAllowed = '(prefers-reduced-motion: no-preference)';
 
@@ -1125,41 +1029,11 @@ const heroSrcSet = [
     motionAllowed,
     compactHero: '(max-width: 42rem), (max-width: 64rem) and (max-height: 30rem) and (pointer: coarse)',
   }, ({ conditions }) => {
-    document.documentElement.classList.remove('hero-motion-pending');
     if (!conditions?.motionAllowed || conditions.compactHero) return;
 
-    const photo = hero.querySelector<HTMLImageElement>('.hero-image img')!;
-    const photoLayers = hero.querySelectorAll('.hero-image, .hero-foreground');
-    const copyLayers = hero.querySelectorAll('.hero-heading, .hero-actions');
-    const introText = hero.querySelectorAll('[data-hero-intro]');
-    const [location, title, supportingCopy] = introText;
-
-    gsap.set(photoLayers, { y: 0, yPercent: 64 });
-    gsap.set(introText, { opacity: 0 });
-
-    gsap.to(location, { opacity: 1, duration: 0.55, delay: 0.08, ease: 'sine.out' });
-
-    const entrance = gsap.timeline({ paused: true, defaults: { ease: 'sine.out' } });
-    entrance
-      .to(photoLayers, { yPercent: 0, duration: 1.85, ease: 'sine.inOut' }, 0)
-      .to(title, { opacity: 1, duration: 0.75 }, 0.52)
-      .to(supportingCopy, { opacity: 1, duration: 0.65 }, 1.16);
-
-    let active = true;
-    const playEntrance = () => {
-      gsap.ticker.remove(playEntrance);
-      if (hero.getBoundingClientRect().bottom <= 0) entrance.progress(1);
-      else entrance.play();
-    };
-    const queueEntrance = () => {
-      // Start on a fresh tick so time spent decoding the photo doesn't skip the opening frames.
-      if (active) gsap.ticker.add(playEntrance);
-    };
-    void photo.decode().then(queueEntrance, queueEntrance);
-
-    gsap.to(copyLayers, {
-      y: () => hero.clientHeight * -0.12,
-      ease: 'none',
+    // Let the roofline overtake the title as the visitor scrolls.
+    gsap.timeline({
+      defaults: { ease: 'none' },
       scrollTrigger: {
         trigger: hero,
         start: 'top top',
@@ -1167,12 +1041,14 @@ const heroSrcSet = [
         scrub: true,
         invalidateOnRefresh: true,
       },
-    });
-
-    return () => {
-      active = false;
-      gsap.ticker.remove(playEntrance);
-    };
+    })
+      .fromTo(hero.querySelectorAll('.hero-image, .hero-foreground'),
+        { '--camera-scale': 1 }, { '--camera-scale': 1.06, duration: 1 }, 0)
+      .to(hero.querySelectorAll('.hero-heading, .hero-actions'), {
+        y: () => hero.clientHeight * 0.24,
+        duration: 1,
+      }, 0)
+      .to(hero.querySelectorAll('.hero-description'), { opacity: 0, duration: 0.16 }, 0.04);
   });
 
   motion.add(motionAllowed, () => {
@@ -1181,6 +1057,40 @@ const heroSrcSet = [
     lenis.on('scroll', ScrollTrigger.update);
     gsap.ticker.add(tick);
     gsap.ticker.lagSmoothing(0);
+
+    const pool = document.querySelector<HTMLElement>('#activities .pool')!;
+    const gatherings = document.querySelector<HTMLElement>('#activities .gatherings')!;
+
+    // Open the pool image out of the ivory story section as it enters the viewport.
+    gsap.timeline({
+      defaults: { ease: 'none' },
+      scrollTrigger: { trigger: '#activities', start: 'top bottom', end: 'top 12%', scrub: true },
+    })
+      .fromTo(pool, { clipPath: 'inset(8% 14% round 40px)' }, { clipPath: 'inset(0% 0% round 0px)', duration: 1 }, 0)
+      .from(pool.querySelector('img'), { scale: 1.16, duration: 1 }, 0)
+      .from(pool.querySelector('.caption'), { y: 50, opacity: 0, duration: 0.55 }, 0.25);
+
+    // The hall rises over the pool in normal document flow.
+    gsap.timeline({
+      defaults: { ease: 'none' },
+      scrollTrigger: { trigger: gatherings, start: 'top bottom', end: 'top 10%', scrub: true },
+    })
+      .to(pool.querySelector('.caption'), { y: -55, opacity: 0, duration: 0.45 }, 0)
+      .from(gatherings.querySelector('img'), { scale: 1.14, duration: 1 }, 0)
+      .from(gatherings.querySelector('h2'), { y: 55, clipPath: 'inset(0 0 100% 0)', duration: 0.42 }, 0.15);
+
+    const story = document.querySelector<HTMLElement>('.story')!;
+    const storyMotion = gsap.timeline({
+      defaults: { ease: 'none' },
+      scrollTrigger: { trigger: story, start: 'top bottom', end: 'bottom top', scrub: true },
+    });
+    storyMotion
+      .from(story.querySelectorAll('.window'), { scale: 0.88, duration: 0.35, ease: 'power2.out' }, 0)
+      .fromTo(story.querySelectorAll('.window img'), { yPercent: -7 }, { yPercent: 7, duration: 1 }, 0)
+      .fromTo(story.querySelector('.window-west'), { yPercent: 8 }, { yPercent: -8, duration: 1 }, 0)
+      .fromTo(story.querySelector('.window-east'), { yPercent: -6 }, { yPercent: 6, duration: 1 }, 0)
+      .from(story.querySelectorAll('h2 span, h2 em'), { opacity: 0, y: 32, stagger: 0.035, duration: 0.14 }, 0.04)
+      .from(story.querySelector('.sun'), { scale: 0.6, opacity: 0, duration: 0.18 }, 0);
 
     document.querySelectorAll('[data-reveal-photos]').forEach(photos => {
       gsap.fromTo(photos.querySelectorAll('img'), {
