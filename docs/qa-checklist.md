@@ -1,5 +1,7 @@
 # Fedenia Cove booking audit · 17 December 2026
 
+See the [20 December readiness review](operations-readiness.md) for current results, hold deadline fixes and outstanding release decisions. The counts below describe the 17 December run.
+
 ## Six fixes verified locally
 
 - [x] **Deposit recalculation** — Shortening a two-night stay to one night confirms the booking once when the amount already paid covers the new deposit.
@@ -42,11 +44,13 @@ Counts exclude parent test groups and repeated runs. Tests use fictional data. N
 - [x] Test property isolation, denied browser roles, membership revocation and single-use invitation activation. Four scheduler claims produced one winner.
 - [x] Run real booking, scheduling and webhook Edge handlers through a local Auth and RPC transport into PostgreSQL. A simulated rate limit, a lost result write, two workers, five stale saves and eight simulated signed callbacks produced exactly four delivered records for pending, confirmation, update and cancellation. External mail was intercepted.
 
+- [x] On 20 December, verified that a payment waiting for the property lock across the deadline fails even when no expiry worker has saved yet.
+
 ## Remaining before release
 
 - [ ] Decide whether holds shorter than an hour need reminders and whether moving a booking entirely into the past should be permitted.
 - [ ] Rehearse hosted Supabase Auth, staff invitations, account recovery, expired sessions, scheduler timing and provider redelivery in a disposable staging property. The local suite excludes the hosted cron, Vault and pg_net migration.
-- [ ] Verify a payment validated before expiry but committed after its deadline when no competing expiry has saved yet. Check that a failed settings refresh recovers without hiding stale results.
+- [ ] Check that a failed settings refresh recovers without hiding stale results.
 - [ ] Repeat Firefox on a compatible host. macOS blocked its browser process here. Test physical mobile devices, touch, screen readers, zoom, table scrolling, all sort and pagination controls and real mail clients.
 - [ ] Run extended concurrent browser load, poor connectivity, outages, memory soak and hosted backup restoration. Local timings are not production capacity estimates.
 - [ ] Verify refund approval, payment reconciliation and cancellation policies when defined. Public self-service checkout and Maya are outside the current implementation.
