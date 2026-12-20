@@ -6,6 +6,7 @@ import SiteHeader from '../components/SiteHeader.astro';
 import heroPhoto from '../assets/hero-resort-render.webp';
 import footerResort from '../assets/footer-santorini.png';
 import diningTerrace from '../assets/santorini-dining-terrace.webp';
+import AccommodationPreview from '../components/AccommodationPreview.astro';
 import PoolAndEvents from '../components/PoolAndEvents.astro';
 import eveningLounge from '../assets/evening-lounge.webp';
 import CoveStory from '../components/CoveStory.astro';
@@ -120,6 +121,7 @@ const heroSrcSet = [
       </div>
       <section id="stay" class="stay-section" aria-labelledby="stay-title">
         <CoveStory />
+        <AccommodationPreview />
         <PoolAndEvents />
         <div id="evenings" class="stay-layout stay-layout--evening">
           <div class="stay-copy">
@@ -1061,7 +1063,15 @@ const heroSrcSet = [
     const pool = document.querySelector<HTMLElement>('#activities .pool')!;
     const gatherings = document.querySelector<HTMLElement>('#activities .gatherings')!;
 
-    // Open the pool image out of the ivory story section as it enters the viewport.
+    const preview = document.getElementById('accommodation')!;
+    gsap.fromTo(preview.querySelectorAll('.print'), {
+      y: i => i === 1 ? -14 : 18,
+    }, {
+      y: i => i === 1 ? 14 : -18,
+      ease: 'none',
+      scrollTrigger: { trigger: preview, start: 'top bottom', end: 'bottom top', scrub: true },
+    });
+
     gsap.timeline({
       defaults: { ease: 'none' },
       scrollTrigger: { trigger: '#activities', start: 'top bottom', end: 'top 12%', scrub: true },

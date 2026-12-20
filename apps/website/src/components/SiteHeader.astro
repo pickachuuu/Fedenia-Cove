@@ -21,7 +21,7 @@ const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
     <div class="site-menu" id="site-menu" data-lenis-prevent>
       <a href="/" aria-current={overlay ? 'location' : undefined}>Home</a>
       <a href="/#stay">About Us</a>
-      <a href="/book" aria-current={!overlay ? 'location' : undefined}>Accommodation</a>
+      <a href="/book" data-section="accommodation" aria-current={!overlay ? 'location' : undefined}>Accommodation</a>
       <details>
         <summary>Our Services</summary>
         <div class="services">
@@ -346,8 +346,8 @@ const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
     let heroBottom = 0;
     const resort = document.getElementById('stay')!;
     const home = header.querySelector<HTMLAnchorElement>('.site-menu a[href="/"]')!;
-    const sections = Array.from(header.querySelectorAll<HTMLAnchorElement>('.site-menu a[href^="/#"]'),
-      link => ({ link, target: document.getElementById(link.hash.slice(1))!, start: 0 }));
+    const sections = Array.from(header.querySelectorAll<HTMLAnchorElement>('.site-menu a[href^="/#"], .site-menu [data-section]'),
+      link => ({ link, target: document.getElementById(link.dataset.section || link.hash.slice(1))!, start: 0 }));
     let current = home;
     let headerOffset = 0;
     const updateHeader = () => {
