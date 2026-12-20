@@ -4,25 +4,10 @@ import { chromium } from 'playwright';
 import { startFixture, signIn, base } from './ui-fixture.mjs';
 import { availableUnits, remainingBalance } from '../../supabase/functions/_shared/demo/preview-data.ts';
 
-const button = (root,name) => root.getByRole('button',{name,exact:true}).first();
+import { button, createBooking } from './booking-steps.mjs';
 
 async function createAndFind(page,state,slug) {
-  const name = 'QA Guest '+slug;
-  await page.goto(base+'/');
-  for (const step of ['New reservation','Continue','Add Guest Room','Continue']) {
-    await button(page,step).click();
-  }
-  const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Lead guest').fill(name);
-  await dialog.getByLabel('Email (optional)').fill(slug+'@example.test');
-  await button(dialog,'Review').click();
-  await button(dialog,'Create reservation').click();
-  await page.waitForURL(url=>url.pathname==='/reservations');
-  const search = page.getByRole('searchbox',{name:'Search reservations'});
-  await search.fill(name);
-  await page.getByRole('row',{name}).click();
-  await page.getByRole('heading',{name}).waitFor();
-  assert.equal(await page.getByRole('rowheader').count(),1);
+  const name = await createBooking(page,slug);
   const current = () => state.store.getState().reservations.find(b=>b.guest.name===name);
   assert.equal(current().status,'pending');
   assert.equal(current().deposit,210000);

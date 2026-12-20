@@ -18,7 +18,9 @@ const token = ['{"alg":"HS256"}', JSON.stringify({ sub: user.id, exp: Math.floor
   .map(v => Buffer.from(v).toString('base64url')).join('.');
 const auth = { access_token: token, token_type: 'bearer', refresh_token: 'mock', expires_in: 3600, user };
 
-export async function startFixture() {
+export const staffIdentity = { user:user.id, token };
+
+export async function startFixture(system) {
   const photos = new Map();
   // Production auth uses __Host- cookies. Provide HTTPS even on WebKit, with
   // an ephemeral loopback certificate kept only in this process.
@@ -78,6 +80,15 @@ export async function startFixture() {
     let body = '';
     for await (const part of req) body += part;
     try {
+      if (system && (req.url === '/functions/v1/operations-demo' || req.url === '/rest/v1/rpc/staff_role_for_member')) {
+        const origin = req.url.startsWith('/functions/') ? system.origin : 'http://' + system.local;
+        const response = await fetch(origin + req.url, {
+          method:'POST', body, headers:{Authorization:req.headers.authorization ?? '', 'Content-Type':'application/json'},
+        });
+        res.writeHead(response.status,{'Content-Type':'application/json'});
+        res.end(await response.text());
+        return;
+      }
       const input = body ? JSON.parse(body) : {};
       if (req.url.endsWith('/space-media')) {
         const file = photos.get(input.id)?.[input.size];
@@ -105,7 +116,7 @@ export async function startFixture() {
   await once(mock, 'listening');
   const next = spawn(process.execPath, ['node_modules/next/dist/bin/next','start','apps/operations','-H','127.0.0.1','-p','4671'], {
     env: { ...process.env, SUPABASE_URL:'http://127.0.0.1:4670', SUPABASE_PUBLISHABLE_KEY:'sb_publishable_mock',
-      OPERATIONS_PROPERTY_ID:crypto.randomUUID(), OPERATIONS_PREVIEW_RESERVATIONS:'true', NEXT_TELEMETRY_DISABLED:'1' },
+      OPERATIONS_PROPERTY_ID:system?.property ?? crypto.randomUUID(), OPERATIONS_PREVIEW_RESERVATIONS:'true', NEXT_TELEMETRY_DISABLED:'1' },
     stdio: ['ignore','pipe','inherit'],
   });
   const close = () => { next.kill(); proxy.close(); proxy.closeAllConnections(); mock.close(); mock.closeAllConnections(); };
