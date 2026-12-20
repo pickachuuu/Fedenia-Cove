@@ -1,0 +1,390 @@
+---
+interface Props { overlay?: boolean }
+const { overlay = false } = Astro.props;
+const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
+---
+<header class:list={["site-header", { overlay }]} data-scrolled={!overlay || undefined} data-past-hero={!overlay || undefined}>
+  <nav class="site-nav" aria-label="Main navigation">
+    <a class="site-home" href="/" aria-label="Fedenia Cove home">
+      <img class="site-logo" src="/brand/working-logo/emblem.svg" alt="" width="972" height="962" />
+      <span class="site-wordmark">
+        <span class="site-wordmark-name">Fedenia Cove</span>
+        <span class="site-wordmark-location">Minglanilla</span>
+      </span>
+    </a>
+    <button class="menu-toggle" type="button" aria-controls="site-menu" aria-expanded="false">
+      Menu
+      <svg width="20" height="16" viewBox="0 0 20 16" fill="none" aria-hidden="true">
+        <path d="M1 5h18M1 11h18" stroke="currentColor" stroke-width="1.5" />
+      </svg>
+    </button>
+    <div class="site-menu" id="site-menu" data-lenis-prevent>
+      <a href="/" aria-current={overlay ? 'location' : undefined}>Home</a>
+      <a href="/#stay">About Us</a>
+      <a href="/book" aria-current={!overlay ? 'location' : undefined}>Accommodation</a>
+      <details>
+        <summary>Our Services</summary>
+        <div class="services">
+          <a href="/#activities">Activities</a>
+          <a href="/#dining">Dining &amp; Bar</a>
+        </div>
+      </details>
+      <a href="/#contact">Contact Us</a>
+      <a class="booking-cta" href={bookingUrl}>Book Now</a>
+    </div>
+  </nav>
+</header>
+
+<style>
+  @font-face {
+    font-family: Manrope;
+    src: url('/fonts/manrope-latin-400-normal.woff2') format('woff2');
+    font-display: swap;
+  }
+
+  .site-header {
+    position: sticky;
+    inset: 0 0 auto;
+    z-index: 10;
+    padding: clamp(1rem, 2.25vh, 2rem) clamp(1.5rem, 5vw, 7rem);
+    color: #fff;
+    font: 400 clamp(1rem, 1.1vw, 1.1875rem)/1.4 Manrope, system-ui, sans-serif;
+  }
+
+  .site-header[data-scrolled] {
+    padding-block: 0.625rem;
+  }
+
+  .site-header::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 -1rem;
+    background: linear-gradient(to bottom, rgb(8 31 58 / 55%), transparent);
+    opacity: 0;
+    content: '';
+    pointer-events: none;
+  }
+
+  .site-header[data-scrolled]:not([data-past-hero])::before {
+    opacity: 1;
+  }
+
+  .site-header[data-past-hero],
+  .site-header:has([aria-expanded="true"]) {
+    background-color: #102c48;
+  }
+
+  .site-nav {
+    display: flex;
+    align-items: center;
+    gap: clamp(0.75rem, 2.5vw, 2rem);
+  }
+
+  .menu-toggle {
+    display: none;
+    align-items: center;
+    gap: 0.625rem;
+    margin-inline-start: auto;
+    min-block-size: 2.75rem;
+    padding-inline: 0.875rem;
+    color: inherit;
+    font: inherit;
+    border: 1px solid rgb(255 255 255 / 70%);
+    background: rgb(8 31 58 / 30%);
+    cursor: pointer;
+  }
+
+  .site-home {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: clamp(0.5rem, 1.4vw, 0.875rem);
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .site-wordmark {
+    display: none;
+  }
+
+  .site-header[data-past-hero] .site-wordmark {
+    display: grid;
+    gap: 0.25rem;
+  }
+
+  .site-wordmark-name {
+    font-family: Zodiak, Georgia, serif;
+    font-size: clamp(1.125rem, 2.5vw, 1.625rem);
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  .site-wordmark-location {
+    color: #dce7f1;
+    font: 500 0.6875rem/1.2 system-ui, sans-serif;
+    letter-spacing: 0.17em;
+    text-transform: uppercase;
+  }
+
+  .site-home:focus-visible,
+  :is(.site-menu a, summary, .menu-toggle):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 4px;
+  }
+
+  .site-logo {
+    display: block;
+    width: clamp(4rem, 5.6vw, 5.5rem);
+    height: auto;
+    filter: brightness(0) invert(1);
+  }
+
+  .site-header[data-scrolled] .site-logo {
+    width: 52px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .site-header {
+      transition: padding-block 220ms ease, background-color 220ms ease;
+    }
+
+    .site-header::before {
+      transition: opacity 220ms ease;
+    }
+
+    .site-logo {
+      transition: width 220ms ease;
+    }
+  }
+
+
+  .overlay { position: fixed; }
+  .site-menu {
+    display: flex;
+    align-items: center;
+    gap: clamp(1.25rem, 2.45vw, 3.25rem);
+    margin-inline-start: auto;
+  }
+
+  .site-menu a, summary {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    white-space: nowrap;
+    color: inherit;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .site-menu a:not(.booking-cta), summary {
+    position: relative;
+  }
+
+  .site-menu a:not(.booking-cta)::before, summary::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: calc(100% - 0.25rem);
+    width: 0.32rem;
+    aspect-ratio: 1;
+    background: currentColor;
+    border-radius: 50%;
+    translate: -50% -50%;
+    scale: 0;
+  }
+
+  .services a:not(.booking-cta)::before {
+    left: -0.625rem;
+    top: 50%;
+  }
+
+  .site-menu a[aria-current]:not(.booking-cta)::before,
+  details:has([aria-current]) summary::before {
+    scale: 1;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .site-menu a:not(.booking-cta)::before, summary::before {
+      transition: scale 220ms ease-out;
+    }
+    .site-menu a:not(.booking-cta), summary {
+      transition: translate 180ms ease-out;
+    }
+    @media (hover: hover) {
+      .site-menu a:not(.booking-cta):hover, summary:hover {
+        translate: 0 -2px;
+      }
+    }
+  }
+
+  details { position: relative; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after {
+    content: '';
+    width: 0.4rem;
+    height: 0.4rem;
+    border: solid currentColor;
+    border-width: 0 1px 1px 0;
+    margin: -0.2rem 0 0 0.6rem;
+    transform: rotate(45deg);
+  }
+  details[open] summary::after { transform: rotate(225deg); margin-top: 0.2rem; }
+  .services {
+    position: absolute;
+    top: 100%;
+    left: -1.25rem;
+    min-width: 11rem;
+    padding: 0.5rem 1.25rem;
+    background: #102c48;
+    box-shadow: 0 12px 24px #081f3a26;
+  }
+
+  .site-menu .booking-cta {
+    justify-content: center;
+    box-sizing: border-box;
+    padding: 0.75rem 1.5rem;
+    border-radius: 999px;
+    background: #fff;
+    color: #102c48;
+    font-size: 0.95em;
+    font-weight: 600;
+    transition: background-color 180ms ease;
+  }
+
+  .site-menu .booking-cta:hover {
+    background: #dfedff;
+  }
+
+  .booking-cta:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 4px;
+  }
+
+
+  @keyframes nav-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+
+  @media (prefers-reduced-motion: no-preference) {
+    .overlay .site-nav {
+      animation: nav-fade 700ms ease-out 150ms backwards;
+    }
+
+
+    .overlay .site-nav:focus-within { opacity: 1 !important; }
+  }
+
+  @media (max-width: 68rem) {
+    .menu-toggle { display: inline-flex; }
+    .site-menu {
+      position: absolute;
+      inset: 100% 0 auto;
+      display: none;
+      padding: 0 clamp(1.5rem, 5vw, 7rem) 1.5rem;
+      max-height: calc(100dvh - 100%);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      background: #102c48;
+      font-size: 1.125rem;
+    }
+    .menu-toggle[aria-expanded="true"] + .site-menu { display: block; }
+    .site-menu > a, summary { border-top: 1px solid #ffffff38; }
+    .site-menu a:not(.booking-cta)::before, summary::before {
+      left: -0.75rem;
+      top: 50%;
+    }
+    .services { position: static; padding-block: 0; box-shadow: none; }
+    .site-menu .booking-cta { margin-top: 0.75rem; width: 100%; }
+  }
+
+  @media (max-width: 42rem), (max-height: 30rem) {
+    .site-header { padding-block: 0.75rem; }
+    .site-logo, .site-header[data-scrolled] .site-logo { width: 2.75rem; }
+    .site-wordmark-name { font-size: 1rem; }
+    .site-wordmark-location { font-size: 0.625rem; }
+  }
+  @media (max-width: 23rem) {
+    .site-header[data-past-hero] .site-wordmark { display: none; }
+  }
+</style>
+
+<script>
+  const header = document.querySelector<HTMLElement>('.site-header')!;
+  const toggle = header.querySelector('button')!;
+  const services = header.querySelector('details')!;
+  const close = () => {
+    services.open = false;
+    toggle.setAttribute('aria-expanded', 'false');
+  };
+  toggle.addEventListener('click', () => {
+    if (toggle.getAttribute('aria-expanded') === 'true') close();
+    else toggle.setAttribute('aria-expanded', 'true');
+  });
+  document.addEventListener('click', event => {
+    if (!(event.target instanceof Element)) return;
+    if (!header.contains(event.target) || event.target.closest('a')) close();
+  });
+  document.addEventListener('focusin', event => {
+    if (event.target instanceof Node && !header.contains(event.target)) close();
+  });
+  header.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    if (services.open) {
+      services.open = false;
+      services.querySelector('summary')!.focus();
+    } else if (toggle.getAttribute('aria-expanded') === 'true') {
+      close();
+      toggle.focus();
+    }
+  });
+  matchMedia('(max-width: 68rem)').addEventListener('change', close);
+
+  const hero = document.querySelector<HTMLElement>('.hero-stage');
+  if (hero) {
+    let heroBottom = 0;
+    const resort = document.getElementById('stay')!;
+    const home = header.querySelector<HTMLAnchorElement>('.site-menu a[href="/"]')!;
+    const sections = Array.from(header.querySelectorAll<HTMLAnchorElement>('.site-menu a[href^="/#"]'),
+      link => ({ link, target: document.getElementById(link.hash.slice(1))!, start: 0 }));
+    let current = home;
+    let headerOffset = 0;
+    const updateHeader = () => {
+      const scrollTop = window.scrollY;
+      const scrolled = scrollTop > 64;
+      const pastHero = scrolled && scrollTop >= heroBottom - headerOffset - 1;
+      header.toggleAttribute('data-scrolled', scrolled);
+      header.toggleAttribute('data-past-hero', pastHero);
+      let active = home;
+      for (const section of sections) {
+        if (scrollTop >= section.start - 1) active = section.link;
+      }
+      if (current !== active) {
+        current.removeAttribute('aria-current');
+        active.setAttribute('aria-current', 'location');
+        current = active;
+      }
+    };
+    const measureHeader = () => {
+      heroBottom = hero.getBoundingClientRect().bottom + window.scrollY;
+      const headerHeight = header.offsetHeight;
+      headerOffset = Math.max(headerHeight, parseFloat(getComputedStyle(resort).scrollMarginTop));
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      for (const section of sections) {
+        const top = section.target.getBoundingClientRect().top + window.scrollY;
+        section.start = Math.min(maxScroll, top - parseFloat(getComputedStyle(section.target).scrollMarginTop));
+      }
+      updateHeader();
+    };
+    const headerObserver = new ResizeObserver(measureHeader);
+    headerObserver.observe(header);
+    headerObserver.observe(hero);
+    headerObserver.observe(resort);
+    headerObserver.observe(document.body);
+    window.addEventListener('resize', measureHeader);
+    window.addEventListener('scroll', updateHeader, { passive: true });
+    window.addEventListener('pageshow', measureHeader);
+    measureHeader();
+  }
+</script>
