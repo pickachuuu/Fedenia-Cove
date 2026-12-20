@@ -11,7 +11,7 @@ import { useStore } from 'zustand';
 import { activeUnits, type AccommodationType, bookingLabels, compactAccommodationName, scheduleLabel, formatDate } from '../../../features/reservations/preview-data';
 import { useReservationPreview } from '../../../features/reservations/reservation-preview';
 import layout from '../staff-page.module.css';
-import { availableStaffPanelHeight } from '../staff-viewport';
+import { fitStaffPanel } from '../staff-viewport';
 import { calendarInventory, allAccommodations, categoryFilters, daysInWeek, weeklyAvailability, type BookingBar, type CalendarBookingFilter } from './availability-data';
 import { DailyAvailability } from './daily-availability';
 import { CalendarControls } from './calendar-controls';
@@ -115,17 +115,7 @@ export function WeeklyAvailability({ propertyDate, weekStart, day, accommodation
 
   useLayoutEffect(() => {
     const card = cardRef.current;
-    if (!card) return;
-
-    const fitCard = () => card.style.setProperty('--calendar-min-height', `${availableStaffPanelHeight(card)}px`);
-    const observer = new ResizeObserver(fitCard);
-    observer.observe(card);
-    window.addEventListener('resize', fitCard);
-    fitCard();
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', fitCard);
-    };
+    if (card) return fitStaffPanel(card, '--calendar-min-height');
   }, []);
 
   function highlight(target?: EventTarget | null) {
