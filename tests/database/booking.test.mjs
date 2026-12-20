@@ -246,7 +246,17 @@ test('isolated PostgreSQL booking lifecycle', async t => {
     const pending=await read();
     const pay=prepare(pending,{kind:'payment',reference:create.reference,payment:{amount:300000,reference:'DELAYED'}});
     assert.ok(!pay.error,pay.error);
-    await db.query('select pg_sleep(greatest(0,extract(epoch from ($1::timestamptz-clock_timestamp()))) + 0.02)',[holdUntil]);
+    // Hold the property lock across the deadline without changing the revision.
+    const locker = await db.connect();
+    try {
+      await locker.query('begin');
+      await locker.query('select version from operations_demo.revisions where property_id=$1 for update',[prop]);
+      const delayed = commit(pending.version,'payment',pay.changes);
+      await locker.query('select pg_sleep(greatest(0,extract(epoch from ($1::timestamptz-clock_timestamp()))) + 0.02)',[holdUntil]);
+      await locker.query('commit');
+      assert.equal(await delayed,false);
+    } finally { locker.release(true); }
+    assert.deepEqual(await read(),pending);
     const expiry=createWorkspace(day,'Clock',false);
     expiry.setState(pending);
     expiry.getState().expireHolds();
