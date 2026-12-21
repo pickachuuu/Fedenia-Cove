@@ -3,14 +3,15 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 import { systemFixture } from './fixture.mjs';
-import { guestCatalog } from '../../supabase/functions/_shared/demo/guest-catalog.ts';
 import { digest } from '../../supabase/functions/guest-checkout/manage.ts';
 
 test('mobile website checkout and private reservation requests', { timeout: 60000 }, async (t) => {
   const system = await systemFixture(t);
-  const [[id]] = guestCatalog;
+  const id = crypto.randomUUID();
+  const website = {published:true, description:'A quiet loft by the garden.', heading:'The top floor',
+    story:'Wake up facing the sea.', features:['Rain shower','Balcony'], captions:{} };
   const rooms = [
-    { id, name: 'Loft', capacity: 1, physical: [{ id: '101', name: '101' }], occupancy: 4, nightlyPrice: 400000 },
+    { id, website, name: 'Loft', capacity: 1, physical: [{ id: '101', name: '101' }], occupancy: 4, nightlyPrice: 400000 },
   ];
   const catalog = {
     included: { [id]: 1 },
@@ -75,7 +76,56 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
   await page.getByText(/Live accommodation details are unavailable/).waitFor();
   assert.equal(await page.locator('aside figure img').count(),3);
   await press('Retry');
+  await page.getByText(website.description).waitFor();
+  const cached = await page.evaluate(key => JSON.parse(sessionStorage.getItem(key)), 'cove:spaces:v1:' + system.origin);
+  assert.equal(cached.spaces.length, 1);
+  assert.ok(!['available', 'stayPrice', 'nightly', 'prices'].some(key => key in cached.spaces[0]));
+  await press('Filters');
+  await page.getByRole('combobox', { name: 'Accommodation type' }).click();
+  await page.getByRole('option', { name: 'Room', exact:true }).click();
+  await page.getByText(website.description).waitFor();
+  await page.getByRole('searchbox').fill('rain shower');
+  // Hold the live response until the cached tour is visible, then simulate a staff edit.
+  const endpoint = system.origin + '/functions/v1/guest-availability*';
+  async function holdCatalog(update) {
+    const gate = Promise.withResolvers();
+    const sent = Promise.withResolvers();
+    await page.route(endpoint, async route => {
+      const response = await route.fetch();
+      const body = await response.json();
+      sent.resolve();
+      await gate.promise;
+      await route.fulfill({ response, json: { ...body, options: update(body.options) } });
+    }, { times: 1 });
+    return { sent: sent.promise, release: gate.resolve };
+  }
+  const edited = 'New terrace overlooking the garden.';
+  const tour = await holdCatalog(options => options.map(room => ({
+    ...room, listing: { ...room.listing, story: edited },
+  })));
+  await page.getByRole('link', { name: 'Explore Loft' }).click();
+  await tour.sent;
+  await page.getByText(website.story).waitFor();
+  tour.release();
+  await page.getByText(edited).waitFor();
+
+  // The return trip restores the search immediately and drops a withdrawn listing on refresh.
+  const list = await holdCatalog(() => []);
+  await page.getByRole('link', { name: /All accommodation/ }).click();
+  await list.sent;
+  await page.getByText(website.description).waitFor();
+  assert.equal(await page.getByRole('searchbox').inputValue(), 'rain shower');
+  list.release();
+  await page.getByText('There are no published stays at the moment.').waitFor();
+  assert.equal(await page.locator('article[data-space]').count(), 0);
+  await page.reload();
+  await page.getByRole('link', { name: 'Explore Loft' }).click();
+  await page.getByText(website.story).waitFor();
+  await page.getByRole('link', { name: 'Check Availability' }).click();
+  await page.getByText(website.story).waitFor();
+  await page.getByText('Rain shower · Balcony').waitFor();
   await page.goto(site + '/book/');
+  await page.getByText(website.description).waitFor();
   await press('Add to stay, Loft');
   await page.getByLabel(/Breakfast/).fill('1');
   await page.getByText('Extra guests', { exact: false }).first().waitFor();

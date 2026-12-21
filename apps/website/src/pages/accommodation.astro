@@ -1,0 +1,480 @@
+---
+import StayFilter from '../components/StayFilter.astro';
+import ResortLayout from '../layouts/ResortLayout.astro';
+import SpaceGallery from '../components/SpaceGallery.astro';
+import '../styles/room-transition.css';
+---
+<ResortLayout
+  heading="Accommodation"
+  title="Rooms, Suites & Villas in Minglanilla, Cebu | Fedenia Cove"
+  description="Explore accommodation at Fedenia Cove in Minglanilla, Cebu."
+>
+  <div class="collection">
+    <noscript>Enable JavaScript to see available stays.</noscript>
+    <form id="filters" role="search" aria-label="Find accommodation" hidden>
+      <div class="bar">
+        <label class="search">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />
+          </svg>
+          <input type="search" aria-label="Search by name or amenity" placeholder="Search stays" />
+        </label>
+        <button type="button" class="toggle" aria-expanded="false">Filters</button>
+        <StayFilter id="room-type" label="Accommodation" accessibleName="Accommodation type" options={[
+          { value: '', text: 'All types' },
+        ]} />
+        <StayFilter id="party" label="Guests" accessibleName="Guests per accommodation" options={[
+          { value: '0', text: 'Any' },
+        ]} />
+        <button type="reset">Clear filters</button>
+      </div>
+    </form>
+    <p id="filter-status" role="status"></p>
+    <p class="note" id="catalog-status" role="status"></p>
+    <template id="space-card">
+      <article data-space>
+        <div class="photos">
+          <a data-tour class="arched-window">
+            <span class="window-view"><img data-photo alt="" /></span>
+          </a>
+          <button data-gallery class="photo-print" aria-haspopup="dialog">
+            <img data-photo alt="" loading="lazy" />
+          </button>
+        </div>
+        <div class="details">
+          <h2><span></span>{' '}<em></em></h2>
+          <span class="capacity">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+              <circle cx="9" cy="7" r="3.5"/><path d="M2 20v-1a7 6 0 0 1 14 0v1M16 4a3.5 3.5 0 0 1 0 6.5M18 14q4 1 4 6"/>
+            </svg>
+            Up to <span data-guests></span> <span data-unit>guests</span>
+          </span>
+          <ul><li></li></ul>
+          <p></p>
+          <div class="actions">
+            <a data-tour>Explore stay</a>
+            <a data-book>Check Availability</a>
+          </div>
+        </div>
+      </article>
+    </template>
+  </div>
+  <SpaceGallery />
+  <script is:inline>
+    // Fragment scrolling normally happens after the browser captures the
+    // destination. Position the arch before the return transition begins.
+    window.addEventListener('pagereveal', event => {
+      const room = document.getElementById(location.hash.slice(1));
+      if (!event.viewTransition || !room?.matches('article[data-space]')) return;
+      const filters = document.getElementById('filters');
+      filters.hidden = false;
+      const headerHeight = document.querySelector('.site-header').offsetHeight;
+      filters.style.top = headerHeight + 'px';
+      filters.parentElement.style.setProperty('--sticky-height', headerHeight + filters.offsetHeight + 'px');
+      room.scrollIntoView();
+    });
+  </script>
+  <span id="room-transition-ready" hidden></span>
+</ResortLayout>
+
+<script>
+  import { setupStayFilter } from '../lib/stay-filter';
+  import { enterRoom } from '../lib/enter-room';
+  import { showPhoto } from '../lib/space-galleries';
+  import { watchSpaces, setTitle, type Space } from '../lib/spaces';
+  import { roomPath } from '../lib/room-details';
+
+  const notice = document.querySelector<HTMLElement>('#catalog-status')!;
+  const form = document.querySelector<HTMLFormElement>('#filters')!;
+  const search = form.querySelector('input')!;
+  const type = form.querySelector<HTMLSelectElement>('#room-type')!;
+  const party = form.querySelector<HTMLSelectElement>('#party')!;
+  const filters = [type, party].map(setupStayFilter);
+  const status = document.querySelector('#filter-status')!;
+  let rooms: {article: HTMLElement; text: string; guests: Element}[] = [];
+  let filterOptions = '';
+  const cards = new Map<string, {article: HTMLElement; signature: string}>();
+  function filterRooms() {
+    filters.forEach(filter => filter.sync());
+    const terms = search.value.toLowerCase().trim().split(/\s+/);
+    if (!rooms.length) return;
+    let count = 0;
+    for (const { article, text, guests } of rooms) {
+      article.hidden = (type.value !== '' && article.dataset.type !== type.value)
+        || Number(guests.textContent) < Number(party.value)
+        || !terms.every(term => text.includes(term));
+      if (!article.hidden) count++;
+    }
+    const activeFilters = Number(!!type.value) + Number(Number(party.value) > 0);
+    toggle.textContent = activeFilters ? `Filters (${activeFilters})` : 'Filters';
+    status.textContent = count === 0 ? 'No stays match. Try another search or clear the filters.'
+      : count === rooms.length ? '' : `Showing ${count} of ${rooms.length} stays`;
+  }
+
+  const toggle = form.querySelector<HTMLButtonElement>('.toggle')!;
+  toggle.addEventListener('click', () => {
+    toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
+  });
+
+  const header = document.querySelector<HTMLElement>('.site-header')!;
+  function sizeFilters() {
+    form.style.top = header.offsetHeight + 'px';
+    form.parentElement!.style.setProperty('--sticky-height', header.offsetHeight + form.offsetHeight + 'px');
+  }
+  const resize = new ResizeObserver(sizeFilters);
+  resize.observe(header);
+  resize.observe(form);
+
+  function showResults() {
+    if (form.parentElement!.getBoundingClientRect().top < header.offsetHeight) {
+      form.parentElement!.scrollIntoView({ block: 'start' });
+    }
+  }
+  form.addEventListener('input', () => {
+    filterRooms();
+    showResults();
+  });
+  form.addEventListener('submit', event => event.preventDefault());
+  form.addEventListener('reset', () => {
+    requestAnimationFrame(() => { filterRooms(); showResults(); });
+    search.focus();
+  });
+  window.addEventListener('pageshow', filterRooms);
+
+  watchSpaces(render, () => {
+    notice.textContent = 'Accommodation could not be loaded. Please refresh to try again.';
+  });
+
+  function render(spaces: Space[]) {
+    const firstRender = !rooms.length;
+    form.hidden = !spaces.length;
+    notice.hidden = !!spaces.length;
+    for (const [id, card] of cards) {
+      if (!spaces.some(space => space.id === id)) {
+        card.article.remove();
+        cards.delete(id);
+      }
+    }
+    if (!spaces.length) {
+      rooms = [];
+      status.textContent = '';
+      notice.textContent = 'There are no published stays at the moment.';
+      return;
+    }
+    const template = document.querySelector<HTMLTemplateElement>('#space-card')!;
+    const fragment = document.createDocumentFragment();
+    for (const space of spaces) {
+      const previous = cards.get(space.id);
+      const signature = JSON.stringify(space);
+      if (previous?.signature === signature) {
+        fragment.append(previous.article);
+        continue;
+      }
+      previous?.article.remove();
+      const article = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
+      article.id = space.id;
+      article.dataset.type = space.listing.category;
+      const heading = article.querySelector('h2')!;
+      setTitle(heading, space);
+      heading.id = space.id + '-title';
+      article.setAttribute('aria-labelledby', heading.id);
+      article.querySelector('[data-guests]')!.textContent = String(space.sleeps);
+      if (space.sleeps === 1) article.querySelector('[data-unit]')!.textContent = 'guest';
+      article.querySelector('p')!.textContent = space.listing.description;
+      const item = article.querySelector('li')!;
+      for (const feature of space.listing.features) {
+        const row = item.cloneNode() as HTMLElement;
+        row.textContent = feature;
+        item.before(row);
+      }
+      item.remove();
+      for (const link of article.querySelectorAll<HTMLAnchorElement>('[data-tour]')) {
+        link.href = roomPath('accommodation', space.id);
+        link.setAttribute('aria-label', 'Explore ' + space.name);
+      }
+      article.querySelector<HTMLAnchorElement>('[data-book]')!.href = roomPath('book', space.id);
+      const photos = article.querySelector<HTMLElement>('.photos')!;
+      if (space.photos.length) {
+        showPhoto(photos.querySelector('img')!, space, 0, 'card');
+        const print = photos.querySelector('button')!;
+        for (let i = 1; i < space.photos.length; i++) {
+          const button = print.cloneNode(true) as HTMLButtonElement;
+          const image = button.querySelector('img')!;
+          showPhoto(image, space, i, 'card');
+          button.setAttribute('aria-label', 'Open ' + image.alt);
+          if (i <= 2) print.before(button);
+          else { image.hidden = true; photos.append(image); }
+        }
+        print.remove();
+      } else photos.remove();
+      cards.set(space.id, { article, signature });
+      fragment.append(article);
+      const portal = article.querySelector<HTMLElement>('.arched-window')!;
+      for (const link of article.querySelectorAll<HTMLAnchorElement>('a[data-tour]')) {
+        link.addEventListener('click', event => {
+          if (event instanceof MouseEvent && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
+          try {
+            sessionStorage.setItem('stay-filters', JSON.stringify({
+              slug: article.id, search: search.value, type: type.value, party: party.value,
+            }));
+          } catch { /* Navigation still works without storage. */ }
+          const photo = portal?.querySelector('img');
+          if (portal && photo && enterRoom(portal, photo, link.href)) event.preventDefault();
+        });
+      }
+    }
+    template.before(fragment);
+
+    const categories = [...new Set(spaces.map(s => s.listing.category))].sort();
+    const maxGuests = Math.max(...spaces.map(s => s.sleeps));
+    const options = JSON.stringify([categories, maxGuests]);
+    if (filterOptions !== options) {
+      filterOptions = options;
+      updateFilters(categories, maxGuests);
+    }
+    collectRooms(firstRender);
+  }
+
+  function updateFilters(categories: string[], maxGuests: number) {
+    const selected = [type.value, party.value];
+    filters.forEach(filter => filter.close());
+    for (const select of [type, party]) {
+      select.options.length = 1;
+      const menu = select.parentElement!.querySelector('ul')!;
+      menu.replaceChildren(menu.firstElementChild!);
+    }
+    function addOption(select: HTMLSelectElement, value: string, text: string) {
+      const menu = select.parentElement!.querySelector('ul')!;
+      const option = menu.firstElementChild!.cloneNode(true) as HTMLElement;
+      option.classList.remove('active');
+      option.id = select.id + '-' + select.options.length;
+      option.setAttribute('aria-selected', 'false');
+      option.firstChild!.textContent = text;
+      select.add(new Option(text, value));
+      menu.append(option);
+    }
+    for (const category of categories) {
+      if (category) addOption(type, category, category);
+    }
+    for (let n = 1; n <= maxGuests; n++) addOption(party, String(n), n === 1 ? '1 guest' : n + ' guests');
+    [type, party].forEach((select, index) => {
+      if (Array.from(select.options).some(o => o.value === selected[index])) select.value = selected[index];
+    });
+  }
+
+  function collectRooms(firstRender: boolean) {
+    rooms = Array.from(document.querySelectorAll<HTMLElement>('article[data-type]'), article => ({
+      article,
+      text: Array.from(article.querySelectorAll('h2, p, li'), el => el.textContent).join(' ').toLowerCase(),
+      guests: article.querySelector('[data-guests]')!,
+    }));
+
+    // Only restore the search for the room that was opened from this list.
+    const returnRoom = rooms.find(({ article }) => article.id === location.hash.slice(1));
+    if (firstRender && returnRoom) {
+      try {
+        const saved = JSON.parse(sessionStorage.getItem('stay-filters') || 'null');
+        sessionStorage.removeItem('stay-filters');
+        if (saved?.slug === returnRoom.article.id && document.referrer.startsWith(location.origin + '/accommodation/')) {
+          search.value = saved.search;
+          type.value = saved.type;
+          party.value = saved.party;
+          filterRooms();
+          if (returnRoom.article.hidden) {
+            search.value = type.value = '';
+            party.value = '0';
+            filterRooms();
+          }
+        }
+      } catch { /* Filters are optional when storage is disabled. */ }
+      sizeFilters();
+      returnRoom.article.scrollIntoView();
+    }
+    filterRooms();
+  }
+</script>
+
+<style>
+  .collection {
+    max-width: 65rem;
+    margin: auto;
+    scroll-margin-top: var(--header-scroll-offset);
+    padding: clamp(2rem, 4vw, 4rem) var(--page-gutter) clamp(5rem, 10vw, 10rem);
+    color: #233f56;
+    font: 400 clamp(1rem, 1.2vw, 1.2rem)/1.7 Manrope, system-ui, sans-serif;
+  }
+  p { margin: 0; text-wrap: pretty; }
+  #filters { position: sticky; z-index: 3; padding-block: 0.65rem; pointer-events: none; }
+  .toggle { display: none; }
+  .bar {
+    pointer-events: auto;
+    display: grid;
+    grid-template-columns: 1fr 22% 20% auto;
+    align-items: center;
+    padding: 0.875rem 1.25rem;
+    background: rgb(255 255 255 / 90%);
+    backdrop-filter: blur(14px);
+    border: 1px solid #1256a035;
+    border-radius: 4rem;
+    box-shadow: 0 8px 28px #233f560a;
+    color: var(--santorini-blue);
+    font-size: 1rem;
+  }
+  label { min-width: 0; padding-inline: 1.25rem; }
+  .search { display: flex; align-items: center; gap: 0.25rem; padding-left: 0.5rem; }
+  .search svg { flex: none; }
+  input {
+    width: 100%;
+    min-width: 0;
+    font: inherit;
+    color: #233f56;
+    box-sizing: border-box;
+    padding-inline: 0.625rem 0.875rem;
+    border: none;
+    border-radius: 0.75rem;
+    background: transparent;
+  }
+  input { height: 3rem; }
+  input:focus-visible { outline: 2px solid var(--santorini-blue); }
+  input::placeholder { color: #536a80; }
+  button { cursor: pointer; }
+  form button {
+    font: inherit;
+    font-size: 0.875rem;
+    background: var(--santorini-blue);
+    color: white;
+    border: none;
+    border-radius: 3rem;
+    padding: 0.8rem 1.4rem;
+  }
+  form button:hover { background: #102c48; }
+  #catalog-status:empty:not([hidden]) {
+    display: grid;
+    grid-template-columns: 44% 45%;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: clamp(6rem, 10vw, 9rem);
+  }
+  #catalog-status:empty::before, #catalog-status:empty::after { content: ''; }
+  #catalog-status:empty::before {
+    aspect-ratio: 4 / 5;
+    width: 80%;
+    border-radius: 50% 50% 0 0 / 40% 40% 0 0;
+    background: #1256a00a;
+  }
+  #catalog-status:empty::after {
+    height: 13rem;
+    background: linear-gradient(#1256a012 0 0) left top / 68% 23% no-repeat,
+      linear-gradient(#1256a00c 0 0) left 48% / 46% 6% no-repeat,
+      repeating-linear-gradient(#1256a00a 0 0.8rem, transparent 0.8rem 1.65rem) left bottom / 94% 4.95rem no-repeat;
+  }
+  @media (max-width: 48rem) {
+    #catalog-status:empty:not([hidden]) { grid-template-columns: 100%; gap: 2rem; }
+    #catalog-status:empty::before { width: 68%; margin: auto; }
+  }
+  .note, [role="status"] { text-align: center; margin-top: 1rem; font-size: 0.875rem; color: #536a80; }
+  [role="status"]:empty, article[hidden] { display: none; }
+  [role="status"] { color: var(--santorini-blue); font-size: 1rem; }
+  article {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: clamp(2.5rem, 4vw, 4rem) 9%;
+    margin-top: clamp(3.5rem, 6vw, 6rem);
+    scroll-margin-top: calc(var(--sticky-height, 10rem) + 2rem);
+  }
+  article:not([hidden]) ~ article { margin-top: clamp(6rem, 11vw, 11rem); }
+
+  article:not(:has(.photos)) .details { grid-column: 1 / -1; max-width: 42rem; }
+  .details { overflow-wrap: anywhere; }
+  .details p { white-space: pre-line; margin-bottom: 1.75rem; }
+  .capacity, ul, .actions a { display: flex; align-items: center; }
+  .capacity {
+    margin-top: 1.25rem;
+    gap: 0.35em;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    font-size: 0.75rem;
+    color: var(--santorini-blue);
+  }
+  .capacity svg { margin-right: 0.5em; }
+  h2 {
+    margin: 0;
+    text-wrap: balance;
+    color: var(--santorini-blue);
+    font: 400 clamp(3rem, 5.7vw, 5.4rem)/0.98 'Instrument Serif', Georgia, serif;
+    letter-spacing: -0.035em;
+  }
+  h2 em { display: block; }
+  ul {
+    flex-wrap: wrap;
+    gap: 0.3em 1em;
+    padding: 0;
+    margin: 0.625rem 0 1.25rem;
+    color: var(--santorini-blue);
+    list-style: none;
+    font-size: 0.875rem;
+  }
+  li + li::before { content: '✦'; margin-right: 1.25em; font-size: 0.8em; }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+  .actions a[data-tour] { background: transparent; color: var(--santorini-blue); border: 1px solid; }
+  .actions a {
+    width: fit-content;
+    padding: 0.85rem 1.5rem;
+    border-radius: 99px;
+    background: var(--santorini-blue);
+    color: white;
+    font-size: 0.9375rem;
+    text-decoration: none;
+    transition: background-color 200ms;
+  }
+  .actions a:is(:hover, :focus-visible) { color: white; background: #102c48; }
+  .photos { position: relative; container-type: inline-size; aspect-ratio: 0.89; }
+  .photos button, .photos a { min-height: 0; position: absolute; border: none; cursor: zoom-in; }
+  .photos :is(button,a):focus-visible { outline: 3px solid var(--santorini-blue); outline-offset: 5px; }
+  .arched-window { display: block; width: 78%; left: 4%; top: 3%; aspect-ratio: 4 / 5; padding: 0; background: transparent; }
+  .photos img:not([hidden]) { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .photo-print { padding: 1.6cqw 1.6cqw 4cqw; aspect-ratio: 1.2; }
+  .photo-print:nth-child(2) { width: 42%; right: 2%; bottom: 27%; rotate: 9deg; }
+  .photo-print:nth-child(3) { width: 48%; right: 26%; bottom: 1%; rotate: -7deg; }
+
+  :global(html:has(.collection + dialog[open])) { overflow: hidden; }
+  dialog {
+    box-sizing: border-box;
+    width: 100%; max-width: none; height: 100dvh; max-height: none;
+    margin: 0; padding: 4.5rem 4vw 1.25rem; border: none;
+    background: #0b2036; color: white;
+  }
+  dialog[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 1rem; }
+  dialog img { width: 100%; height: 100%; object-fit: contain; }
+  .controls { display: flex; align-items: center; justify-content: center; gap: 4vw; text-align: center; }
+  dialog button {
+    flex: none; width: 2.75rem; height: 2.75rem; border: 1px solid #ffffff87;
+    color: white; background: transparent; font: 1.5rem/1 system-ui; border-radius: 50%;
+  }
+  dialog button:hover { background: #ffffff24; }
+  .close { position: absolute; top: 0.85rem; right: 4vw; }
+  @media (max-width: 60rem) {
+    .bar { grid-template-columns: 1fr auto; border-radius: 1.6rem; padding: 0.5rem 0.75rem; gap: 0.5rem; }
+    .toggle { display: block; padding: 0.75rem 1rem; }
+    .toggle[aria-expanded="false"] ~ :global(*) { display: none; }
+    .search { padding: 0; }
+    .search svg { width: 1.1rem; }
+    .bar:has(.toggle[aria-expanded="true"]) { grid-template-columns: 1fr 1fr auto; }
+    .bar:has(.toggle[aria-expanded="true"]) .search { grid-column: span 2; }
+    label { padding-inline: 0.5rem; }
+    [type="reset"] { padding-inline: 0.75rem; }
+  }
+  @media (max-width: 42rem) {
+    .bar:has(.toggle[aria-expanded="true"]) { grid-template-columns: minmax(0, 1fr) auto; }
+    .bar:has(.toggle[aria-expanded="true"]) .search { grid-column: auto; }
+    [type="reset"] { grid-column: 1 / -1; }
+    article { max-width: 28rem; margin-inline: auto; grid-template-columns: 100%; gap: 2rem; }
+    .photos { width: 86%; margin-inline: auto; }
+    h2 { font-size: clamp(2.75rem, 11vw, 4rem); }
+    h2 em { display: inline; }
+    .actions a { font-size: 0.85rem; padding-inline: 0.8rem; }
+    ul { font-size: 0.8125rem; gap: 0.5em; }
+    li + li::before { margin-right: 0.625em; }
+  }
+</style>

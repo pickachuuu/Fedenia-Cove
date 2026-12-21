@@ -1,0 +1,101 @@
+---
+interface Props {
+  id: string;
+  label: string;
+  accessibleName: string;
+  options: { value: string; text: string }[];
+}
+const { id, label, accessibleName, options } = Astro.props;
+---
+<div class="stay-filter">
+  <select hidden id={id} aria-label={accessibleName}>
+    {options.map(({ value, text }) => <option value={value}>{text}</option>)}
+  </select>
+  <button type="button" role="combobox" aria-label={accessibleName} aria-expanded="false"
+    aria-controls={id + '-options'} aria-haspopup="listbox">
+    <span>{label}</span>
+    <span class="value">{options[0].text}</span>
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+      <path d="m3 6 5 5 5-5" />
+    </svg>
+  </button>
+  <ul role="listbox" id={id + '-options'} aria-label={accessibleName} data-lenis-prevent hidden>
+    {options.map(({ text }, index) => (
+      <li role="option" id={id + '-' + index} aria-selected={index === 0 ? 'true' : 'false'}>
+        {text}
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <path d="m2 8 4 4 8-8" />
+        </svg>
+      </li>
+    ))}
+  </ul>
+</div>
+
+<style>
+  .stay-filter { position: relative; min-width: 0; }
+  .stay-filter + .stay-filter { border-left: 1px solid #1256a035; }
+  button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    width: 100%;
+    padding: 0 1.25rem;
+    border: 0;
+    background: transparent;
+    color: var(--santorini-blue);
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+  }
+  button span:first-child {
+    grid-column: 1 / -1;
+    font-size: .6875rem;
+    text-transform: uppercase;
+    letter-spacing: .12em;
+  }
+  .value { color: #233f56; }
+  button:is(:hover, [aria-expanded=true]) .value { color: inherit; }
+  button[aria-expanded=true] svg { rotate: 180deg; }
+  button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: .5rem; }
+  ul {
+    position: absolute;
+    z-index: 1;
+    top: calc(100% + .75rem);
+    inset-inline-start: .5rem;
+    box-sizing: border-box;
+    width: max(100% - 1rem, 10rem);
+    margin: 0;
+    padding: .375rem;
+    list-style: none;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border-radius: 1.125rem;
+    border: 1px solid #1256a02b;
+    box-shadow: 0 .75rem 2rem #173d661f;
+    background: white;
+    color: #233f56;
+    font-size: .9375rem;
+  }
+  ul.above { top: auto; bottom: calc(100% + .75rem); }
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-inline: .875rem;
+    min-height: 2.75rem;
+    border-radius: .75rem;
+    cursor: pointer;
+  }
+  li[aria-selected=true] { color: var(--santorini-blue); font-weight: 600; background: #edf4fc; }
+  li[aria-selected=false] svg { visibility: hidden; }
+  li.active { background: var(--santorini-blue); color: white; }
+  @media (max-width: 42rem) {
+    .stay-filter + .stay-filter { min-width: 6.5rem; }
+  }
+  @media (max-width: 60rem) {
+    button { padding-inline: .5rem; }
+    button span:first-child { font-size: .6rem; letter-spacing: .07em; }
+    ul { inset-inline-start: 0; width: max(100%, 9rem); }
+    .stay-filter + .stay-filter ul { inset-inline: auto 0; }
+  }
+</style>
