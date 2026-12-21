@@ -84,7 +84,7 @@ export default function StaffLoading() {
     (params.get('view') === 'calendar' || !permissions.includes('reservations.view')));
   const reservations = calendar || path === '/reservations';
   const dashboard = path === '/';
-  const title = path === '/guests' ? 'Guests' : dashboard ? 'Dashboard' : reservations ? 'Reservations' : path === '/team' ? 'Team' : 'Spaces';
+  const title = path === '/activities' ? 'Activities' : path === '/guests' ? 'Guests' : dashboard ? 'Dashboard' : reservations ? 'Reservations' : path === '/team' ? 'Team' : 'Spaces';
 
   return (
     <section className={page.page} role="status">
@@ -94,7 +94,7 @@ export default function StaffLoading() {
         <Skeleton className="h-8 w-1/4 max-w-40 rounded-full" />
       </div>
       <div aria-hidden="true" className={`${page.grid} ${styles.body}`}>
-        {path === '/guests' ? <Panel rows={8} /> : reservations ? (
+        {path === '/activities' ? <div className="self-start"><Panel rows={2} /></div> : path === '/guests' ? <Panel rows={8} /> : reservations ? (
           <>
             <Skeleton className="h-10 w-48 max-w-full rounded-t-lg" />
             <Panel rows={calendar ? 12 : 8} calendar={calendar} />

@@ -10,6 +10,7 @@ import { RoomsBoard } from './accommodations/rooms-board';
 import { DashboardLayout } from './dashboard-layout';
 import { GuestDirectory } from './guests/guest-directory';
 import { ReservationsBoard } from './reservations/reservations-board';
+import { CatalogSettings } from './settings/catalog-settings';
 import { Reports } from './reports/reports';
 import { ResortSettings } from './settings/resort-settings';
 import StaffLoading from './staff-loading';
@@ -65,6 +66,12 @@ function WorkspaceScreen({ isAdmin, previewEnabled }: ScreenProps) {
         </section>
       );
     }
+    case '/activities':
+      return isAdmin && permissions.includes('accommodations.view') && (
+        <section className={page.page} aria-labelledby="activities-heading">
+          <CatalogSettings activities />
+        </section>
+      );
     case '/reports':
       return isAdmin && permissions.includes('reservations.view') && <Reports/>;
     case '/settings':

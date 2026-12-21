@@ -11,6 +11,7 @@ export const staffPagePermissions = {
   '/guests': 'guests.view',  '/calendar': 'calendar.view',
   '/accommodations': 'accommodations.view',
   '/reports': 'reservations.view',
+  '/activities': 'accommodations.view',
   '/settings': 'accommodations.view',
   '/team': 'team.view',
   '/activity': 'activity.view_own',

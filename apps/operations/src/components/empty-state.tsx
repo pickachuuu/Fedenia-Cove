@@ -34,6 +34,21 @@ function Luggage({ departing = false }: { departing?: boolean }) {
 }
 
 const artwork = {
+  activities: (
+    <>
+      <circle cx="45" cy="25" r="10" fill="#ffda8e" />
+      <path d="M91 32a7 7 0 0 1 7-7 10 10 0 0 1 19 2 6 6 0 0 1 5 10H91a3 3 0 0 1 0-5Z" />
+      <path d="M33 86v6m94-6v6" strokeWidth="5" />
+      <rect x="18" y="80" width="124" height="6" rx="3" fill="#97c9fb" />
+      <circle cx="47" cy="62" r="18" strokeWidth="4" />
+      <circle cx="113" cy="62" r="18" strokeWidth="4" />
+      <path d="M47 62 64 40l13 22ZM64 40h34L77 62Z" fill="#97c9fb" strokeWidth="3" />
+      <path d="m64 40-5-10m54 32L94 30h11" fill="none" strokeWidth="3.5" />
+      <path d="M52 29h15" strokeWidth="6" />
+      <circle cx="77" cy="62" r="6" fill="#ffda8e" />
+      <path d="m77 62 5 10h6" fill="none" />
+    </>
+  ),
   disconnected: (
     <>
       <path d="M51 74a19 19 0 0 1-1-38 27 27 0 0 1 52-3 21 21 0 1 1 7 41z" />

@@ -1,3 +1,4 @@
+import { ActivitiesTable } from '../activities/activities-table';
 import { PromotionsTable } from './promotions-table';
 import { EligibleSpaces } from './eligible-spaces';
 import { StaffDialog, useDraft, useSteps } from '../../../components/dialogs/dialog';
@@ -28,13 +29,25 @@ import page from '../staff-page.module.css';
 
 const bases = {
   booking: 'Per booking',
+  ride: 'Per ride',
   night: 'Per night',
   person: 'Per person',
   'person-night': 'Per person per night',
 };
-const dates = { from: 'Booking from', to: 'Booking through', first: 'First stay date', last: 'Last stay date' };
+const dates = {
+  from: 'Booking from',
+  to: 'Booking through',
+  first: 'First stay date',
+  last: 'Last stay date',
+};
 type Item = Addon | Promotion;
-export function CatalogSettings({ promotions = false }: { promotions?: boolean }) {
+export function CatalogSettings({
+  promotions = false,
+  activities = false,
+}: {
+  promotions?: boolean;
+  activities?: boolean;
+}) {
   const { workspace, save, showSaveNotice } = useReservationPreview();
   const { rooms, policy = defaultPolicy, startDate } = useStore(workspace);
   const catalog = policy.catalog ?? emptyCatalog;
@@ -53,7 +66,9 @@ export function CatalogSettings({ promotions = false }: { promotions?: boolean }
     if (!item || !result) setError(result ?? '');
     if (!result) {
       setItem(undefined);
-      showSaveNotice(promotions ? 'Promotion saved' : 'Pricing catalog saved');
+      showSaveNotice(
+        promotions ? 'Promotion saved' : activities ? 'Activity saved' : 'Pricing catalog saved',
+      );
     }
     return result;
   }
@@ -123,6 +138,34 @@ export function CatalogSettings({ promotions = false }: { promotions?: boolean }
         {editor}
       </section>
     );
+  const items = catalog.addons.filter((row) => (row.category === 'activity') === activities);
+  function addItem() {
+    setItem({
+      id: crypto.randomUUID(),
+      category: activities ? 'activity' : 'addon',
+      name: '',
+      description: '',
+      basis: 'booking',
+      amount: 0,
+      limit: 1,
+      rooms: [],
+      enabled: true,
+    });
+  }
+  if (activities)
+    return (
+      <>
+        <ActivitiesTable
+          items={items}
+          rooms={rooms}
+          busy={busy}
+          add={addItem}
+          edit={setItem}
+          toggle={(row) => replace({ ...row, enabled: !row.enabled })}
+        />
+        {editor}
+      </>
+    );
   return (
     <section className={page.tile + ' ' + styles.policy}>
       <h2>Extra guests</h2>
@@ -140,7 +183,12 @@ export function CatalogSettings({ promotions = false }: { promotions?: boolean }
           void persist({ ...catalog, fee, included });
         }}
       >
-        <TextField className={styles.fee} name="fee" inputMode="decimal" defaultValue={String(catalog.fee / 100)}>
+        <TextField
+          className={styles.fee}
+          name="fee"
+          inputMode="decimal"
+          defaultValue={String(catalog.fee / 100)}
+        >
           <Label>Extra person per night or visit (PHP)</Label>
           <Input />
         </TextField>
@@ -180,14 +228,22 @@ export function CatalogSettings({ promotions = false }: { promotions?: boolean }
           </Disclosure.Content>
         </Disclosure>
       </form>
-      <h2>Add-ons</h2>
-      <p className={styles.hint}>Staff manage stock manually.</p>
-      {catalog.addons.map((row) => (
+      <header className={styles.categoryHeader}>
+        <div>
+          <h2>Add-ons</h2>
+          <p className={styles.hint}>Staff manage stock manually.</p>
+        </div>
+        <Button variant="outline" aria-haspopup="dialog" isDisabled={busy} onPress={addItem}>
+          Add extra
+        </Button>
+      </header>
+      {items.map((row) => (
         <div className={styles.categoryHeader} key={row.id}>
           <div>
             {row.name} · {bases[row.basis]}
             <p className={styles.hint}>
-              {formatMoney(row.amount)} · {row.enabled ? 'Active' : 'Disabled'}
+              {formatMoney(row.amount)} · Limit {row.limit} per booking ·{' '}
+              {row.enabled ? 'Active' : 'Disabled'}
             </p>
           </div>
           <div className={styles.checks}>
@@ -212,27 +268,6 @@ export function CatalogSettings({ promotions = false }: { promotions?: boolean }
         </div>
       ))}
 
-      <div className={styles.checks}>
-        <Button
-          variant="outline"
-          aria-haspopup="dialog"
-          isDisabled={busy}
-          onPress={() =>
-            setItem({
-              id: crypto.randomUUID(),
-              name: '',
-              description: '',
-              basis: 'booking',
-              amount: 0,
-              limit: 1,
-              rooms: [],
-              enabled: true,
-            })
-          }
-        >
-          Add extra
-        </Button>
-      </div>
       {editor}
     </section>
   );
@@ -278,7 +313,12 @@ function CatalogEditor({
     'percent' in item && item.percent ? Number(draft.amount) : parseDepositAmount(draft.amount.trim());
   const code = 'code' in item ? item.code || draft.code.trim().toUpperCase() : '';
   function validate(index: number) {
-    if ('id' in item) return draft.name.trim() ? undefined : 'Enter an add-on name.';
+    if ('id' in item)
+      return draft.name.trim()
+        ? undefined
+        : item.category === 'activity'
+          ? 'Enter an activity name.'
+          : 'Enter an add-on name.';
     if (index === 0) {
       if (!/^[A-Z0-9_-]{1,32}$/.test(code) || (!item.code && catalog.promotions.some((p) => p.code === code)))
         return 'Enter a unique code using letters, numbers, underscores or hyphens.';
@@ -297,7 +337,13 @@ function CatalogEditor({
     const issue = amountError();
     if (issue || !amount) return issue;
     if ('id' in item)
-      return replace({ ...item, name: draft.name.trim(), description: draft.description.trim(), amount, limit });
+      return replace({
+        ...item,
+        name: draft.name.trim(),
+        description: draft.description.trim(),
+        amount,
+        limit,
+      });
     const minimum = parseDepositAmount(draft.minimum.trim());
     const nights = Number(draft.nights);
     if (minimum === undefined || !Number.isInteger(nights) || nights < 1 || nights > 365)
@@ -306,9 +352,7 @@ function CatalogEditor({
   }
   const title =
     'id' in initial
-      ? initial.name
-        ? 'Edit extra'
-        : 'Add extra'
+      ? (initial.name ? 'Edit ' : 'Add ') + (initial.category === 'activity' ? 'activity' : 'extra')
       : initial.code
         ? 'Edit promotion'
         : 'Create promotion';
@@ -316,8 +360,8 @@ function CatalogEditor({
     <StaffDialog
       icon="payments"
       title={title}
-      action="Save item"
       form={form}
+      action="Save item"
       close={close}
       save={submit}
       steps={{
@@ -329,7 +373,7 @@ function CatalogEditor({
       {'id' in item ? (
         steps.step === 0 ? (
           <>
-            {input('name', 'Add-on name')}
+            {input('name', item.category === 'activity' ? 'Activity name' : 'Add-on name')}
             {input('description', 'Description')}
             <Choice
               popoverClassName={dialog.choiceMenu}
@@ -345,8 +389,18 @@ function CatalogEditor({
               {input('amount', 'Amount (PHP)')}
               {input('limit', 'Limit per booking')}
             </div>
+            {!item.enabled && (
+              <p className={styles.hint}>
+                This item stays disabled until you enable it in the catalog. Confirm the price and
+                availability first.
+              </p>
+            )}
 
-            <EligibleSpaces rooms={rooms} selected={item.rooms} change={(rooms) => setItem({ ...item, rooms })} />
+            <EligibleSpaces
+              rooms={rooms}
+              selected={item.rooms}
+              change={(rooms) => setItem({ ...item, rooms })}
+            />
           </>
         )
       ) : steps.step === 0 ? (
@@ -385,7 +439,11 @@ function CatalogEditor({
             {input('minimum', 'Minimum eligible total (PHP)')}
           </div>
 
-          <EligibleSpaces rooms={rooms} selected={item.rooms} change={(rooms) => setItem({ ...item, rooms })} />
+          <EligibleSpaces
+            rooms={rooms}
+            selected={item.rooms}
+            change={(rooms) => setItem({ ...item, rooms })}
+          />
         </>
       )}
     </StaffDialog>
