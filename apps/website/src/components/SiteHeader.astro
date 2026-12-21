@@ -80,9 +80,9 @@ const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
 
   @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
     .site-header {
-      --nav-tint: rgb(8 42 80 / 78%);
+      --nav-tint: rgb(4 38 83 / 82%);
       --menu-tint: rgb(8 42 80 / 89%);
-      --nav-blur: blur(20px) saturate(135%);
+      --nav-blur: blur(20px) saturate(135%) brightness(58%);
     }
   }
 
@@ -261,7 +261,7 @@ const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
     margin: -0.2rem 0 0 0.6rem;
     transform: rotate(45deg);
   }
-  details[open] summary::after { transform: rotate(225deg); margin-top: 0.2rem; }
+  details[open] summary::after { transform: translateY(0.2rem) rotate(225deg); }
   .services {
     position: absolute;
     top: 100%;
@@ -272,6 +272,43 @@ const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
     -webkit-backdrop-filter: var(--nav-blur);
     backdrop-filter: var(--nav-blur);
     box-shadow: 0 12px 24px #081f3a26;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    summary::after { transition: transform 200ms ease; }
+
+    @supports selector(details::details-content) and (transition-behavior: allow-discrete) {
+      details::details-content {
+        transition: content-visibility 150ms allow-discrete;
+      }
+      .services {
+        opacity: 0;
+        transform: translateY(-6px);
+        pointer-events: none;
+        transition: opacity 140ms ease-in, transform 150ms ease-in;
+      }
+      details[open] .services {
+        opacity: 1;
+        transform: none;
+        pointer-events: auto;
+        transition: opacity 160ms ease-out, transform 230ms cubic-bezier(.2,.75,.25,1);
+      }
+      @starting-style {
+        details[open] .services { opacity: 0; transform: translateY(-6px); }
+      }
+      @media (max-width: 68rem) {
+        details::details-content {
+          display: grid;
+          grid-template-rows: 0fr;
+          transition: grid-template-rows 200ms ease, content-visibility 200ms allow-discrete;
+        }
+        details[open]::details-content { grid-template-rows: 1fr; }
+        .services { min-height: 0; overflow: clip; }
+      }
+    }
+    @supports not (selector(details::details-content) and (transition-behavior: allow-discrete)) {
+      details[open] .services { animation: nav-fade 160ms ease-out; }
+    }
   }
 
   .site-menu .booking-cta {
@@ -375,7 +412,7 @@ const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
   document.addEventListener('focusin', event => {
     if (event.target instanceof Node && !header.contains(event.target)) close();
   });
-  header.addEventListener('keydown', event => {
+  document.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
     if (services.open) {
       services.open = false;
