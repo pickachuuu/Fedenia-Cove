@@ -1,0 +1,97 @@
+---
+import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+
+type Photo = { src: ImageMetadata; alt: string };
+interface Props {
+  id: string;
+  label: string;
+  photo: Photo;
+  print?: Photo;
+  href: string;
+  action: string;
+}
+const { id, label, photo, print, href, action } = Astro.props;
+---
+<section id={id} class:list={['feature', { stacked: print }]} aria-labelledby={id + '-title'}>
+  <div class="copy">
+    <p class="label">{label}</p>
+    <h2 id={id + '-title'}><slot name="title" /></h2>
+    <slot />
+    <a href={href}>{action}</a>
+  </div>
+  {print ? (
+    <div class="prints">
+      <div class="photo-print">
+        <div class="print-frame">
+          <Image {...photo} widths={[320, 640, 960]} sizes="(max-width: 48rem) 52vw, 25vw" loading="lazy" />
+        </div>
+      </div>
+      <div class="photo-print">
+        <div class="print-frame">
+          <Image {...print} widths={[320, 640, 960]} sizes="(max-width: 48rem) 55vw, 28vw" loading="lazy" />
+        </div>
+        {label}
+      </div>
+    </div>
+  ) : (
+    <div class="arched-window">
+      <div class="window-view">
+        <Image {...photo} widths={[480, 800, 1200]} sizes="(max-width: 48rem) 70vw, 38vw" loading="eager" />
+      </div>
+    </div>
+  )}
+</section>
+
+<style>
+  .feature {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8%;
+    align-items: center;
+    max-width: 80rem;
+    margin: auto;
+    padding: clamp(3rem, 6vw, 7rem) var(--page-gutter);
+    scroll-margin-top: var(--header-scroll-offset);
+    color: #233f56;
+    font: 400 clamp(1rem, 1.22vw, 1.25rem)/1.7 Manrope, system-ui, sans-serif;
+  }
+  .stacked { padding-bottom: clamp(5rem, 9vw, 10rem); }
+  .copy { max-width: 44ch; justify-self: center; }
+  .copy :global(p) { margin: 0; text-wrap: pretty; }
+  .copy :global(p + p) { margin-top: 1em; }
+  .label { color: var(--santorini-blue); text-transform: uppercase; font-size: .75rem; letter-spacing: .18em; }
+  h2 {
+    margin: 1rem 0 1.5rem;
+    font: 400 clamp(3rem, 6.3vw, 6.5rem)/.98 'Instrument Serif', Georgia, serif;
+    color: var(--santorini-blue);
+    letter-spacing: -.035em;
+  }
+  h2 :global(em) { display: block; }
+  a {
+    display: inline-flex;
+    padding: .8rem 1.45rem;
+    margin-top: 1.75rem;
+    color: white;
+    background: var(--santorini-blue);
+    font-size: .9375rem;
+    border-radius: 99px;
+    text-decoration: none;
+  }
+  a:is(:hover,:focus-visible) { background: #102c48; }
+  .arched-window { width: min(80%, 28rem); aspect-ratio: 4/5; margin: 0 auto 2rem; }
+  img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .window-view img { object-position: 40% bottom; }
+  .prints { grid-area: 1 / 1; position: relative; aspect-ratio: 1.2; container-type: inline-size; }
+  .photo-print { position: absolute; padding: 1.7cqw; font-size: clamp(1rem, 4cqw, 1.65rem); }
+  .photo-print:first-child { width: 58%; left: 4%; top: 2%; rotate: -8deg; }
+  .print-frame { position: relative; aspect-ratio: 4/5; overflow: hidden; }
+  .photo-print:last-child { width: 62%; right: 4%; bottom: 1%; rotate: 6deg; }
+  .photo-print:last-child .print-frame { aspect-ratio: 6/5; margin-bottom: .4em; }
+  @media (max-width: 48rem) {
+    .feature { grid-template-columns: 1fr; gap: 3rem; padding-block: 2.75rem; }
+    .prints { grid-area: auto; width: min(100%, 30rem); margin: auto; }
+    .stacked { padding-bottom: 5rem; }
+    h2 { font-size: clamp(3rem, 13vw, 5rem); }
+  }
+</style>

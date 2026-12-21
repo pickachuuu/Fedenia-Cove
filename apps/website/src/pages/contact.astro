@@ -1,0 +1,69 @@
+---
+import ResortLayout from '../layouts/ResortLayout.astro';
+import ServiceFeature from '../components/ServiceFeature.astro';
+import minglanilla from '../assets/minglanilla.webp';
+import { exclusiveUseUrl, socialLinks } from '../lib/contact';
+
+const email = import.meta.env.PUBLIC_CONTACT_EMAIL?.trim();
+const phone = import.meta.env.PUBLIC_CONTACT_PHONE?.trim();
+const hasContact = email || phone || socialLinks.length > 0;
+const preview = import.meta.env.DEV && !hasContact;
+---
+<ResortLayout
+  heading="Contact Us"
+  title="Contact Fedenia Cove | Minglanilla, Cebu"
+  description="Get in touch with Fedenia Cove in Minglanilla, Cebu about a stay or private event, or find an existing website reservation."
+>
+  <ServiceFeature
+    id="inquiries" label="Fedenia Cove"
+    photo={{ src: minglanilla, alt: 'A view across the rooftops of Minglanilla, Cebu' }}
+    href="/manage-booking/" action="Manage booking"
+  >
+    <Fragment slot="title">Minglanilla, <em>Cebu</em></Fragment>
+    {hasContact || preview ? (
+      <p>Planning a stay or a private event? Let us know your preferred dates and how many people will be joining you.</p>
+    ) : (
+      <p>Fedenia Cove is taking shape in Minglanilla, Cebu, Philippines. We’ll post our contact details here when inquiries open.</p>
+    )}
+    {(hasContact || preview || exclusiveUseUrl) && (
+      <address>
+        {preview && <>
+          <small>Sample contact details</small>
+          <span>hello@fedeniacove.example</span>
+          <span>+63 9XX 123 4567</span>
+          <span>Instagram</span>
+          <span>Facebook</span>
+        </>}
+        {email && <a href={'mailto:' + email}>{email}</a>}
+        {phone && <a href={'tel:' + phone.replace(/[^+\d]/g, '')}>{phone}</a>}
+        {socialLinks.map(({ name, url }) => <a href={url}>{name}</a>)}
+        {exclusiveUseUrl && <a href={exclusiveUseUrl}>Request exclusive use</a>}
+      </address>
+    )}
+    <p class="reservation">Already booked through our website? Have your booking reference and email address ready.</p>
+  </ServiceFeature>
+</ResortLayout>
+
+<style>
+  address {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem 1.25rem;
+    margin-top: 1rem;
+    font-style: normal;
+  }
+  address small {
+    flex-basis: 100%;
+    font-size: .75rem;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+  }
+  address :is(a, span) {
+    color: var(--santorini-blue);
+    font-weight: 600;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  address a:hover { color: #102c48; }
+  address + .reservation { padding-top: 1.5rem; }
+</style>

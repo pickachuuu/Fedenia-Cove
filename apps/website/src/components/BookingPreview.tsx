@@ -230,7 +230,7 @@ function ChooseStay({ banner, roomId, proceed }: { banner: HTMLElement | null; r
       {error && <p className="warning">{error}</p>}
       {loading && <span className="sr-only">Checking availability…</span>}
       {result.maintenance && <p className="warning" role="status">{result.maintenance}</p>}
-      {result.error && <p className="warning">{result.error} <a href="/#contact">Contact the resort</a> <button className="room-action" onClick={result.retry}>Retry</button></p>}
+      {result.error && <p className="warning">{result.error} <a href="/contact">Contact the resort</a> <button className="room-action" onClick={result.retry}>Retry</button></p>}
       {result.options && party && capacity < party && <p className="warning">{capacity
         ? 'These dates can accommodate up to ' + capacity + ' guests. Try a smaller group or different dates.'
         : 'No stays available for these dates. Try different dates.'}</p>}

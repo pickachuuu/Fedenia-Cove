@@ -35,7 +35,7 @@ const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
           <a href="/#dining">Dining &amp; Bar</a>
         </div>
       </details>
-      <a href="/#contact">Contact Us</a>
+      <a href="/contact" aria-current={currentRoute('/contact')}>Contact Us</a>
       <a class="booking-cta" href={bookingUrl} aria-current={currentRoute('/book')}>Book Now</a>
     </div>
   </nav>

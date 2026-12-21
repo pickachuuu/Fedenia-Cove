@@ -62,7 +62,7 @@ export function watchSpaces(lifetime: AbortSignal, render: (spaces: Space[]) => 
   retry.style.cssText = 'border:1px solid;border-radius:2rem;padding:.3rem 1rem;margin-inline:.75rem;cursor:pointer';
   retry.onclick = refresh;
   const contact = document.createElement('a');
-  contact.href = '/#contact';
+  contact.href = '/contact';
   contact.textContent = 'Contact the resort';
   notice.append(message, retry, contact);
   function refresh() {
