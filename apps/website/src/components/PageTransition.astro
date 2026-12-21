@@ -152,23 +152,27 @@ const passes = [
     .page-ink[data-phase="out"] .clear,
     .page-ink[data-phase="in"] .draw { display: none; }
     .page-ink[data-phase="out"] .draw path {
-      animation: draw-ink 820ms linear both;
+      animation: draw-ink 1100ms linear both;
     }
     .page-ink[data-phase="in"] .clear path {
-      animation: clear-ink 840ms linear both;
+      animation: clear-ink 1100ms 250ms linear both;
     }
     .page-ink[data-phase="out"] img {
-      animation: reveal-emblem 175ms 645ms ease-out both;
+      animation: reveal-emblem 240ms 860ms ease-out both;
     }
     .page-ink[data-phase="in"] img {
-      animation: reveal-emblem 155ms 35ms ease-in reverse both;
+      animation: hide-emblem 200ms 250ms ease-in both;
     }
     @keyframes reveal-emblem {
       from { opacity: 0; }
       to { opacity: 1; }
     }
+    @keyframes hide-emblem {
+      from { opacity: 1; }
+      to { opacity: 0; }
+    }
     @keyframes draw-ink {
-      0% { stroke-dashoffset: 100; stroke-width: calc(18px + var(--spread)); }
+      0% { animation-timing-function: cubic-bezier(.35, 0, .7, .55); stroke-dashoffset: 100; stroke-width: calc(18px + var(--spread)); }
       18% { stroke-dashoffset: 89; stroke-width: calc(42px + var(--spread)); }
       38% { stroke-dashoffset: 61; stroke-width: calc(95px + var(--spread)); }
       60% { stroke-dashoffset: 26; stroke-width: calc(186px + var(--spread)); }
@@ -180,7 +184,7 @@ const passes = [
       28% { stroke-dashoffset: -14; stroke-width: calc(350px + var(--spread)); }
       52% { stroke-dashoffset: -57; stroke-width: calc(200px + var(--spread)); }
       72% { stroke-dashoffset: -85; stroke-width: calc(108px + var(--spread)); }
-      88% { stroke-dashoffset: -97; stroke-width: calc(50px + var(--spread)); }
+      88% { animation-timing-function: ease-out; stroke-dashoffset: -97; stroke-width: calc(50px + var(--spread)); }
       100% { stroke-dashoffset: -101; stroke-width: calc(22px + var(--spread)); }
     }
   }
