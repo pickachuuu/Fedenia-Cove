@@ -2,8 +2,6 @@
 import { Image } from 'astro:assets';
 import footerResort from '../assets/footer-santorini.png';
 
-interface Props { compact?: boolean }
-const { compact = false } = Astro.props;
 const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
 const resortLinks = [
   { label: 'About Us', href: '/about' },
@@ -36,7 +34,7 @@ function inquiryUrl(value?: string) {
 const exclusiveUseUrl = inquiryUrl(import.meta.env.PUBLIC_EXCLUSIVE_USE_URL);
 ---
 
-<footer class:list={['site-footer', { compact }]}>
+<footer class="site-footer" transition:persist="site-footer">
   <div class="footer-scene">
     <div class="footer-photo" aria-hidden="true">
       <Image
@@ -50,12 +48,10 @@ const exclusiveUseUrl = inquiryUrl(import.meta.env.PUBLIC_EXCLUSIVE_USE_URL);
         decoding="async"
       />
     </div>
-    {!compact && (
-      <section id="book" class="closing-cta" aria-labelledby="booking-title">
-        <h2 id="booking-title">Plan your <em>stay</em></h2>
-        <a class="booking-cta" href={bookingUrl}>Book Now</a>
-      </section>
-    )}
+    <section id="book" class="closing-cta" aria-labelledby="booking-title">
+      <h2 id="booking-title">Plan your <em>stay</em></h2>
+      <a class="booking-cta" href={bookingUrl}>Book Now</a>
+    </section>
     <div class="footer-details">
       <div class="footer-grid">
         <div class="footer-brand">
@@ -144,17 +140,6 @@ const exclusiveUseUrl = inquiryUrl(import.meta.env.PUBLIC_EXCLUSIVE_USE_URL);
   .site-footer {
     background: #fcfaf5;
   }
-
-  .site-footer.compact {
-    background: white;
-  }
-
-  .compact .footer-scene {
-    grid-template-rows: 1fr auto;
-    min-block-size: 0;
-  }
-
-  .compact .footer-details { padding-block-start: clamp(3rem, 5vw, 6rem); }
 
   .footer-scene {
     --footer-gutter: max(var(--page-gutter), (100vw - 110rem) / 2);

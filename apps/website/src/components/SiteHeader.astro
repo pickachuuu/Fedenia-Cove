@@ -2,9 +2,13 @@
 interface Props { overlay?: boolean }
 const { overlay = false } = Astro.props;
 const currentPage = Astro.url.pathname.replace(/\/$/, '');
+function currentRoute(path: string) {
+  if (currentPage === path) return 'page';
+  if (path && currentPage.startsWith(path + '/')) return 'location';
+}
 const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
 ---
-<header class:list={["site-header", { overlay }]} data-scrolled={!overlay || undefined} data-past-hero={!overlay || undefined}>
+<header transition:persist="site-header" class:list={["site-header", { overlay }]} data-scrolled={!overlay || undefined} data-past-hero={!overlay || undefined}>
   <nav class="site-nav" aria-label="Main navigation">
     <a class="site-home" href="/" aria-label="Fedenia Cove home">
       <img class="site-logo" src="/brand/working-logo/emblem.svg" alt="" width="972" height="962" />
@@ -20,19 +24,19 @@ const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
       </svg>
     </button>
     <div class="site-menu" id="site-menu" data-lenis-prevent>
-      <a href="/" aria-current={overlay ? 'location' : undefined}>Home</a>
-      <a href="/about" data-section="stay" aria-current={currentPage === '/about' ? 'page' : undefined}>About Us</a>
-      <a href="/accommodation" data-section="accommodation" aria-current={currentPage === '/accommodation' ? 'page' : currentPage.startsWith('/accommodation/') ? 'location' : undefined}>Accommodation</a>
+      <a href="/" aria-current={currentPage === '' ? 'page' : undefined}>Home</a>
+      <a href="/about" aria-current={currentPage === '/about' ? 'page' : undefined}>About Us</a>
+      <a href="/accommodation" aria-current={currentRoute('/accommodation')}>Accommodation</a>
       <details>
         <summary>Our Services</summary>
         <div class="services">
-          <a href="/manage-booking/">Manage Booking</a>
+          <a href="/manage-booking/" aria-current={currentPage === '/manage-booking' ? 'page' : undefined}>Manage Booking</a>
           <a href="/#activities">Activities</a>
           <a href="/#dining">Dining &amp; Bar</a>
         </div>
       </details>
       <a href="/#contact">Contact Us</a>
-      <a class="booking-cta" href={bookingUrl} aria-current={currentPage === '/book' ? 'page' : undefined}>Book Now</a>
+      <a class="booking-cta" href={bookingUrl} aria-current={currentRoute('/book')}>Book Now</a>
     </div>
   </nav>
 </header>
@@ -45,6 +49,9 @@ const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
   }
 
   .site-header {
+    --nav-tint: #102c48;
+    --menu-tint: var(--nav-tint);
+    --nav-blur: none;
     position: sticky;
     inset: 0 0 auto;
     z-index: 10;
@@ -71,9 +78,33 @@ const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
     opacity: 1;
   }
 
-  .site-header[data-past-hero],
-  .site-header:has([aria-expanded="true"]) {
-    background-color: #102c48;
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    .site-header {
+      --nav-tint: rgb(8 42 80 / 78%);
+      --menu-tint: rgb(8 42 80 / 89%);
+      --nav-blur: blur(20px) saturate(135%);
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .site-header {
+      --nav-tint: #102c48;
+      --menu-tint: var(--nav-tint);
+      --nav-blur: none;
+    }
+  }
+
+  /* Keep the blur off the parent so menus can sample the page behind them. */
+  .site-header:is([data-past-hero], :has(.menu-toggle[aria-expanded="true"]))::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--nav-tint);
+    -webkit-backdrop-filter: var(--nav-blur);
+    backdrop-filter: var(--nav-blur);
+    box-shadow: inset 0 -1px rgb(255 255 255 / 16%);
   }
 
   .site-nav {
@@ -237,7 +268,9 @@ const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
     left: -1.25rem;
     min-width: 11rem;
     padding: 0.5rem 1.25rem;
-    background: #102c48;
+    background: var(--menu-tint);
+    -webkit-backdrop-filter: var(--nav-blur);
+    backdrop-filter: var(--nav-blur);
     box-shadow: 0 12px 24px #081f3a26;
   }
 
@@ -288,7 +321,9 @@ const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
       max-height: calc(100dvh - 100%);
       overflow-y: auto;
       overscroll-behavior: contain;
-      background: #102c48;
+      background: var(--menu-tint);
+      -webkit-backdrop-filter: var(--nav-blur);
+      backdrop-filter: var(--nav-blur);
       font-size: 1.125rem;
     }
     .menu-toggle[aria-expanded="true"] + .site-menu { display: block; }
@@ -297,7 +332,14 @@ const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
       left: -0.75rem;
       top: 50%;
     }
-    .services { position: static; padding-block: 0; box-shadow: none; }
+    .services {
+      position: static;
+      padding-block: 0;
+      box-shadow: none;
+      background: transparent;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
     .site-menu .booking-cta { margin-top: 0.75rem; width: 100%; }
   }
 
@@ -313,6 +355,8 @@ const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
 </style>
 
 <script>
+  import { onPage } from '../lib/page';
+
   const header = document.querySelector<HTMLElement>('.site-header')!;
   const toggle = header.querySelector('button')!;
   const services = header.querySelector('details')!;
@@ -343,14 +387,23 @@ const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
   });
   matchMedia('(max-width: 68rem)').addEventListener('change', close);
 
-  const hero = document.querySelector<HTMLElement>('.hero-stage');
-  if (hero) {
+  document.addEventListener('astro:before-swap', ({ newDocument }) => {
+    close();
+    const next = newDocument.querySelector<HTMLElement>('.site-header')!;
+    header.className = next.className;
+    for (const attribute of ['data-scrolled', 'data-past-hero']) {
+      header.toggleAttribute(attribute, next.hasAttribute(attribute));
+    }
+    const active = next.querySelector('a[aria-current]');
+    for (const link of header.querySelectorAll('a')) {
+      link.ariaCurrent = link.getAttribute('href') === active?.getAttribute('href') ? active.ariaCurrent : null;
+    }
+  });
+
+  onPage('.hero-stage', signal => {
+    const hero = document.querySelector<HTMLElement>('.hero-stage')!;
     let heroBottom = 0;
     const resort = document.getElementById('stay')!;
-    const home = header.querySelector<HTMLAnchorElement>('.site-menu a[href="/"]')!;
-    const sections = Array.from(header.querySelectorAll<HTMLAnchorElement>('.site-menu a[href^="/#"], .site-menu [data-section]'),
-      link => ({ link, target: document.getElementById(link.dataset.section || link.hash.slice(1))!, start: 0 }));
-    let current = home;
     let headerOffset = 0;
     const updateHeader = () => {
       const scrollTop = window.scrollY;
@@ -358,35 +411,20 @@ const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
       const pastHero = scrolled && scrollTop >= heroBottom - headerOffset - 1;
       header.toggleAttribute('data-scrolled', scrolled);
       header.toggleAttribute('data-past-hero', pastHero);
-      let active = home;
-      for (const section of sections) {
-        if (scrollTop >= section.start - 1) active = section.link;
-      }
-      if (current !== active) {
-        current.removeAttribute('aria-current');
-        active.setAttribute('aria-current', 'location');
-        current = active;
-      }
     };
     const measureHeader = () => {
       heroBottom = hero.getBoundingClientRect().bottom + window.scrollY;
       const headerHeight = header.offsetHeight;
       headerOffset = Math.max(headerHeight, parseFloat(getComputedStyle(resort).scrollMarginTop));
-      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
-      for (const section of sections) {
-        const top = section.target.getBoundingClientRect().top + window.scrollY;
-        section.start = Math.min(maxScroll, top - parseFloat(getComputedStyle(section.target).scrollMarginTop));
-      }
       updateHeader();
     };
     const headerObserver = new ResizeObserver(measureHeader);
     headerObserver.observe(header);
     headerObserver.observe(hero);
-    headerObserver.observe(resort);
-    headerObserver.observe(document.body);
-    window.addEventListener('resize', measureHeader);
-    window.addEventListener('scroll', updateHeader, { passive: true });
-    window.addEventListener('pageshow', measureHeader);
+    window.addEventListener('resize', measureHeader, { signal });
+    window.addEventListener('scroll', updateHeader, { passive: true, signal });
+    window.addEventListener('pageshow', measureHeader, { signal });
+    signal.addEventListener('abort', () => headerObserver.disconnect());
     measureHeader();
-  }
+  });
 </script>

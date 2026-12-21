@@ -136,7 +136,7 @@ export default function ManageBooking() {
     if (started.current) return;
     started.current = true;
     if (link) {
-      history.replaceState(null, '', location.pathname);
+      history.replaceState(history.state, '', location.pathname);
       exit();
     } else if (session) void run({ action: 'view' });
   }, []);
@@ -164,7 +164,7 @@ export default function ManageBooking() {
           </button>
         ) : (
           <form
-            className="guest-fields"
+            className="guest-fields booking-lookup"
             onSubmit={(e) => {
               e.preventDefault();
               void run({ ...Object.fromEntries(new FormData(e.currentTarget)), action: 'lookup' });

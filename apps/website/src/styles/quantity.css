@@ -1,0 +1,76 @@
+.room-controls {
+  width: 94px;
+  flex: none;
+  font: 600 .8125rem/1 system-ui, sans-serif;
+}
+.room-controls button { cursor: pointer; border-radius: 999px; }
+.room-controls button:disabled { cursor: default; opacity: .48; }
+.room-action, .stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  width: 100%;
+  border-radius: 999px;
+}
+.room-action { background: var(--blue); color: white; }
+.room-action:enabled:is(:hover, :active) { background-color: #102c48; }
+.stepper {
+  color: var(--blue);
+  background: #edf5fc;
+  border: 1px solid #c6dcef;
+}
+.stepper button {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  border: 0;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  grid-template: 1fr / 1fr;
+}
+.stepper button::before, .stepper button:last-child::after {
+  content: "";
+  grid-area: 1 / 1;
+  width: 11px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.stepper button:last-child::after { transform: rotate(90deg); }
+.stepper span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: white;
+  color: #102c48;
+  box-shadow: 0 1px 4px #10385f24;
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+}
+@media (any-pointer: coarse) {
+  .room-controls button {
+    border: 6px solid transparent;
+    background-clip: padding-box;
+    margin: -6px;
+    height: 44px;
+  }
+  .room-controls .stepper button { flex: none; width: 44px; }
+  .room-controls .room-action { width: calc(100% + 12px); height: 46px; }
+}
+@media (hover: hover) {
+  .stepper button:enabled:hover { background-color: #d9eafa; }
+}
+.stepper button:enabled:active { background-color: var(--blue); color: white; }
+@media (prefers-reduced-motion: no-preference) {
+  .room-controls button { transition: background-color .16s, color .16s; }
+  .stepper strong { animation: quantity-change .22s ease-out; }
+  @keyframes quantity-change {
+    from { transform: translateY(2px) scale(.9); }
+    65% { transform: translateY(-1px) scale(1.04); }
+  }
+}

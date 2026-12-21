@@ -1,5 +1,7 @@
 {
   "imports": {
-    "@internationalized/date": "npm:@internationalized/date@3.12.4"
+    "@internationalized/date": "npm:@internationalized/date@3.12.4",
+    "zustand/vanilla": "npm:zustand@5.1.0/vanilla",
+    "zod": "npm:zod@4.6.7"
   }
 }

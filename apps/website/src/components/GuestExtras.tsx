@@ -1,3 +1,4 @@
+import QuantityStepper from './QuantityStepper';
 import type { Addon, Selection } from '../../../../supabase/functions/_shared/demo/commerce';
 import { money } from '../lib/room-details';
 import '../styles/manage.css';
@@ -29,37 +30,40 @@ export function GuestExtras({
   const eligible = addons.filter((a) => !a.rooms.length || a.rooms.some((id) => rooms.includes(id)));
   const extras = value.extras ?? {};
   return (
-    <div className="guest-fields">
+    <div className="guest-extras">
       {eligible.map((a) => (
-        <label key={a.id}>
-          {a.name} · {money(a.amount)} per {a.basis.replace('-', ' per ')}
-          <small>
-            {a.description} · Limit {a.limit}
-          </small>
-          <input
-            type="number"
-            min="0"
-            max={a.limit}
-            value={extras[a.id] ?? 0}
-            onChange={(e) => {
-              const next = { ...extras };
-              if (+e.target.value) next[a.id] = +e.target.value;
-              else delete next[a.id];
-              set({ ...value, extras: next });
-            }}
-          />
-        </label>
+        <div className="extra-item" key={a.id}>
+          <div>
+            <strong>{a.name}</strong>
+            {a.description && <small>{a.description}</small>}
+            <small>{money(a.amount)} per {a.basis.replace('-', ' per ')} · Max {a.limit}</small>
+          </div>
+          <div className="room-controls">
+            <QuantityStepper name={a.name} count={extras[a.id] ?? 0} limit={a.limit}
+              onChange={(_, quantity) => {
+                const next = { ...extras };
+                if (quantity) next[a.id] = quantity;
+                else delete next[a.id];
+                set({ ...value, extras: next });
+              }}
+            />
+          </div>
+        </div>
       ))}
       {Object.keys(extras).some((id) => !eligible.some((a) => a.id === id)) && (
         <button type="button" onClick={() => set({ ...value, extras: {} })}>
           Clear unavailable extras
         </button>
       )}
-      <label>
-        Promotion code
+      <label className="promo-code">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
+          <path d="M3 3h9l9 9-9 9-9-9Z" />
+          <circle cx="8" cy="8" r="1.5" />
+        </svg>
+        <span>Promotion code</span>
         <input
           maxLength={32}
-          placeholder="Optional"
+          placeholder="Enter code" autoComplete="off" spellCheck={false}
           value={value.code ?? ''}
           onChange={(e) => set({ ...value, code: e.target.value.toUpperCase() })}
         />

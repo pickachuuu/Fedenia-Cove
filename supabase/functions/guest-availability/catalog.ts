@@ -1,7 +1,7 @@
 import { publicAddons } from '../_shared/demo/requests.ts';
 import { guestPhotoUrls } from '../_shared/demo/photo-cache.ts';
 import { listedId, listingFor } from '../_shared/demo/guest-catalog.ts';
-import { categoriesFor, categoryId, bookingRestriction, defaultTerms, termsText, type ResortPolicy, availableUnits, nights, quoteStay, ratesFor, readDate, type AccommodationType, type Reservation } from '../_shared/demo/preview-data.ts';
+import { addDays, categoriesFor, categoryId, bookingRestriction, defaultTerms, termsText, type ResortPolicy, availableUnits, nights, quoteStay, ratesFor, readDate, type AccommodationType, type Reservation } from '../_shared/demo/preview-data.ts';
 
 export function searchDates(params: URLSearchParams, today: string) {
   const arrival = params.get('arrival'), departure = params.get('departure');
@@ -12,13 +12,49 @@ export function searchDates(params: URLSearchParams, today: string) {
 
 type Snapshot = { policy?: ResortPolicy; rooms: AccommodationType[]; reservations: Reservation[] };
 
+export function calendarQuery(params: URLSearchParams) {
+  const month = params.get('month'), room = params.get('room');
+  if (params.size === 2 && room && month && readDate(month + '-01') && month < '9999-12') {
+    return { month, room };
+  }
+}
+
+function activeBookings(snapshot: Snapshot, now: number) {
+  return snapshot.reservations.filter(r =>
+    !(r.status === 'pending' && r.holdUntil && Date.parse(r.holdUntil) <= now));
+}
+
+// Only report check-in dates. Unit assignments and inventory counts stay private.
+export function unavailableArrivals(snapshot: Snapshot, query: {month: string; room: string}, now = Date.now()) {
+  const candidates = snapshot.rooms.flatMap(room => {
+    const id = listedId(room);
+    if (!id || (query.room !== 'any' && id !== query.room)) return [];
+    const rate = ratesFor(room).find(r => r.kind === 'overnight');
+    if (rate?.kind !== 'overnight') return [];
+    return [{ room, schedule: { kind: 'overnight' as const, start: rate.start, end: rate.end } }];
+  });
+  if (!candidates.length && query.room !== 'any') return;
+  const terms = snapshot.policy?.terms ?? defaultTerms;
+  const today = new Date(now + 8 * 3600000).toISOString().slice(0, 10);
+  const bookings = activeBookings(snapshot, now);
+  const unavailable: string[] = [];
+  for (let arrival = query.month + '-01'; arrival.startsWith(query.month); arrival = addDays(arrival, 1)) {
+    if (arrival < today) continue;
+    const open = candidates.some(({ room, schedule }) => {
+      const stay = { arrival, departure: addDays(arrival, room.minimumNights ?? 1), schedule };
+      return !bookingRestriction(stay, terms, today) && availableUnits(room, stay, bookings) > 0;
+    });
+    if (!open) unavailable.push(arrival);
+  }
+  return unavailable;
+}
+
 export function guestAvailability(snapshot: Snapshot, dates: { arrival: string; departure: string },
   origin: string, now = Date.now()) {
   const terms = snapshot.policy?.terms ?? defaultTerms;
   const today = new Date(now + 8 * 3600000).toISOString().slice(0, 10);
   const restriction = bookingRestriction(dates, terms, today);
-  const bookings = snapshot.reservations.filter(r =>
-    !(r.status === 'pending' && r.holdUntil && Date.parse(r.holdUntil) <= now));
+  const bookings = activeBookings(snapshot, now);
   const entries = (snapshot.rooms ?? []).flatMap(room => {
     const slug = listedId(room);
     const rate = ratesFor(room).find(r => r.kind === 'overnight');

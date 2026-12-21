@@ -9,41 +9,45 @@
 </dialog>
 
 <script>
-  const dialog = document.querySelector<HTMLDialogElement>('dialog.room-gallery')!;
-  const preview = dialog.querySelector('img')!;
-  const caption = dialog.querySelector('span')!;
-  let images: HTMLImageElement[] = [];
-  let position = 0;
-  let title = '';
-  function displayPhoto(index: number) {
-    position = (index + images.length) % images.length;
-    const image = images[position];
-    caption.textContent = title + ' · ' + (position + 1) + ' / ' + images.length;
-    preview.alt = image.alt || caption.textContent;
-    preview.onerror = () => {
-      preview.onerror = null;
-      preview.src = image.src;
-    };
-    preview.src = image.dataset.full || image.src;
-  }
-  document.addEventListener('click', event => {
-    const button = event.target instanceof Element && event.target.closest('[data-gallery]');
-    if (!button) return;
-    const article = button.closest('article[data-space]')!;
-    images = Array.from(article.querySelectorAll<HTMLImageElement>('img[data-photo]'));
-    if (!images.length) return;
-    title = article.querySelector('h1, h2')!.textContent!;
-    displayPhoto(images.indexOf(button.querySelector('img[data-photo]:not([hidden])')!));
-    dialog.showModal();
-  });
-  dialog.querySelector('.close')!.addEventListener('click', () => dialog.close());
-  dialog.querySelector('.prev')!.addEventListener('click', () => displayPhoto(position - 1));
-  dialog.querySelector('.next')!.addEventListener('click', () => displayPhoto(position + 1));
-  dialog.addEventListener('keydown', event => {
-    if (event.key === 'ArrowLeft') displayPhoto(position - 1);
-    if (event.key === 'ArrowRight') displayPhoto(position + 1);
-  });
+  import { onPage } from '../lib/page';
 
+  onPage('dialog.room-gallery', signal => {
+    const dialog = document.querySelector<HTMLDialogElement>('dialog.room-gallery')!;
+    const preview = dialog.querySelector('img')!;
+    const caption = dialog.querySelector('span')!;
+    let images: HTMLImageElement[] = [];
+    let position = 0;
+    let title = '';
+    function displayPhoto(index: number) {
+      position = (index + images.length) % images.length;
+      const image = images[position];
+      caption.textContent = title + ' · ' + (position + 1) + ' / ' + images.length;
+      preview.alt = image.alt || caption.textContent;
+      preview.onerror = () => {
+        preview.onerror = null;
+        preview.src = image.src;
+      };
+      preview.src = image.dataset.full || image.src;
+    }
+    document.addEventListener('click', event => {
+      const button = event.target instanceof Element && event.target.closest('[data-gallery]');
+      if (!button) return;
+      const article = button.closest('article[data-space]')!;
+      images = Array.from(article.querySelectorAll<HTMLImageElement>('img[data-photo]'));
+      if (!images.length) return;
+      title = article.querySelector('h1, h2')!.textContent!;
+      displayPhoto(images.indexOf(button.querySelector('img[data-photo]:not([hidden])')!));
+      dialog.showModal();
+    }, { signal });
+    dialog.querySelector('.close')!.addEventListener('click', () => dialog.close());
+    dialog.querySelector('.prev')!.addEventListener('click', () => displayPhoto(position - 1));
+    dialog.querySelector('.next')!.addEventListener('click', () => displayPhoto(position + 1));
+    dialog.addEventListener('keydown', event => {
+      if (event.key === 'ArrowLeft') displayPhoto(position - 1);
+      if (event.key === 'ArrowRight') displayPhoto(position + 1);
+    });
+
+  });
 </script>
 <style>
   :global(html:has(dialog.room-gallery[open])) { overflow: hidden; }

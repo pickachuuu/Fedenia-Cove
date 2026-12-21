@@ -26,23 +26,26 @@
 <script>
   import { watchSpaces } from '../lib/spaces';
   import { showPhoto } from '../lib/space-galleries';
+  import { onPage } from '../lib/page';
 
-  const template = document.querySelector<HTMLTemplateElement>('#accommodation .gallery template')!;
-  watchSpaces(spaces => {
-    template.parentElement!.querySelectorAll('a').forEach(link => link.remove());
-    for (const [index, space] of spaces.filter(s => s.photos.length).slice(0, 3).entries()) {
-      const link = template.content.firstElementChild!.cloneNode(true) as HTMLAnchorElement;
-      link.href = '/accommodation#' + space.id;
-      link.setAttribute('aria-label', space.name);
-      link.querySelector('.room span')!.textContent = space.name;
-      link.querySelector('p')!.textContent = space.listing.description;
-      const caption = link.querySelector('.caption')!;
-      if (index === 1) caption.textContent = space.name;
-      else caption.remove();
-      showPhoto(link.querySelector('img')!, space, 0, 'card');
-      template.before(link);
-    }
-  }, () => { /* The link to all stays remains available. */ });
+  onPage('#accommodation .gallery', signal => {
+    const template = document.querySelector<HTMLTemplateElement>('#accommodation .gallery template')!;
+    watchSpaces(signal, spaces => {
+      template.parentElement!.querySelectorAll('a').forEach(link => link.remove());
+      for (const [index, space] of spaces.filter(s => s.photos.length).slice(0, 3).entries()) {
+        const link = template.content.firstElementChild!.cloneNode(true) as HTMLAnchorElement;
+        link.href = '/accommodation#' + space.id;
+        link.setAttribute('aria-label', space.name);
+        link.querySelector('.room span')!.textContent = space.name;
+        link.querySelector('p')!.textContent = space.listing.description;
+        const caption = link.querySelector('.caption')!;
+        if (index === 1) caption.textContent = space.name;
+        else caption.remove();
+        showPhoto(link.querySelector('img')!, space, 0, 'card');
+        template.before(link);
+      }
+    }, () => { /* The link to all stays remains available. */ });
+  });
 </script>
 
 <style>

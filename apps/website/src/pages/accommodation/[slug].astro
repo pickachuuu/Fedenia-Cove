@@ -43,112 +43,103 @@ export function getStaticPaths() {
       </dl>
     </section>
     <SpaceGallery />
-    <script is:inline>
-      // Only the entrance uses a separate image layer. On return the
-      // room and its photo should fade together as one page.
-      window.addEventListener('pagereveal', event => {
-        if (!event.viewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        const stage = document.querySelector('.stage');
-        if (!stage) return;
-        stage.style.viewTransitionName = 'room-photo';
-        event.viewTransition.finished.finally(() => { stage.style.viewTransitionName = ''; });
-      });
-    </script>
   </article>
-  <span id="room-transition-ready" hidden></span>
 </ResortLayout>
 
 <script>
   import { watchSpaces, setTitle } from '../../lib/spaces';
   import { showPhoto } from '../../lib/space-galleries';
   import { time, roomPath } from '../../lib/room-details';
+  import { onPage } from '../../lib/page';
 
-  const article = document.querySelector<HTMLElement>('.room-tour')!;
-  const status = document.getElementById('tour-status')!;
-  const slug = article.dataset.slug === 'stay' ? new URLSearchParams(location.search).get('room') : article.dataset.slug;
-  const hero = article.querySelector('.hero')!;
-  const initialHero = hero.cloneNode(true) as HTMLElement;
-  let displayed = '';
-  watchSpaces(spaces => {
-    const room = spaces.find(space => space.id === slug);
-    const signature = JSON.stringify(room ?? null);
-    if (signature === displayed) return;
-    if (displayed) hero.replaceChildren(...(initialHero.cloneNode(true) as HTMLElement).children);
-    displayed = signature;
-    if (!room) {
-      article.hidden = true;
-      document.title = 'Accommodation | Fedenia Cove';
-      status.textContent = 'This accommodation is no longer listed. ';
-      const link = document.createElement('a');
-      link.href = '/accommodation';
-      link.textContent = 'Browse stays';
-      status.append(link);
-      return;
-    }
-    const { listing, photos } = room;
-    document.title = room.name + ' | Fedenia Cove, Minglanilla, Cebu';
-    document.querySelector('meta[name="description"]')?.setAttribute('content', listing.description);
-    article.id = room.id;
-    article.querySelector<HTMLAnchorElement>('.back')!.href = '/accommodation#' + room.id;
-    article.querySelector<HTMLAnchorElement>('.check')!.href = roomPath('book', room.id);
-    setTitle(article.querySelector('h1')!, room);
-    function text(selector: string, value: string) {
-      const el = article.querySelector<HTMLElement>(selector)!;
-      el.hidden = !value;
-      el.textContent = value;
-    }
-    text('.eyebrow', listing.category);
-    text('h2', listing.heading);
-    text('#intro', listing.description);
-    text('#story', listing.story);
-    text('#guests', 'Up to ' + room.sleeps + (room.sleeps === 1 ? ' guest' : ' guests'));
-    text('#features dd', listing.features.join(' · '));
-    document.getElementById('features')!.hidden = !listing.features.length;
-    text('#hours dd', time(room.start) + ' / ' + time(room.end));
-    document.getElementById('hours')!.hidden = false;
-    text('#minimum dd', room.minimum + (room.minimum === 1 ? ' night' : ' nights'));
-    document.getElementById('minimum')!.hidden = false;
+  onPage('.room-tour', signal => {
+    const article = document.querySelector<HTMLElement>('.room-tour')!;
+    const status = document.getElementById('tour-status')!;
+    const slug = article.dataset.slug === 'stay' ? new URLSearchParams(location.search).get('room') : article.dataset.slug;
+    const hero = article.querySelector('.hero')!;
+    const initialHero = hero.cloneNode(true) as HTMLElement;
+    let displayed = '';
+    watchSpaces(signal, spaces => {
+      const room = spaces.find(space => space.id === slug);
+      const signature = JSON.stringify(room ?? null);
+      if (signature === displayed) return;
+      if (displayed) hero.replaceChildren(...(initialHero.cloneNode(true) as HTMLElement).children);
+      displayed = signature;
+      if (!room) {
+        article.hidden = true;
+        document.title = 'Accommodation | Fedenia Cove';
+        status.textContent = 'This accommodation is no longer listed. ';
+        const link = document.createElement('a');
+        link.href = '/accommodation';
+        link.textContent = 'Browse stays';
+        status.append(link);
+        return;
+      }
+      const { listing, photos } = room;
+      document.title = room.name + ' | Fedenia Cove, Minglanilla, Cebu';
+      document.querySelector('meta[name="description"]')?.setAttribute('content', listing.description);
+      article.id = room.id;
+      article.querySelector<HTMLAnchorElement>('.back')!.href = '/accommodation#' + room.id;
+      article.querySelector<HTMLAnchorElement>('.check')!.href = roomPath('book', room.id);
+      setTitle(article.querySelector('h1')!, room);
+      function text(selector: string, value: string) {
+        const el = article.querySelector<HTMLElement>(selector)!;
+        el.hidden = !value;
+        el.textContent = value;
+      }
+      text('.eyebrow', listing.category);
+      text('h2', listing.heading);
+      text('#intro', listing.description);
+      text('#story', listing.story);
+      text('#guests', 'Up to ' + room.sleeps + (room.sleeps === 1 ? ' guest' : ' guests'));
+      text('#features dd', listing.features.join(' · '));
+      document.getElementById('features')!.hidden = !listing.features.length;
+      text('#hours dd', time(room.start) + ' / ' + time(room.end));
+      document.getElementById('hours')!.hidden = false;
+      text('#minimum dd', room.minimum + (room.minimum === 1 ? ' night' : ' nights'));
+      document.getElementById('minimum')!.hidden = false;
 
-    const stage = article.querySelector<HTMLButtonElement>('.stage')!;
-    const strip = article.querySelector<HTMLElement>('.filmstrip')!;
-    if (!photos.length) {
-      stage.remove();
-      strip.remove();
-    } else {
-      const image = stage.querySelector('img')!;
-      const thumb = strip.querySelector('button')!;
-      const views = photos.map((_, index) => {
-        const full = image.cloneNode() as HTMLImageElement;
-        full.hidden = index !== 0;
-        full.loading = index ? 'lazy' : 'eager';
-        // Reuse the card while the full-resolution cover decodes.
-        showPhoto(full, room, index, index === 0 ? 'card' : 'gallery');
-        if (index === 0) {
-          const large = new Image();
-          large.src = photos[0].gallery;
-          large.decode().then(() => { full.src = large.src; }).catch(() => {});
-        }
-        stage.append(full);
-        const button = thumb.cloneNode(true) as HTMLButtonElement;
-        showPhoto(button.querySelector('img')!, room, index, 'thumbnail');
-        button.setAttribute('aria-pressed', String(!index));
-        button.addEventListener('click', () => {
-          for (const view of views) {
-            view.full.hidden = view.full !== full;
-            view.button.setAttribute('aria-pressed', String(view.button === button));
+      const stage = article.querySelector<HTMLButtonElement>('.stage')!;
+      const strip = article.querySelector<HTMLElement>('.filmstrip')!;
+      if (!photos.length) {
+        stage.remove();
+        strip.remove();
+      } else {
+        const image = stage.querySelector('img')!;
+        const thumb = strip.querySelector('button')!;
+        const views = photos.map((_, index) => {
+          const full = image.cloneNode() as HTMLImageElement;
+          full.hidden = index !== 0;
+          full.loading = index ? 'lazy' : 'eager';
+          // Reuse the card while the full-resolution cover decodes.
+          showPhoto(full, room, index, index === 0 ? 'card' : 'gallery');
+          if (index === 0) {
+            const large = new Image();
+            large.src = photos[0].gallery;
+            large.decode().then(() => { full.src = large.src; }).catch(() => {});
           }
-          text('.caption', full.alt);
+          stage.append(full);
+          const button = thumb.cloneNode(true) as HTMLButtonElement;
+          showPhoto(button.querySelector('img')!, room, index, 'thumbnail');
+          button.setAttribute('aria-pressed', String(!index));
+          button.addEventListener('click', () => {
+            for (const view of views) {
+              view.full.hidden = view.full !== full;
+              view.button.setAttribute('aria-pressed', String(view.button === button));
+            }
+            text('.caption', full.alt);
+          });
+          thumb.before(button);
+          return { full, button };
         });
-        thumb.before(button);
-        return { full, button };
-      });
-      image.remove();
-      thumb.remove();
-      text('.caption', views[0].full.alt);
-    }
-    status.textContent = '';
-    article.hidden = false;
-  }, () => { status.textContent = 'Accommodation could not be loaded. Please refresh to try again.'; }, slug);
+        image.remove();
+        thumb.remove();
+        text('.caption', views[0].full.alt);
+      }
+      status.textContent = '';
+      article.hidden = false;
+    }, () => { status.textContent = 'Accommodation could not be loaded. Please refresh to try again.'; }, slug);
+  });
 </script>
 
 <style>

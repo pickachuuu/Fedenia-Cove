@@ -82,6 +82,7 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
         });
       });
       await nav.goto(site + '/');
+      const header = await nav.locator('.site-header').elementHandle();
       async function follow(label, target) {
         await nav.evaluate(() => sessionStorage.clear());
         const menu = nav.locator('.menu-toggle');
@@ -91,7 +92,7 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
         await nav.waitForURL(url => url.pathname.replace(/\/$/, '') + url.hash === target);
         await nav.waitForFunction(() => sessionStorage.getItem('clear-ink') && !document.querySelector('.page-ink[data-phase]'));
         assert.equal(await nav.evaluate(() => sessionStorage.getItem('draw-ink')), 'started');
-        assert.equal(await nav.evaluate(() => sessionStorage.getItem('fedenia-scribble')), null);
+        assert.ok(await header.evaluate(el => el === document.querySelector('.site-header')));
       }
       await follow('Manage Booking', '/manage-booking');
       await follow('Book Now', '/book');
@@ -126,6 +127,12 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
   // Hold the live response until the cached tour is visible, then simulate a staff edit.
   const endpoint = system.origin + '/functions/v1/guest-availability*';
   async function holdCatalog(update) {
+    // Simulate a snapshot old enough to revalidate but still usable for display.
+    await page.evaluate(key => {
+      const snapshot = JSON.parse(sessionStorage.getItem(key));
+      snapshot.time -= 60_000;
+      sessionStorage.setItem(key, JSON.stringify(snapshot));
+    }, 'cove:spaces:v1:' + system.origin);
     const gate = Promise.withResolvers();
     const sent = Promise.withResolvers();
     await page.route(endpoint, async route => {
@@ -169,6 +176,12 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
   if (await addBreakfast.isVisible()) await addBreakfast.click();
   else await page.getByLabel(/Breakfast/).fill('1');
   await page.getByText('Extra guests', { exact: false }).first().waitFor();
+  const booking = await page.locator('astro-island').elementHandle();
+  await page.locator('.stay-item a').first().click();
+  await page.locator('.room-page').waitFor();
+  await page.getByRole('link', { name: /Rooms & villas/ }).click();
+  await page.locator('.room-media').waitFor();
+  assert.ok(await booking.evaluate(el => el === document.querySelector('astro-island')));
   await press('Continue to booking');
   await page.getByLabel('Full name').fill('Demo Guest');
   await page.getByLabel('Email address').fill('guest@example.test');

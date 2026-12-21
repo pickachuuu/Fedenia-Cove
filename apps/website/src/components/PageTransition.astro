@@ -20,7 +20,7 @@ const passes = [
   { spread: 0, opacity: 1, offset: '' },
 ];
 ---
-<div class="page-ink" aria-hidden="true">
+<div transition:persist="ink" class="page-ink" aria-hidden="true">
   {layouts.map(({ viewBox, paths, name }) => (
     <svg viewBox={viewBox} preserveAspectRatio="none" class={name}>
       {Object.entries(paths).map(([phase, d]) => (
@@ -35,81 +35,68 @@ const passes = [
   <img src="/brand/working-logo/emblem.svg" alt="" width="972" height="962" />
 </div>
 
-<script is:inline>
-  (() => {
-    const ink = document.querySelector('.page-ink');
-    const motion = matchMedia('(prefers-reduced-motion: reduce)');
-    const key = 'fedenia-scribble';
-    const pathOf = url => url.pathname.replace(/\/$/, '');
-    const isRoom = path => path.startsWith('/accommodation/');
-    const nativeOptOut = document.createElement('style');
-    nativeOptOut.textContent = '@view-transition { navigation: none; }';
-    const reset = () => {
-      delete ink.dataset.phase;
-      nativeOptOut.remove();
-    };
+<script>
+  import { enterRoom } from '../lib/enter-room';
 
-    function reveal() {
-      reset();
-      try {
-        const entry = JSON.parse(sessionStorage.getItem(key) || 'null');
-        sessionStorage.removeItem(key);
-        if (entry?.path === pathOf(location) && Date.now() - entry.time < 15000 && !motion.matches) {
-          ink.dataset.phase = 'in';
-        }
-      } catch { /* Keep normal navigation when storage is unavailable. */ }
-    }
+  const ink = document.querySelector<HTMLElement>('.page-ink')!;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const booking = (url: URL) => /^\/book(\/|$)/.test(url.pathname);
 
+  function play(phase: 'out' | 'in') {
+    ink.dataset.phase = phase;
+    // Only one SVG is visible at a time, depending on the viewport.
+    const name = phase === 'out' ? 'draw-ink' : 'clear-ink';
+    const animation = ink.getAnimations({ subtree: true }).find(a => a instanceof CSSAnimation && a.animationName === name);
+    return animation?.finished.catch(() => {});
+  }
+
+  // Astro handles same-page fragments without a document swap.
+  document.addEventListener('click', async event => {
+    if (reduced.matches || location.pathname !== '/' || event.button !== 0 ||
+        event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const link = event.target instanceof Element && event.target.closest('a[href="/#activities"], a[href="/#dining"]');
+    if (!link) return;
+    await play('out');
     reveal();
-    window.addEventListener('pageshow', event => {
-      if (event.persisted) reveal();
-    });
-    ink.addEventListener('animationend', event => {
-      if (event.animationName === 'clear-ink') reset();
-    });
+  });
 
-    document.addEventListener('click', event => {
-      if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey ||
-          event.shiftKey || event.altKey) return;
-      const link = event.target.closest('a[href]');
-      if (!link || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
-      const url = new URL(link.href, location.href);
-      const from = pathOf(location);
-      const to = pathOf(url);
-      const samePage = from === to && url.search === location.search;
-      // Activities and dining are sections of the home page, so no new document runs reveal().
-      const section = samePage && to === '' && ['#activities', '#dining'].includes(url.hash)
-        ? document.getElementById(url.hash.slice(1)) : null;
-      if (url.origin !== location.origin || (samePage && !section) ||
-          (from === '/accommodation' && isRoom(to)) ||
-          (isRoom(from) && to === '/accommodation')) return;
+  document.addEventListener('astro:before-preparation', event => {
+    delete ink.dataset.phase;
+    if (reduced.matches || event.navigationType === 'traverse' ||
+        (booking(event.from) && booking(event.to))) return;
 
-      // Only listing ↔ room links use the browser's shared photo transition.
-      if (from === '/accommodation' || isRoom(from)) document.head.append(nativeOptOut);
-      if (motion.matches) return;
-
-      if (ink.dataset.phase === 'out') { event.preventDefault(); return; }
-      try {
-        if (!section) sessionStorage.setItem(key, JSON.stringify({ path: to, time: Date.now() }));
-      } catch { return; }
-      event.preventDefault();
-      ink.dataset.phase = 'out';
-      const animation = ink.getAnimations({ subtree: true }).find(a => a.animationName === 'draw-ink');
-      const navigate = () => {
-        if (section) {
-          location.hash = url.hash;
-          section.scrollIntoView({ behavior: 'instant' });
-          ink.dataset.phase = 'in';
-          return;
-        }
-        // Restore interaction if navigation is cancelled by the browser.
-        window.setTimeout(reset, 5000);
-        location.assign(url.href);
+    // Let Astro fetch the destination while the outgoing artwork plays.
+    const load = event.loader;
+    const frame = event.sourceElement?.closest('article[data-space]')?.querySelector<HTMLElement>('.arched-window');
+    const photo = frame?.querySelector('img');
+    if (event.sourceElement?.matches('[data-tour]') && frame && photo) {
+      event.loader = async () => {
+        await Promise.all([load(), enterRoom(frame, photo, event.signal)]);
       };
-      if (animation) animation.finished.then(navigate, navigate);
-      else navigate();
-    });
-  })();
+      return;
+    }
+    if (event.sourceElement?.matches('.room-tour .back')) return;
+    const draw = play('out');
+    event.signal.addEventListener('abort', () => { delete ink.dataset.phase; }, { once: true });
+    event.loader = async () => {
+      await Promise.all([load(), draw]);
+    };
+  });
+
+  document.addEventListener('astro:before-swap', ({ newDocument, viewTransition }) => {
+    const stage = newDocument.querySelector<HTMLElement>('.room-tour .stage');
+    if (stage && document.querySelector('.collection') && !reduced.matches) {
+      stage.style.viewTransitionName = 'room-photo';
+      viewTransition.finished.finally(() => { stage.style.viewTransitionName = ''; });
+    }
+  });
+
+  async function reveal() {
+    if (ink.dataset.phase !== 'out') return;
+    await play('in');
+    if (ink.matches('[data-phase=in]')) delete ink.dataset.phase;
+  }
+  document.addEventListener('astro:after-swap', reveal);
 </script>
 
 <style is:global>

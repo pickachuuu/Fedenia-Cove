@@ -1,8 +1,22 @@
 ---
-import '../styles/book.css';
 import ResortLayout from '../layouts/ResortLayout.astro';
 import ManageBooking from '../components/ManageBooking';
 ---
-<ResortLayout variant="manage" title="Manage Booking">
+<ResortLayout title="Manage Booking | Fedenia Cove" heading="Manage Booking" privatePage>
   <ManageBooking client:only="react" />
 </ResortLayout>
+
+<style>
+  /* Keep the lookup action in reach on short screens. */
+  :global(.page-banner.editorial) {
+    padding-block: min(clamp(5rem, 8vw, 9rem), 8svh) min(clamp(6rem, 10vw, 11rem), 10svh);
+  }
+  @media (max-height: 30rem) {
+    :global(.page-banner.editorial) {
+      padding-block: 1rem 2rem;
+    }
+    :global(.page-banner.editorial > h1:first-of-type) {
+      font-size: 2.5rem;
+    }
+  }
+</style>

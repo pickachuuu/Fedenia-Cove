@@ -1,4 +1,5 @@
 ---
+import { ClientRouter } from 'astro:transitions';
 import PageTransition from '../components/PageTransition.astro';
 import PageBanner from '../components/PageBanner.astro';
 import SiteFooter from '../components/SiteFooter.astro';
@@ -6,43 +7,43 @@ import SiteHeader from '../components/SiteHeader.astro';
 import '../styles/resort.css';
 
 type Props =
-  | { variant?: 'standard' | 'home'; title: string; description: string; heading?: string }
-  | { variant: 'checkout' | 'manage'; title: string };
+  | { variant?: 'standard' | 'home'; title: string; description: string; heading?: string; privatePage?: false }
+  | { variant?: 'standard'; title: string; heading: string; privatePage: true }
+  | { variant: 'checkout'; title: string };
 
 const { variant = 'standard', title } = Astro.props;
-const booking = variant === 'checkout' || variant === 'manage';
-const heading = booking ? title : 'heading' in Astro.props ? Astro.props.heading : undefined;
+const checkout = variant === 'checkout';
+const privatePage = checkout || ('privatePage' in Astro.props && Astro.props.privatePage);
+const heading = checkout ? title : 'heading' in Astro.props ? Astro.props.heading : undefined;
 ---
 <!doctype html>
-<html lang="en">
+<html lang="en" transition:animate="none">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{booking ? title + ' | Fedenia Cove' : title}</title>
+    <title>{checkout ? title + ' | Fedenia Cove' : title}</title>
     {'description' in Astro.props && <meta name="description" content={Astro.props.description} />}
-    {booking && <meta name="robots" content="noindex" />}
+    {privatePage && <meta name="robots" content="noindex" />}
     {import.meta.env.PUBLIC_SUPABASE_URL && <link rel="preconnect" href={import.meta.env.PUBLIC_SUPABASE_URL} crossorigin="anonymous" />}
-    {Astro.url.pathname.startsWith('/accommodation') && (
-      <link rel="expect" href="#room-transition-ready" blocking="render" />
-    )}
+    <ClientRouter fallback="swap" />
     <link rel="icon" type="image/svg+xml" href="/brand/working-logo/emblem.svg" />
-    {!booking && <link rel="preload" href="/fonts/instrument-serif-latin-400.woff2" as="font" type="font/woff2" crossorigin="anonymous" />}
+    {!checkout && <link rel="preload" href="/fonts/instrument-serif-latin-400.woff2" as="font" type="font/woff2" crossorigin="anonymous" />}
     <slot name="head" />
     <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f%5B%5D=zodiak%40400&amp;display=swap" />
   </head>
-  <body>
+  <body class:list={{ 'inner-page': variant !== 'home' }}>
     <PageTransition />
     <a class="skip-link" href="#main-content">Skip to content</a>
     <SiteHeader overlay={variant === 'home'} />
     {heading && (
-      <PageBanner title={heading} editorial={!booking}>
+      <PageBanner title={heading} editorial={!checkout}>
         <slot name="back" slot="back" />
       </PageBanner>
     )}
-    <main id="main-content" tabindex="-1" class:list={{ editorial: !booking }}>
+    <main id="main-content" tabindex="-1" class:list={{ editorial: !checkout }}>
       <slot />
     </main>
-    {variant !== 'checkout' && <SiteFooter compact={variant === 'manage'} />}
+    {!checkout && <SiteFooter />}
   </body>
 </html>
 

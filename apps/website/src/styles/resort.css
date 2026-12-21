@@ -25,6 +25,13 @@ body {
   font-weight: 400;
 }
 
+/* Let the sky scroll away with the page beneath the sticky glass. */
+.inner-page {
+  background-image: linear-gradient(#244d91, #3966b2);
+  background-size: 100% var(--header-scroll-offset);
+  background-repeat: no-repeat;
+}
+
 .skip-link {
   position: fixed;
   inset: 0.75rem auto auto var(--page-gutter);

@@ -1,21 +1,21 @@
 // Project the two ends of the opening separately. The rear edge starts
 // 0.92 / 1.06 as wide as the front, matching the plaster frame in resort.css.
-export function enterRoom(frame: HTMLElement, photo: HTMLImageElement, href: string) {
+export function enterRoom(frame: HTMLElement, photo: HTMLImageElement, signal: AbortSignal) {
   const rect = frame.getBoundingClientRect();
   if (!photo.naturalWidth || rect.bottom <= 0 || rect.top >= innerHeight ||
-      matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+      matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
   // Freeze the visible view for the duration of this camera move.
   const view = document.createElement('canvas');
   view.width = photo.naturalWidth;
   view.height = photo.naturalHeight;
   const snapshot = view.getContext('2d');
-  if (!snapshot) return false;
+  if (!snapshot) return;
   snapshot.drawImage(photo, 0, 0);
 
   const layer = document.createElement('canvas');
   const ctx = layer.getContext('2d');
-  if (!ctx) return false;
+  if (!ctx) return;
   const w = innerWidth, h = innerHeight;
   // Paint the entire photograph, including the portion outside the viewport.
   // The browser can then capture this same surface for the gallery transition.
@@ -40,19 +40,15 @@ export function enterRoom(frame: HTMLElement, photo: HTMLImageElement, href: str
   const startY = rect.top + rect.height / 2;
   const depth = 1.06 / 0.92 - 1;
   const startScale = Math.max(width * 0.92 / view.width, (rect.height - width * 0.08) / view.height);
+  const duration = 460;
   const start = performance.now();
-  const cleanup = () => layer.remove();
-  // Keep the outgoing frame intact during navigation. Clear it on Back.
-  window.addEventListener('pagehide', event => {
-    if (event.persisted) window.addEventListener('pageshow', cleanup, { once: true });
-  }, { once: true });
   const smooth = (value: number) => {
     const t = Math.min(1, Math.max(0, value));
     return t * t * (3 - 2 * t);
   };
 
   function draw(context: CanvasRenderingContext2D, elapsed: number) {
-    const t = smooth(elapsed / 1150);
+    const t = smooth(elapsed / duration);
     const travel = t * 1.32;
     // Keep the room and both edges on one sightline. Only their depth differs.
     const align = smooth(t * 1.55);
@@ -74,7 +70,7 @@ export function enterRoom(frame: HTMLElement, photo: HTMLImageElement, href: str
     const rear = opening(1 + depth);
     context.clearRect(0, 0, w, h);
     context.save();
-    context.globalAlpha = smooth(elapsed / 180);
+    context.globalAlpha = smooth(elapsed / 72);
     context.fillStyle = '#fcfaf5';
     context.fillRect(0, 0, w, h);
     context.restore();
@@ -115,19 +111,23 @@ export function enterRoom(frame: HTMLElement, photo: HTMLImageElement, href: str
     context.restore();
   }
 
-  function animate(now: number) {
-    const elapsed = now - start;
-    if (elapsed < 1150) {
-      draw(ctx!, elapsed);
-      requestAnimationFrame(animate);
-      return;
+  return new Promise<void>(resolve => {
+    let frame: number;
+    function animate(now: number) {
+      const elapsed = now - start;
+      if (elapsed < duration) {
+        draw(ctx!, elapsed);
+        frame = requestAnimationFrame(animate);
+      } else {
+        ctx!.drawImage(view, -offsetX, -offsetY, fullWidth, fullHeight);
+        resolve();
+      }
     }
-    ctx!.drawImage(view, -offsetX, -offsetY, fullWidth, fullHeight);
-    requestAnimationFrame(() => {
-      window.setTimeout(cleanup, 4000);
-      location.assign(href);
-    });
-  }
-  requestAnimationFrame(animate);
-  return true;
+    frame = requestAnimationFrame(animate);
+    signal.addEventListener('abort', () => {
+      cancelAnimationFrame(frame);
+      layer.remove();
+      resolve();
+    }, { once: true });
+  });
 }

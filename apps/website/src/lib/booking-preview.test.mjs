@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { quote, validateSearch } from './booking-preview.ts';
-import { guestAvailability, searchDates } from '../../../../supabase/functions/guest-availability/catalog.ts';
+import { calendarQuery, guestAvailability, searchDates, unavailableArrivals } from '../../../../supabase/functions/guest-availability/catalog.ts';
 import { guestCatalog } from '../../../../supabase/functions/_shared/demo/guest-catalog.ts';
 
 const today = '2027-06-01';
@@ -64,4 +64,28 @@ test('server stay prices drive mixed quotes and a 50% preview deposit', () => {
   const mixed = quote(options,{[slug]:2,[otherSlug]:1});
   assert.equal(mixed.sleeps,8);
   assert.equal(mixed.total,3580000);
+});
+
+test('room calendar checks minimum stays, permits turnover, and exposes only unavailable arrivals', () => {
+  const query = { month: '2027-06', room: slug };
+  assert.deepEqual(calendarQuery(new URLSearchParams(query)), query);
+  assert.equal(calendarQuery(new URLSearchParams({ ...query, month: '2027-13' })), undefined);
+  assert.equal(calendarQuery(new URLSearchParams({ ...query, property: 'other' })), undefined);
+  const unit = { ...room, physical: room.physical.slice(0, 1), minimumNights: 2 };
+  const readMonth = (reservations, rooms = [unit]) =>
+    unavailableArrivals({ rooms, reservations }, query, Date.parse(today));
+  assert.deepEqual(readMonth([stay]), ['2027-06-11', '2027-06-12', '2027-06-13']);
+  assert.deepEqual(readMonth([stay], [room]), []);
+  assert.deepEqual(readMonth([{ ...stay, status: 'pending', holdUntil: '2027-05-31T00:00:00Z' }]), []);
+  assert.equal(readMonth([], [{ ...unit, website: { published: false } }]), undefined);
+  assert.deepEqual(readMonth([{ ...stay, arrival: '2027-07-01', departure: '2027-07-03' }]), ['2027-06-30']);
+});
+
+test('main website calendar only strikes dates with no published stay available', () => {
+  const query = { month: '2027-06', room: 'any' };
+  const unit = { ...room, physical: room.physical.slice(0, 1) };
+  const villa = { ...room, id: otherId };
+  const check = other => unavailableArrivals({ rooms: [unit, other], reservations: [stay] }, query, Date.parse(today));
+  assert.deepEqual(check(villa), []);
+  assert.deepEqual(check({ ...villa, website: { published: false } }), ['2027-06-12', '2027-06-13']);
 });

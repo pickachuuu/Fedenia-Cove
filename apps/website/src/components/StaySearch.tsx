@@ -1,17 +1,22 @@
+import { useId, useState } from 'react';
+import { ListBox } from '@heroui/react/list-box';
+import { Select } from '@heroui/react/select';
+import { useRoomCalendar } from './useRoomCalendar';
 import { StayDateRange } from '@fedenia/shared/stay-date-range';
 import { parseDate } from '@internationalized/date';
-import type { Search } from '../lib/booking-preview';
+import type { Room, Search } from '../lib/booking-preview';
 
 const dateLabel = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric',
 });
 
 function CoveWindow() {
+  const arch = useId();
   return <svg className="cove-window" viewBox="0 0 60 72" fill="none" aria-hidden="true">
     <defs>
-      <clipPath id="cove-window-arch"><path d="M1 71V30a29 29 0 0 1 58 0v41Z" /></clipPath>
+      <clipPath id={arch}><path d="M1 71V30a29 29 0 0 1 58 0v41Z" /></clipPath>
     </defs>
-    <g clipPath="url(#cove-window-arch)">
+    <g clipPath={`url(#${arch})`}>
       <path fill="#1256a0" d="M0 0h60v72H0z" />
       <circle cx="22" cy="26" r="8" fill="#ffda91" />
       <path d="M60 21 47 28 42 38 30 43H60Z" fill="#79add9" />
@@ -25,6 +30,18 @@ function CoveWindow() {
   </svg>;
 }
 
+function CalendarRoom({ room }: { room?: Room }) {
+  const photo = room?.photos[0]?.thumbnail;
+  const [loaded, setLoaded] = useState<string>();
+  return <>
+    <span className="calendar-room-photo">
+      <CoveWindow />
+      {photo && <img src={photo} alt="" onLoad={() => setLoaded(photo)} style={{ opacity: loaded === photo ? 1 : 0 }} />}
+    </span>
+    <span className="calendar-room-name">{room?.name ?? 'Any stay'}</span>
+  </>;
+}
+
 function StayDate({ label, date }: { label: string; date: string }) {
   return <span className="stay-date">
     <span className="stay-caption">{label}
@@ -36,9 +53,16 @@ function StayDate({ label, date }: { label: string; date: string }) {
   </span>;
 }
 
-export default function StaySearch({ search, today, onChange }: {
+export default function StaySearch({ roomId, rooms, selectedRoom, search, today, onChange, children }: {
+  roomId?: string; rooms: Room[]; selectedRoom?: string;
+  children?: React.ReactNode;
   search: Search; today: string; onChange(next: Search): void;
 }) {
+  const [filter, setFilter] = useState<string>();
+  const target = filter ?? selectedRoom;
+  const selected = rooms.find(room => room.id === target);
+  const calendarRoom = roomId ?? selected?.id ?? 'any';
+  const calendar = useRoomCalendar(calendarRoom, (search.arrival || today).slice(0, 7));
   const range = search.arrival && search.departure
     ? { start: parseDate(search.arrival), end: parseDate(search.departure) } : null;
   const arrival = range ? dateLabel.format(new Date(search.arrival)) : 'Add date';
@@ -50,6 +74,34 @@ export default function StaySearch({ search, today, onChange }: {
   return <form className="stay-search" aria-label="Plan your stay" onSubmit={event => event.preventDefault()}>
     <CoveWindow />
     <StayDateRange minimumDate={parseDate(today)} isDisabled={false} value={range}
+      calendar={{
+        header: !roomId && rooms.length > 0 && (
+          <Select className="calendar-room" aria-label="Check availability for" fullWidth value={calendarRoom}
+            onChange={key => key && setFilter(String(key))}>
+            <Select.Trigger>
+              <Select.Value>{() => <CalendarRoom room={selected} />}</Select.Value>
+              <Select.Indicator />
+            </Select.Trigger>
+            <Select.Popover className="calendar-rooms"><ListBox>
+              <ListBox.Item id="any" textValue="Any stay"><CalendarRoom /><ListBox.ItemIndicator /></ListBox.Item>
+              {rooms.map(room => <ListBox.Item key={room.id} id={room.id} textValue={room.name}>
+                <CalendarRoom room={room} /><ListBox.ItemIndicator />
+              </ListBox.Item>)}
+            </ListBox></Select.Popover>
+          </Select>
+        ),
+        onOpenChange: open => calendar.setMonth(open ? (search.arrival || today).slice(0, 7) : ''),
+        onFocusChange: date => calendar.setMonth(date.toString().slice(0, 7)),
+        renderDay: (date, label) => calendar.unavailable?.has(date.toString())
+          ? <span className="closed-arrival">{label}<span className="sr-only"> Unavailable for check-in</span></span>
+          : label,
+        footer: <p className="arrival-key" role="status">
+          {calendar.failed ? 'Couldn’t load availability' : calendar.loading
+            ? 'Checking availability…'
+            : calendar.unavailable?.size ? <><span aria-hidden="true" />Unavailable for check-in</>
+            : 'All check-in dates available'}
+        </p>,
+      }}
       trigger={{
         label: 'Choose stay dates, check-in ' + arrival + ', check-out ' + departure,
         content: <>
@@ -70,5 +122,6 @@ export default function StaySearch({ search, today, onChange }: {
         <button type="button" aria-label="Add guest" onClick={() => setGuests(String(guests + 1))}>+</button>
       </div>
     </div>
+    {children}
   </form>;
 }

@@ -1,5 +1,5 @@
 // Keep the select as the form value for reset, room navigation and browser history.
-export function setupStayFilter(select: HTMLSelectElement) {
+export function setupStayFilter(select: HTMLSelectElement, signal: AbortSignal) {
   const root = select.parentElement!;
   const trigger = root.querySelector('button')!;
   const value = trigger.querySelector('.value')!;
@@ -37,8 +37,8 @@ export function setupStayFilter(select: HTMLSelectElement) {
     trigger.setAttribute('aria-expanded', 'true');
     position();
     highlight(Math.max(0, select.selectedIndex));
-    window.addEventListener('resize', position);
-    window.addEventListener('scroll', position);
+    window.addEventListener('resize', position, { signal });
+    window.addEventListener('scroll', position, { signal });
   }
 
   function close() {
@@ -58,7 +58,7 @@ export function setupStayFilter(select: HTMLSelectElement) {
   trigger.addEventListener('click', () => menu.hidden ? open() : close());
   document.addEventListener('pointerdown', event => {
     if (!menu.hidden && !root.contains(event.target as Node)) close();
-  });
+  }, { signal });
   root.addEventListener('focusout', event => {
     if (event.relatedTarget && !root.contains(event.relatedTarget as Node)) close();
   });

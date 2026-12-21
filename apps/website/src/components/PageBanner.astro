@@ -7,13 +7,14 @@ const { title, editorial = false } = Astro.props;
 <header class:list={["page-banner", { editorial }]}>
   <img class="panorama" src={resort.src} fetchpriority="high" alt="" />
   {Astro.slots.has("back") && <div class="room-back"><slot name="back" /></div>}
-  <h1>{title}</h1>
+  <h1>{editorial ? title : <><span id="booking-title" data-room={Astro.params.slug}></span><span>{title}</span></>}</h1>
   <svg class="wave" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true">
     <path fill="var(--wave-color, white)" d="M0 28 Q180 -12 360 24 T720 30 T1080 22 T1440 24 V60 H0 Z" />
   </svg>
 </header>
 
 <style>
+  #booking-title:not(:empty) + span { display: none; }
   .page-banner { position: relative; isolation: isolate; color: white; background: #10385f; padding: 24px 0 95px; }
   .panorama {
     position: absolute;

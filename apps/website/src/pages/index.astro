@@ -35,7 +35,7 @@ const heroSrcSet = [
     <link rel="preconnect" href="https://api.fontshare.com" />
     <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin="anonymous" />
     <script is:inline>
-      if (!location.hash && performance.getEntriesByType('navigation')[0]?.type === 'reload') {
+      if (document.readyState === 'loading' && !location.hash && performance.getEntriesByType('navigation')[0]?.type === 'reload') {
         const restoration = history.scrollRestoration;
         const resetScroll = () => window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
         history.scrollRestoration = 'manual';
@@ -443,103 +443,107 @@ const heroSrcSet = [
   import Lenis from 'lenis';
 
   gsap.registerPlugin(ScrollTrigger);
+  import { onPage } from '../lib/page';
 
-  const hero = document.querySelector<HTMLElement>('.hero-stage')!;
-  const motion = gsap.matchMedia();
-  const motionAllowed = '(prefers-reduced-motion: no-preference)';
+  onPage('.hero-stage', signal => {
+    const hero = document.querySelector<HTMLElement>('.hero-stage')!;
+    const motion = gsap.matchMedia();
+    const motionAllowed = '(prefers-reduced-motion: no-preference)';
 
-  motion.add({
-    motionAllowed,
-    compactHero: '(max-width: 42rem), (max-width: 64rem) and (max-height: 30rem) and (pointer: coarse)',
-  }, ({ conditions }) => {
-    if (!conditions?.motionAllowed || conditions.compactHero) return;
+    motion.add({
+      motionAllowed,
+      compactHero: '(max-width: 42rem), (max-width: 64rem) and (max-height: 30rem) and (pointer: coarse)',
+    }, ({ conditions }) => {
+      if (!conditions?.motionAllowed || conditions.compactHero) return;
 
-    // Let the roofline overtake the title as the visitor scrolls.
-    gsap.timeline({
-      defaults: { ease: 'none' },
-      scrollTrigger: {
-        trigger: hero,
-        start: 'top top',
-        end: 'bottom top',
-        scrub: true,
-        invalidateOnRefresh: true,
-      },
-    })
-      .fromTo(hero.querySelectorAll('.hero-image, .hero-foreground'),
-        { '--camera-scale': 1 }, { '--camera-scale': 1.06, duration: 1 }, 0)
-      .to(hero.querySelectorAll('.hero-heading, .hero-actions'), {
-        y: () => hero.clientHeight * 0.24,
-        duration: 1,
-      }, 0)
-      .to(hero.querySelectorAll('.hero-description'), { opacity: 0, duration: 0.16 }, 0.04);
-  });
-
-  motion.add(motionAllowed, () => {
-    const lenis = new Lenis({ autoRaf: false, lerp: 0.11 });
-    const tick = (seconds: number) => lenis.raf(seconds * 1000);
-    lenis.on('scroll', ScrollTrigger.update);
-    gsap.ticker.add(tick);
-    gsap.ticker.lagSmoothing(0);
-
-    const pool = document.querySelector<HTMLElement>('#activities .pool')!;
-    const gatherings = document.querySelector<HTMLElement>('#activities .gatherings')!;
-
-    const preview = document.getElementById('accommodation')!;
-    gsap.fromTo(preview.querySelectorAll('.print'), {
-      y: i => i === 1 ? -14 : 18,
-    }, {
-      y: i => i === 1 ? 14 : -18,
-      ease: 'none',
-      scrollTrigger: { trigger: preview, start: 'top bottom', end: 'bottom top', scrub: true },
-    });
-
-    function expandExperience(panel: HTMLElement, trigger: HTMLElement) {
-      return gsap.timeline({
+      // Let the roofline overtake the title as the visitor scrolls.
+      gsap.timeline({
         defaults: { ease: 'none' },
-        scrollTrigger: { trigger, start: 'top bottom', end: 'top 12%', scrub: true },
+        scrollTrigger: {
+          trigger: hero,
+          start: 'top top',
+          end: 'bottom top',
+          scrub: true,
+          invalidateOnRefresh: true,
+        },
       })
-        .fromTo(panel, { clipPath: 'inset(8% 14% round 40px)' }, { clipPath: 'inset(0% 0% round 0px)', duration: 1 }, 0)
-        .from(panel.querySelector('img'), { scale: 1.16, duration: 1 }, 0)
-        .from(panel.querySelector('.caption'), { y: 50, opacity: 0, duration: 0.55 }, 0.25);
-    }
-
-    // Measure the sticky pool from its parent so scrolling back reverses the reveal.
-    expandExperience(pool, pool.parentElement!);
-    expandExperience(gatherings, gatherings)
-      .to(pool.querySelector('.caption'), { y: -55, opacity: 0, duration: 0.45 }, 0);
-
-    const story = document.querySelector<HTMLElement>('.story')!;
-    const storyMotion = gsap.timeline({
-      defaults: { ease: 'none' },
-      scrollTrigger: { trigger: story, start: 'top bottom', end: 'bottom top', scrub: true },
+        .fromTo(hero.querySelectorAll('.hero-image, .hero-foreground'),
+          { '--camera-scale': 1 }, { '--camera-scale': 1.06, duration: 1 }, 0)
+        .to(hero.querySelectorAll('.hero-heading, .hero-actions'), {
+          y: () => hero.clientHeight * 0.24,
+          duration: 1,
+        }, 0)
+        .to(hero.querySelectorAll('.hero-description'), { opacity: 0, duration: 0.16 }, 0.04);
     });
-    storyMotion
-      .from(story.querySelectorAll('.window'), { scale: 0.88, duration: 0.35, ease: 'power2.out' }, 0)
-      .fromTo(story.querySelectorAll('.window img'), { yPercent: -7 }, { yPercent: 7, duration: 1 }, 0)
-      .fromTo(story.querySelector('.window-west'), { yPercent: 8 }, { yPercent: -8, duration: 1 }, 0)
-      .fromTo(story.querySelector('.window-east'), { yPercent: -6 }, { yPercent: 6, duration: 1 }, 0)
-      .from(story.querySelectorAll('h2 span, h2 em'), { opacity: 0, y: 32, stagger: 0.035, duration: 0.14 }, 0.04)
-      .from(story.querySelector('.sun'), { scale: 0.6, opacity: 0, duration: 0.18 }, 0);
 
-    const dining = document.getElementById('dining')!;
-    const diningPhotos = dining.querySelectorAll('img');
-    gsap.fromTo(diningPhotos, { yPercent: -7 }, {
-      yPercent: 0,
-      ease: 'none',
-      scrollTrigger: { trigger: dining, start: 'top bottom', end: 'bottom top', scrub: true },
-    });
-    gsap.from(diningPhotos, {
-      opacity: 0, duration: 0.8, stagger: 0.18, ease: 'sine.out',
-      scrollTrigger: { trigger: dining.querySelector('.photographs'), start: 'top 95%', once: true },
-    });
-    const details = dining.querySelector('details')!;
-    const refreshDining = () => ScrollTrigger.refresh();
-    details.addEventListener('toggle', refreshDining);
+    motion.add(motionAllowed, () => {
+      const lenis = new Lenis({ autoRaf: false, lerp: 0.11 });
+      const tick = (seconds: number) => lenis.raf(seconds * 1000);
+      lenis.on('scroll', ScrollTrigger.update);
+      gsap.ticker.add(tick);
+      gsap.ticker.lagSmoothing(0);
 
-    return () => {
-      details.removeEventListener('toggle', refreshDining);
-      gsap.ticker.remove(tick);
-      lenis.destroy();
-    };
+      const pool = document.querySelector<HTMLElement>('#activities .pool')!;
+      const gatherings = document.querySelector<HTMLElement>('#activities .gatherings')!;
+
+      const preview = document.getElementById('accommodation')!;
+      gsap.fromTo(preview.querySelectorAll('.print'), {
+        y: i => i === 1 ? -14 : 18,
+      }, {
+        y: i => i === 1 ? 14 : -18,
+        ease: 'none',
+        scrollTrigger: { trigger: preview, start: 'top bottom', end: 'bottom top', scrub: true },
+      });
+
+      function expandExperience(panel: HTMLElement, trigger: HTMLElement) {
+        return gsap.timeline({
+          defaults: { ease: 'none' },
+          scrollTrigger: { trigger, start: 'top bottom', end: 'top 12%', scrub: true },
+        })
+          .fromTo(panel, { clipPath: 'inset(8% 14% round 40px)' }, { clipPath: 'inset(0% 0% round 0px)', duration: 1 }, 0)
+          .from(panel.querySelector('img'), { scale: 1.16, duration: 1 }, 0)
+          .from(panel.querySelector('.caption'), { y: 50, opacity: 0, duration: 0.55 }, 0.25);
+      }
+
+      // Measure the sticky pool from its parent so scrolling back reverses the reveal.
+      expandExperience(pool, pool.parentElement!);
+      expandExperience(gatherings, gatherings)
+        .to(pool.querySelector('.caption'), { y: -55, opacity: 0, duration: 0.45 }, 0);
+
+      const story = document.querySelector<HTMLElement>('.story')!;
+      const storyMotion = gsap.timeline({
+        defaults: { ease: 'none' },
+        scrollTrigger: { trigger: story, start: 'top bottom', end: 'bottom top', scrub: true },
+      });
+      storyMotion
+        .from(story.querySelectorAll('.window'), { scale: 0.88, duration: 0.35, ease: 'power2.out' }, 0)
+        .fromTo(story.querySelectorAll('.window img'), { yPercent: -7 }, { yPercent: 7, duration: 1 }, 0)
+        .fromTo(story.querySelector('.window-west'), { yPercent: 8 }, { yPercent: -8, duration: 1 }, 0)
+        .fromTo(story.querySelector('.window-east'), { yPercent: -6 }, { yPercent: 6, duration: 1 }, 0)
+        .from(story.querySelectorAll('h2 span, h2 em'), { opacity: 0, y: 32, stagger: 0.035, duration: 0.14 }, 0.04)
+        .from(story.querySelector('.sun'), { scale: 0.6, opacity: 0, duration: 0.18 }, 0);
+
+      const dining = document.getElementById('dining')!;
+      const diningPhotos = dining.querySelectorAll('img');
+      gsap.fromTo(diningPhotos, { yPercent: -7 }, {
+        yPercent: 0,
+        ease: 'none',
+        scrollTrigger: { trigger: dining, start: 'top bottom', end: 'bottom top', scrub: true },
+      });
+      gsap.from(diningPhotos, {
+        opacity: 0, duration: 0.8, stagger: 0.18, ease: 'sine.out',
+        scrollTrigger: { trigger: dining.querySelector('.photographs'), start: 'top 95%', once: true },
+      });
+      const details = dining.querySelector('details')!;
+      const refreshDining = () => ScrollTrigger.refresh();
+      details.addEventListener('toggle', refreshDining);
+
+      return () => {
+        details.removeEventListener('toggle', refreshDining);
+        gsap.ticker.remove(tick);
+        lenis.destroy();
+      };
+    });
+    signal.addEventListener('abort', () => motion.revert());
   });
 </script>

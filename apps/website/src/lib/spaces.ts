@@ -4,16 +4,19 @@ export type Space = Pick<Room, 'id' | 'name' | 'photos' | 'sleeps' | 'minimum' |
 
 const url = import.meta.env.PUBLIC_SUPABASE_URL;
 const cacheKey = 'cove:spaces:v1:' + url;
+// Reuse recent public details during rapid navigation. Older snapshots
+// can still render while staff edits are checked in the background.
+const freshFor = 30_000;
 const maxAge = 5 * 60_000;
 
 // Only public display data crosses pages. Booking prices and inventory stay live.
-export function rememberSpaces(options: Room[]): Space[] {
+export function rememberSpaces(options: Room[], maintenance?: string): Space[] {
   const spaces = options.map(({ id, name, photos, sleeps, minimum, start, end, listing }) => ({
     id, name, photos, sleeps, minimum, start, end,
     listing: listing ?? { category: '', description: '', heading: '', story: '', captions: [], features: [] },
   }));
   try {
-    sessionStorage.setItem(cacheKey, JSON.stringify({ time: Date.now(), spaces }));
+    sessionStorage.setItem(cacheKey, JSON.stringify({ time: Date.now(), spaces, maintenance }));
   } catch { /* Storage is optional. */ }
   return spaces;
 }
@@ -28,21 +31,23 @@ async function fetchSpaces(signal: AbortSignal) {
   if (!response.ok) throw new Error('Catalog unavailable');
   const { options, maintenance } = await response.json();
   signal.throwIfAborted();
-  return { spaces: rememberSpaces(options), maintenance };
+  return { spaces: rememberSpaces(options, maintenance), maintenance };
 }
 
-export function watchSpaces(render: (spaces: Space[]) => void, failed: () => void, requestedId?: string | null) {
+export function watchSpaces(lifetime: AbortSignal, render: (spaces: Space[]) => void, failed: () => void, requestedId?: string | null) {
   let previous: string | undefined;
   function display(spaces: Space[]) {
     const next = JSON.stringify(spaces);
     if (next !== previous) render(spaces);
     previous = next;
   }
+  let refreshIn = 0;
   try {
     const cached = JSON.parse(sessionStorage.getItem(cacheKey) || 'null');
     if (cached?.time > Date.now() - maxAge && Array.isArray(cached.spaces) && cached.spaces.length &&
         (!requestedId || cached.spaces.some((room: Space) => room.id === requestedId))) {
       display(cached.spaces);
+      if (!cached.maintenance) refreshIn = cached.time + freshFor - Date.now();
     }
   } catch { /* Fall through to the live catalog on a cache miss. */ }
 
@@ -99,10 +104,16 @@ export function watchSpaces(render: (spaces: Space[]) => void, failed: () => voi
       timer = window.setTimeout(refresh, 30000);
     });
   }
-  refresh();
-  window.addEventListener('online', refresh);
-  window.addEventListener('pagehide', () => { request.abort(); clearTimeout(timer); });
-  window.addEventListener('pageshow', event => { if (event.persisted) refresh(); });
+  if (refreshIn > 0) timer = window.setTimeout(refresh, refreshIn);
+  else refresh();
+  function stop() {
+    request?.abort();
+    clearTimeout(timer);
+  }
+  lifetime.addEventListener('abort', stop);
+  window.addEventListener('online', refresh, { signal: lifetime });
+  window.addEventListener('pagehide', stop, { signal: lifetime });
+  window.addEventListener('pageshow', event => { if (event.persisted) refresh(); }, { signal: lifetime });
 }
 
 export function setTitle(heading: HTMLElement, { name, listing }: Space) {

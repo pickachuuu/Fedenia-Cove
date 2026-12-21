@@ -32,7 +32,7 @@ export function useAvailability(arrival: string, departure: string, valid: boole
         const { options, addons, fee, maintenance, restriction, terms, version, depositPercent } = await response.json();
         if (!Array.isArray(options)) throw Error('Invalid availability');
         if (controller !== request) return;
-        rememberSpaces(options);
+        rememberSpaces(options, maintenance);
         if (maintenance) reconnect = window.setTimeout(refresh, 30000);
         setResult(restriction ? { dates, error: restriction } : { dates, maintenance, options, addons, fee, terms, version, depositPercent });
       } catch {
