@@ -1,0 +1,158 @@
+---
+import { Image } from 'astro:assets';
+import ResortLayout from '../layouts/ResortLayout.astro';
+import sunset from '../assets/santorini-sunset.png';
+import dusk from '../assets/santorini-blue-hour.png';
+import room from '../assets/guest-room-daylight.webp';
+import lounge from '../assets/evening-lounge.webp';
+import terrace from '../assets/stay-interior.webp';
+---
+<ResortLayout
+  heading="About Us"
+  title="About Fedenia Cove | A Santorini-Inspired Resort in Minglanilla, Cebu"
+  description="Discover how Santorini’s whitewashed arches and blue domes inspired Fedenia Cove, a resort taking shape in Minglanilla, Cebu, Philippines."
+>
+  <div class="about">
+    <section class="chapter" aria-labelledby="origin">
+      <div class="copy">
+        <p class="eyebrow">Our inspiration</p>
+        <h2 id="origin">A little Santorini<br /> <em>in Cebu</em></h2>
+        <p>Fedenia Cove is a resort taking shape in Minglanilla, Cebu. The idea began with our owner’s love of vintage design and a fascination with the hillside villages of Santorini.</p>
+        <p>Look closely at those villages and you’ll see the details that made their way into our plans. An arch frames a slice of sea. A blue dome rises above a white roof. At dusk, warm light spills from one terrace to the next.</p>
+      </div>
+      <figure>
+        <div class="arched-window">
+          <div class="window-view island">
+            <Image src={sunset} alt="White hillside homes above the sea at sunset in Santorini" widths={[480, 800, 1200, 1600]} sizes="(max-width: 48rem) 115vw, 58vw" format="webp" loading="eager" />
+            <Image src={dusk} alt="Santorini’s hillside lit up against the deep blue evening sky" widths={[480, 800, 1200, 1600]} sizes="(max-width: 48rem) 115vw, 58vw" format="webp" loading="lazy" />
+          </div>
+        </div>
+        <figcaption>
+          <span>Santorini, Greece</span>
+          <div role="group" aria-label="View Santorini at different times of day">
+            <label><input type="radio" name="light" value="sunset" checked />Sunset</label>
+            <label><input type="radio" name="light" value="dusk" />Blue hour</label>
+          </div>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section class="chapter" aria-labelledby="minglanilla">
+      <div class="copy">
+        <p class="eyebrow">Minglanilla, Cebu</p>
+        <h2 id="minglanilla">Time <em>together</em></h2>
+        <p>In Cebu, we’re designing the spaces around the way people spend a day together. A family can gather for a birthday in the function hall, then linger over dinner on the terrace.</p>
+        <p>For quieter days, the plans include rooms and villas, a swimming pool and a bar. You can preview the accommodation concepts while the resort is in development.</p>
+        <a href="/accommodation">Explore the rooms</a>
+      </div>
+      <div class="interiors">
+        <div class="photo-print">
+          <Image src={room} alt="A guest room in daylight" widths={[320, 640, 960]} sizes="(max-width: 48rem) 48vw, 24vw" loading="lazy" />
+        </div>
+        <div class="photo-print">
+          <Image src={lounge} alt="A seating area framed by a softly lit arch at dusk" widths={[320, 640, 960]} sizes="(max-width: 48rem) 40vw, 22vw" loading="lazy" />
+        </div>
+        <div class="photo-print">
+          <Image src={terrace} alt="A light-filled lounge with rounded arches opening onto a terrace" widths={[480, 800, 1200]} sizes="(max-width: 48rem) 68vw, 36vw" loading="lazy" />
+          Fedenia Cove
+        </div>
+      </div>
+    </section>
+  </div>
+</ResortLayout>
+
+<style>
+  .about {
+    max-width: 86rem;
+    margin-inline: auto;
+    padding: clamp(3rem, 5vw, 6rem) var(--page-gutter) clamp(5rem, 9vw, 10rem);
+    font: 400 clamp(1rem, 1.2vw, 1.25rem)/1.7 Manrope, system-ui, sans-serif;
+    color: #233f56;
+  }
+  .chapter {
+    display: grid;
+    grid-template-columns: 42fr 50fr;
+    gap: 8%;
+    align-items: center;
+  }
+  .chapter + .chapter {
+    grid-template-columns: 50fr 42fr;
+    margin-top: clamp(5rem, 10vw, 11rem);
+  }
+  .eyebrow {
+    font-size: 0.75rem;
+    letter-spacing: 0.19em;
+    text-transform: uppercase;
+    color: var(--santorini-blue);
+  }
+  h2 {
+    margin: 1rem 0 1.75rem;
+    font: 400 clamp(3.25rem, 6.3vw, 6.75rem)/0.98 'Instrument Serif', Georgia, serif;
+    letter-spacing: -0.035em;
+    color: var(--santorini-blue);
+  }
+  p, figure { margin: 0; }
+  p { text-wrap: pretty; }
+  p + p { margin-top: 1em; }
+  figure { min-width: 0; }
+  .arched-window { width: min(82%, 29rem); margin: 0 auto; aspect-ratio: 4 / 5; }
+  .island { display: grid; }
+  img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .island img { grid-area: 1 / 1; object-position: 33% center; min-width: 0; min-height: 0; }
+  figure:not(:has([value="dusk"]:checked)) .island img:last-child,
+  figure:has([value="dusk"]:checked) .island img:first-child { opacity: 0; visibility: hidden; }
+  figcaption {
+    display: flex;
+    align-items: center;
+    justify-content: space-evenly;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: clamp(2.5rem, 5vw, 4.25rem) auto 0;
+    max-width: 29rem;
+    color: var(--santorini-blue);
+    font: italic 400 1.5rem/1.25 'Instrument Serif', Georgia, serif;
+  }
+  [role="group"] {
+    display: flex;
+    border: 1px solid #1256a052;
+    border-radius: 99px;
+    padding: 3px;
+    font: 600 0.8125rem/1.4 Manrope, system-ui, sans-serif;
+  }
+  label { position: relative; padding: 0.65rem 1rem; border-radius: 99px; cursor: pointer; }
+  input { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  label:hover { background: #e6eff8; }
+  label:has(:checked) { background: var(--santorini-blue); color: white; }
+  label:has(:focus-visible) { outline: 2px solid #102c48; outline-offset: 3px; }
+  .interiors { grid-area: 1 / 1; aspect-ratio: 1.2; position: relative; container-type: inline-size; }
+  .photo-print { position: absolute; padding: 1.5cqw; font-size: clamp(1rem, 4cqw, 1.75rem); }
+  .photo-print img { height: auto; aspect-ratio: 4 / 3; }
+  .photo-print:first-child { width: 53%; top: 9%; left: 2%; rotate: -8deg; }
+  .photo-print:nth-child(2) { width: 49%; top: 5%; right: 2%; rotate: 8deg; }
+  .photo-print:nth-child(2) img { aspect-ratio: 1; }
+  .photo-print:last-child { width: 59%; bottom: 0; left: 19%; rotate: -3deg; }
+  .photo-print:last-child img { margin-bottom: 0.4em; }
+  a {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.85rem 1.5rem;
+    margin-top: 2rem;
+    background: var(--santorini-blue);
+    border-radius: 99px;
+    color: white;
+    font-size: 0.9375rem;
+    text-decoration: none;
+  }
+  a:hover { background: #102c48; }
+  @media (prefers-reduced-motion: no-preference) {
+    .island img { transition: opacity 600ms ease, visibility 600ms; }
+    label, a { transition: background-color 200ms, color 200ms; }
+  }
+  @media (max-width: 48rem) {
+    .chapter, .chapter + .chapter { grid-template-columns: 1fr; gap: 2rem; }
+    .interiors { grid-area: auto; }
+    h2 { font-size: clamp(3rem, 13vw, 5rem); }
+    figcaption { font-size: 1.25rem; }
+    label { padding-inline: 0.75rem; }
+  }
+</style>
