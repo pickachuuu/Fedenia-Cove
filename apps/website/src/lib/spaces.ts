@@ -91,7 +91,8 @@ export function watchSpaces(render: (spaces: Space[]) => void, failed: () => voi
           gallery.append(photo);
         }
         const caption = document.createElement('figcaption');
-        caption.textContent = 'Sample room, suite and villa • For illustration only';
+        caption.style.cssText = "max-width:42rem;margin:auto";
+        caption.textContent = 'Explore our sample room, suite and villa designs. These illustrations are for browsing only. Ask the resort about the layout and facilities for your stay.';
         gallery.append(caption);
         notice.append(gallery);
       }

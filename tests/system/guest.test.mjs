@@ -70,6 +70,11 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
     [site, system.origin].includes(new URL(route.request().url()).origin) ? route.continue() : route.abort()
   );
   const press = (name) => page.getByRole('button', { name }).first().click();
+  await page.route(system.origin+'/functions/v1/guest-availability*',route=>route.abort(),{times:1});
+  await page.goto(site + '/accommodation/');
+  await page.getByText(/Live accommodation details are unavailable/).waitFor();
+  assert.equal(await page.locator('aside figure img').count(),3);
+  await press('Retry');
   await page.goto(site + '/book/');
   await press('Add to stay, Loft');
   await page.getByLabel(/Breakfast/).fill('1');

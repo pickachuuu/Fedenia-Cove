@@ -9,7 +9,7 @@ import { allowed, applyChange } from '../../../../../supabase/functions/operatio
 import { demoRequest, type DemoRequest, type DemoResponse } from '../../../../../supabase/functions/_shared/demo/commands';
 import { createRequestClient, getAuthConfig } from '../../lib/supabase';
 
-export async function requestDemo(body: DemoRequest, expectedPreview: string | null, operationId?: string): Promise<DemoResponse & { denied?: boolean; service?: {paused:boolean;notice?:string} }> {
+export async function requestDemo(body: DemoRequest, expectedPreview: string | null, operationId?: string): Promise<DemoResponse & { expires?: number; denied?: boolean; service?: {paused:boolean;notice?:string} }> {
   const id = await previewId();
   if (id !== expectedPreview) return { error: 'Workspace changed. Reload before continuing.' };
   if (id) {
@@ -67,5 +67,5 @@ export async function requestDemo(body: DemoRequest, expectedPreview: string | n
     if (typeof response?.error === 'string') return { error: response.error };
   }
   if (error || !data) throw new Error('Unable to reach the shared demo.');
-  return data;
+  return { ...data, expires: session.expires_at };
 }
