@@ -1,6 +1,5 @@
 ---
 import ResortLayout from '../layouts/ResortLayout.astro';
-import 'lenis/dist/lenis.css';
 import '../styles/tailwind.css';
 import { getImage } from 'astro:assets';
 import heroPhoto from '../assets/hero-resort-render.webp';
@@ -440,7 +439,7 @@ const heroSrcSet = [
 <script>
   import { gsap } from 'gsap';
   import { ScrollTrigger } from 'gsap/ScrollTrigger';
-  import Lenis from 'lenis';
+  import { createSmoothScroll } from '../lib/smooth-scroll';
 
   gsap.registerPlugin(ScrollTrigger);
   import { onPage } from '../lib/page';
@@ -477,7 +476,7 @@ const heroSrcSet = [
     });
 
     motion.add(motionAllowed, () => {
-      const lenis = new Lenis({ autoRaf: false, lerp: 0.11 });
+      const lenis = createSmoothScroll(false);
       const tick = (seconds: number) => lenis.raf(seconds * 1000);
       lenis.on('scroll', ScrollTrigger.update);
       gsap.ticker.add(tick);

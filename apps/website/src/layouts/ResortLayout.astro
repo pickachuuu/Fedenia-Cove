@@ -4,6 +4,7 @@ import PageTransition from '../components/PageTransition.astro';
 import PageBanner from '../components/PageBanner.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import SiteHeader from '../components/SiteHeader.astro';
+import 'lenis/dist/lenis.css';
 import '../styles/resort.css';
 
 type Props =
@@ -46,6 +47,23 @@ const heading = checkout ? title : 'heading' in Astro.props ? Astro.props.headin
     {!checkout && <SiteFooter />}
   </body>
 </html>
+
+<script>
+  import { onPage } from '../lib/page';
+  import { createSmoothScroll } from '../lib/smooth-scroll';
+
+  onPage('body.inner-page', signal => {
+    const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+    let scroll: ReturnType<typeof createSmoothScroll> | undefined;
+    function sync() {
+      scroll?.destroy();
+      scroll = motion.matches ? createSmoothScroll(true) : undefined;
+    }
+    sync();
+    motion.addEventListener('change', sync, { signal });
+    signal.addEventListener('abort', () => scroll?.destroy(), { once: true });
+  });
+</script>
 
 <style>
   main.editorial { background: #fcfaf5; scroll-margin-top: var(--header-scroll-offset); }
