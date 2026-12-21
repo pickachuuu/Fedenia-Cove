@@ -19,27 +19,21 @@ import terrace from '../assets/stay-terrace.webp';
     <h2 id="stay-title"><span>From Santorini</span> <em>to Cebu</em></h2>
     <p class="story-text">Our owner’s love of vintage design led to a fascination with Santorini. A blue dome above a whitewashed wall. A glimpse of the sea through an arch.</p>
     <p class="story-text">Those details are finding a new home at Fedenia Cove, now taking shape in Minglanilla, Cebu.</p>
+    <a href="/about">More about us</a>
   </div>
-  <div class="window window-west">
-    <div class="view">
+  <div class="arched-window window window-west">
+    <div class="window-view">
       <Image src={sunset} alt="Whitewashed houses on the cliffs of Santorini at sunset" widths={[640, 960, 1280, 1600]} sizes="(max-width: 48rem) 120vw, 70vw" format="webp" quality={88} loading="lazy" />
     </div>
   </div>
-  <div class="window window-east">
-    <div class="view">
+  <div class="arched-window window window-east">
+    <div class="window-view">
       <img src={terrace.src} alt="A curved white terrace looking out over a plunge pool toward the sea" width={terrace.width} height={terrace.height} loading="lazy" decoding="async" />
     </div>
   </div>
 </div>
 
 <style>
-  @font-face {
-    font-family: 'Instrument Serif';
-    font-style: italic;
-    src: url('/fonts/instrument-serif-latin-400-italic.woff2') format('woff2');
-    font-display: swap;
-  }
-
   .story {
     display: grid;
     grid-template-areas: 'west copy east';
@@ -75,48 +69,21 @@ import terrace from '../assets/stay-terrace.webp';
     text-wrap: pretty;
   }
 
-  .window {
-    position: relative;
-    aspect-ratio: 2 / 3;
-    container-type: inline-size;
+  .story-copy a {
+    display: inline-flex;
+    margin-top: 1.75rem;
+    padding: 0.8rem 1.4rem;
+    border: 1px solid;
+    border-radius: 99px;
+    color: inherit;
+    font: 600 0.9375rem/1.4 Manrope, sans-serif;
+    text-decoration: none;
   }
-  .window::before {
-    content: '';
-    position: absolute;
-    inset: -3cqw;
-    border-radius: 53cqw 53cqw 0 0;
-    /* Continue the arch's light and shade down the two jambs. */
-    background:
-      conic-gradient(from 270deg at 50% 53cqw, #c9c3b9, #ada699 45deg, #dbd6cc 105deg, #fffef9 175deg 180deg, transparent 180deg),
-      linear-gradient(90deg, #c9c3b9 10%, #fffef9 90%);
-    box-shadow:
-      inset 1cqw 1.4cqw 2.5cqw #49381830,
-      0 0 0 2px #fffef9,
-      0 7cqw 5cqw -4cqw #49381845;
+  .story-copy a:is(:hover, :focus-visible) {
+    color: white;
+    background: var(--santorini-blue);
   }
-  .view {
-    position: absolute;
-    inset: 4cqw;
-    border-radius: 46cqw 46cqw 0 0;
-    overflow: hidden;
-    box-shadow: 0 0 1.2cqw #fffaf1;
-  }
-  .view::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    box-shadow: inset 1cqw 1.5cqw 4cqw #19264245;
-  }
-  .window::after {
-    content: '';
-    position: absolute;
-    inset: auto -5cqw -6cqw;
-    height: 10cqw;
-    clip-path: polygon(8% 0, 92% 0, 100% 70%, 100% 100%, 0 100%, 0 70%);
-    background: linear-gradient(#e4e0d6, #fffdf6 67%, white 70%, #e5dfd2 72%, #d5cebf);
-    border-radius: 0 0 1cqw 1cqw;
-  }
+
   .window-west { grid-area: west; bottom: 3vw; }
   .window-east { grid-area: east; top: 3vw; }
   .window img {

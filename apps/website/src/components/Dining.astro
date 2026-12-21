@@ -29,7 +29,7 @@ import spritz from '../assets/citrus-spritz.webp';
       <details>
         <summary>
           <span>Explore dining</span><span>Close details</span>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14" /></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7" /></svg>
         </summary>
         <p>Fedenia Cove’s plans include a restaurant with open-air terrace seating and a bar for drinks before dinner. Menus and opening hours will be shared closer to opening.</p>
       </details>
@@ -66,7 +66,7 @@ import spritz from '../assets/citrus-spritz.webp';
   summary {
     display: inline-flex;
     align-items: center;
-    gap: 1.5rem;
+    gap: 0.75rem;
     margin-top: 2rem;
     border: 1px solid;
     padding: 0.75rem 1.5rem;
@@ -78,8 +78,8 @@ import spritz from '../assets/citrus-spritz.webp';
   }
   summary::-webkit-details-marker, details:not([open]) span + span, details[open] span:first-child { display: none; }
   summary svg { width: 1rem; height: 1rem; stroke: currentColor; stroke-width: 1.6; fill: none; }
-  summary:hover svg { translate: 2px -2px; }
-  details[open] svg { rotate: -90deg; }
+  summary:hover { background: var(--santorini-blue); color: white; }
+  details[open] svg { rotate: 180deg; }
   details p { margin-top: 1.25rem; font-size: 1rem; }
   .photographs { grid-area: photos; position: relative; align-self: center; aspect-ratio: 1.12; }
   .photographs div { position: absolute; overflow: hidden; }
@@ -88,7 +88,7 @@ import spritz from '../assets/citrus-spritz.webp';
   img { display: block; width: 100%; height: 108%; object-fit: cover; object-position: center 97%; }
   .spritz img { object-position: center; }
   @media (prefers-reduced-motion: no-preference) {
-    summary svg { transition: translate 220ms, rotate 220ms; }
+    summary svg { transition: rotate 220ms; }
   }
   @media (max-width: 48rem) {
     .layout { grid-template-columns: 1fr; grid-template-areas: 'intro' 'photos' 'copy'; }
