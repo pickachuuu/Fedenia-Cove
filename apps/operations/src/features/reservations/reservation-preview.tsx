@@ -9,7 +9,6 @@ import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 import type { DemoChange, DemoSnapshot } from '../../../../../supabase/functions/_shared/demo/commands';
 import { control } from '../../app/continuity/action';
-import { useIsResortAdmin } from '../../lib/staff-permissions-context';
 import { requestDemo } from './demo-api';
 import { useStaffPermissions } from '../../lib/staff-permissions-context';
 import { ReservationDialog } from './reservation-dialog';
@@ -25,6 +24,7 @@ function createDemoStore(startDate: string) {
 
 type ReservationPreviewValue = {
   save(change: DemoChange): Promise<string | undefined>;
+  syncStatus?: string;
   enabled: boolean;
   previewId: string | null;
   pending: boolean;
@@ -60,7 +60,6 @@ export function ReservationPreview({ children, enabled, previewId, propertyDate 
   const shared = enabled && (permissions.includes('guests.view') || permissions.includes('reservations.view') ||
     permissions.includes('calendar.view') || permissions.includes('accommodations.view'));
 
-  const admin=useIsResortAdmin();
   const locked=useRef(true);
   const generation=useRef(0);
   const [connection,setConnection]=useState('Synchronizing');
@@ -223,8 +222,12 @@ export function ReservationPreview({ children, enabled, previewId, propertyDate 
   }, [dismissSaveNotice]);
 
   const { isError, refetch } = load;
+  const syncStatus = shared && !previewId ? connection + (load.dataUpdatedAt
+    ? ' · ' + new Date(load.dataUpdatedAt).toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' }) + ' PHT'
+    : '') : undefined;
   const preview = useMemo(() => ({
     enabled: ready,
+    syncStatus,
     previewId,
     pending: shared && !ready,
     refreshBookings: async () => (await refetch()).isSuccess,
@@ -240,7 +243,7 @@ export function ReservationPreview({ children, enabled, previewId, propertyDate 
       setGuestId(id);
       setOpen(true);
     },
-  }), [shared, ready, previewId, isError, refetch, save, canCreate, workspace, dismissSaveNotice, showSaveNotice]);
+  }), [syncStatus, shared, ready, previewId, isError, refetch, save, canCreate, workspace, dismissSaveNotice, showSaveNotice]);
 
   async function saveNewReservation(draft: ReservationDraft) {
     if (!enabled || !canCreate) return 'You don’t have permission to create reservations.';
@@ -255,16 +258,17 @@ export function ReservationPreview({ children, enabled, previewId, propertyDate 
   return (
     <QueryClientProvider client={client}>
       <ReservationPreviewContext.Provider value={preview}>
-        {shared && <div className="flex flex-wrap items-center gap-2 px-4 py-1 text-xs text-muted" role="status">
-          <span>{connection}{load.dataUpdatedAt ? ' · '+new Date(load.dataUpdatedAt).toLocaleTimeString('en-PH',{timeZone:'Asia/Manila'})+' PHT' : ''}</span>
-          {notice && <strong>{notice}</strong>}
-          {locked.current && <span>Read-only</span>}
-          {outcome && <strong>{outcome}</strong>}
-          {outcome && <Button size="sm" variant="outline" onPress={()=>pendingId.current?void checkSave():setOutcome(undefined)}>{pendingId.current?'Check save':'Dismiss'}</Button>}
-          {!previewId && pathname==='/reservations' && permissions.includes('guests.view') && permissions.includes('reservations.view') &&
-            <a className="ml-auto rounded-full border px-3 py-1" href="/continuity?manifest=1" target="_blank" rel="noopener">Daily list</a>}
-          {!previewId && admin && <a className="rounded-full border px-3 py-1" href="/continuity" target="_blank" rel="noopener">System health</a>}
-        </div>}
+        {shared && (notice || outcome || connection === 'Offline' || connection === 'Reconnecting') && (
+          <div role="status" className="fixed bottom-5 left-1/2 z-40 flex w-max max-w-[90vw] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-xl border bg-surface px-4 py-3 text-sm shadow-lg">
+            {(connection === 'Offline' || connection === 'Reconnecting') && <strong>{connection}</strong>}
+            {notice && <strong>{notice}</strong>}
+            {locked.current && <span>Read-only</span>}
+            {outcome && <strong>{outcome}</strong>}
+            {outcome && <Button size="sm" variant="outline" onPress={() => pendingId.current ? void checkSave() : setOutcome(undefined)}>
+              {pendingId.current ? 'Check save' : 'Dismiss'}
+            </Button>}
+          </div>
+        )}
         {children}
         {ready && canCreate && isOpen ? (
           <NewReservationDialog

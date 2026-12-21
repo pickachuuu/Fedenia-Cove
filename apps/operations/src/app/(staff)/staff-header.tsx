@@ -19,7 +19,7 @@ import { useTransition, useState } from 'react';
 import resortImage from '../../../../website/src/assets/hero-resort-render.webp';
 import { NotificationInbox } from '../../features/notifications/notification-inbox';
 import { NewReservationIcon, useReservationPreview } from '../../features/reservations/reservation-preview';
-import { useStaffPermissions } from '../../lib/staff-permissions-context';
+import { useIsResortAdmin, useStaffPermissions } from '../../lib/staff-permissions-context';
 import { signOut } from '../auth-actions';
 import wordmark from './fedenia-cove-wordmark.svg';
 import styles from './staff-layout.module.css';
@@ -148,6 +148,9 @@ function BookingSearch() {
 
 function StaffProfile({ firstName }: { firstName: string | null }) {
   const permissions = useStaffPermissions();
+  const admin = useIsResortAdmin();
+  const { syncStatus } = useReservationPreview();
+  const profileAction = buttonVariants({ size: 'sm', variant: 'outline', fullWidth: true, className: 'mb-2' });
   const [profileOpen, setProfileOpen] = useState(false);
   const [confirmationOpen, setConfirmationOpen] = useState(false);
 
@@ -164,9 +167,16 @@ function StaffProfile({ firstName }: { firstName: string | null }) {
         <Popover.Content placement="bottom end">
           <Popover.Dialog aria-label="Profile" className={styles.headerPopover}>
             <p className={styles.profileName}>{firstName ?? 'Profile'}</p>
+            {syncStatus && <p className="mb-3 text-xs text-muted">{syncStatus}</p>}
+            {syncStatus && permissions.includes('reservations.view') && permissions.includes('guests.view') && (
+              <a href="/continuity?manifest=1" target="_blank" rel="noopener" className={profileAction}>Daily list</a>
+            )}
+            {syncStatus && admin && (
+              <a href="/continuity" target="_blank" rel="noopener" className={profileAction}>System health</a>
+            )}
             {permissions.includes('activity.view_own') && (
               <Link href="/activity?scope=mine" onClick={() => setProfileOpen(false)}
-                className={buttonVariants({ size: 'sm', variant: 'outline', fullWidth: true, className: 'mb-2' })}>
+                className={profileAction}>
                 My activity
               </Link>
             )}

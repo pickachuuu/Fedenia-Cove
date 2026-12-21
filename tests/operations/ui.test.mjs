@@ -43,6 +43,18 @@ for (const engine of (process.env.UI_BROWSERS || 'chromium').split(',')) {
       assert.equal(new URL(page.url()).pathname, '/');
       await page.getByRole('heading', { name: 'Dashboard' }).waitFor();
     });
+    await t.test('Connection details and continuity links stay inside Profile', async () => {
+      const health = page.getByRole('link', {name:'System health'});
+      const sync = page.getByText(/^Connected ·/);
+      assert.equal(await health.count(), 0);
+      assert.equal(await sync.count(), 0);
+      await page.getByRole('button',{name:'Profile',exact:true}).click();
+      await sync.waitFor();
+      assert.equal(await health.getAttribute('href'), '/continuity');
+      assert.equal(await page.getByRole('link',{name:'Daily list'}).getAttribute('href'), '/continuity?manifest=1');
+      await page.keyboard.press('Escape');
+      await health.waitFor({state:'hidden'});
+    });
     await t.test('Admin pages load without document overflow',async () => {
       const problems = [];
       for (const path of Object.keys(pages)) {
