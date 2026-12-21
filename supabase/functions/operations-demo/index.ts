@@ -1,3 +1,4 @@
+import { report, validFilters, reportBases } from '../_shared/demo/reports.ts';
 import { emailMedia } from '../_shared/demo/email-media.ts';
 import { sweepPhotos } from '../_shared/demo/photo-storage.ts';
 import { z } from 'zod';
@@ -21,6 +22,14 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
     throw new TeamError(403, 'You don’t have access to booking data.');
   }
   const body = await request.json().catch(() => null);
+  if (body?.report) {
+    if (role!=='resort_admin' || !canView) throw new TeamError(403,'Admin access required.');
+    const parsed=z.object({from:z.string(),to:z.string(),room:z.string(),source:z.string(),status:z.string(),basis:z.enum(reportBases).optional()}).safeParse(body.report);
+    if (!parsed.success || !validFilters(parsed.data)) throw new TeamError(400,'Check report filters.');
+    const {data,error}=await admin.rpc('read_operations_demo',{p_property_id:propertyId,p_actor_id:actorId});
+    if (error || !data) throw new TeamError(503,'Reports unavailable.');
+    return report(data.rooms,data.reservations,parsed.data);
+  }
   const testMailbox = configuredMailbox(Deno.env.get('BOOKING_TEST_RECIPIENT'));
   const bookingKey = testMailbox && Deno.env.get('RESEND_BOOKINGS_API_KEY');
   if (body?.emailSettings) {

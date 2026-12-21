@@ -115,3 +115,115 @@ test('guest HTTP checkout and Operations share the last unit', async t=>{
     assert.deepEqual(await snapshot(),committed);
   });
 });
+
+test('admin pricing reaches website search, checkout and persisted booking terms', async t => {
+  const { origin, pool, property, admin, snapshot } = await systemFixture(t);
+  const [[id, slug]] = guestCatalog;
+  const rooms = [{ id, name:'Suite', capacity:1, physical:[{id:'101',name:'101'}], occupancy:2, nightlyPrice:400000 }];
+  await pool.query("select save_operations_demo($1,$2,0,'seed',$3)", [property, admin, { rooms }]);
+  const arrival = addDays(today('Asia/Manila').toString(), 10);
+  const departure = addDays(arrival, 2);
+  const policy = { start:840, end:720, cleaning:0,
+    terms:{ version:1, depositPercent:25, minAdvance:1, maxAdvance:90, maxNights:5, cutoffHours:72 },
+    rules:[{ name:'Holiday', enabled:true, scope:'date', date:arrival, rooms:[id], kinds:['overnight'], percent:20 }] };
+  const url = origin + '/functions/v1/';
+  const change = { kind:'policy', policy };
+  const result = await request(url+'operations-demo', 200, {version:(await snapshot()).version, change},
+    {...json, Authorization:'Bearer qa-admin'});
+  assert.equal(result.snapshot.policy.terms.version, 2);
+  const catalog = await request(url+'guest-availability?'+new URLSearchParams({arrival, departure}), 200);
+  assert.equal(catalog.options[0].stayPrice, 880000);
+  assert.equal(catalog.depositPercent, 25);
+  const hold = { action:'hold', token:crypto.randomUUID(), accepted:true, arrival, departure, partySize:2,
+    guest:{ name:'Demo Guest', email:'guest@example.test', phone:'09171234567' },
+    lines:[{id:slug,quantity:1,nightly:400000,start:840,end:720}], total:880000, deposit:220000 };
+  await request(url+'guest-checkout', 409, {...hold, version:1}, demo);
+  await request(url+'guest-checkout', 200, {...hold, version:catalog.version}, demo);
+  const [saved] = (await snapshot()).reservations;
+  assert.deepEqual(saved.charges.map(item => item.price), [480000,400000]);
+  assert.deepEqual(saved.terms, {...policy.terms, version:2});
+});
+
+test('website guest link, request review, revised acceptance, cancellation and private reports', async t=>{
+  const {origin,pool,property,admin,snapshot}=await systemFixture(t);
+  const [[id,slug]]=guestCatalog;
+  const rooms=[{id,name:'Loft',capacity:2,physical:[{id:'101',name:'101'},{id:'102',name:'102'}],occupancy:4,nightlyPrice:400000}];
+  await pool.query("select save_operations_demo($1,$2,0,'seed',$3)",[property,admin,{rooms}]);
+  const date=today('Asia/Manila').toString();
+  const arrival=addDays(date,1),departure=addDays(date,2);
+  const url=origin+'/functions/v1/';
+  const guest=(data,status=200)=>request(url+'guest-checkout',status,data,demo);
+  const manager={...json,Authorization:'Bearer qa-admin'};
+  const change=async (data,headers=manager)=>request(url+'operations-demo',200,{version:(await snapshot()).version,change:data},headers);
+  const addon=crypto.randomUUID();
+  const catalog={included:{[id]:2},fee:30000,addons:[{id:addon,name:'Breakfast',description:'Morning',basis:'person-night',
+    amount:10000,enabled:true,rooms:[],limit:1}],promotions:[{code:'COVE',percent:true,amount:10,enabled:true,
+    from:date,to:arrival,first:date,last:addDays(date,10),rooms:[],limit:1,minimum:0,nights:1}]};
+  const policy={start:840,end:720,cleaning:0,catalog};
+  assert.ok((await change({kind:'policy',policy})).snapshot);
+  const input={arrival,departure,partySize:3,quantities:{[slug]:1},selection:{extras:{[addon]:1},code:'COVE'}};
+  const price=await guest({action:'price',input});
+  assert.equal(price.total,420000);
+  const token=crypto.randomUUID(),email='only@example.test';
+  const hold={action:'hold',token,accepted:true,arrival,departure,partySize:3,guest:{name:'Private Guest',email,phone:'09171234567'},
+    version:price.version,lines:[{id:slug,quantity:1,nightly:400000,start:840,end:720}],selection:input.selection,total:420000,deposit:210000};
+  const {reference}=await guest(hold);
+  await guest({...hold,token:crypto.randomUUID()},409);
+  await guest({action:'pay',token,plan:'deposit',amount:210000,currency:'PHP',outcome:'success'});
+  const lookup={action:'lookup',reference,email};
+  assert.deepEqual(await guest({...lookup,email:'other@example.test'}),await guest(lookup));
+  const {digest}=await import('../../supabase/functions/guest-checkout/manage.ts');
+  const link=crypto.randomUUID();
+  const issue=async(ref,d)=> (await pool.query("select demo_guest_access($1,'issue',$2,$3,$4) as ref",[property,d,ref,email])).rows[0].ref;
+  assert.equal(await issue(reference,await digest(link)),reference);
+  assert.equal(await issue(reference,await digest(crypto.randomUUID())),null);
+  const {session}=await guest({action:'redeem',token:link});
+  await guest({action:'redeem',token:link},409);
+  const run=(action,extra={},status=200)=>guest({action,token:session,...extra},status);
+  const view=await run('view');
+  assert.equal(view.reference,reference);
+  assert.doesNotMatch(JSON.stringify(view),/Private Guest|only@example|09171234567|assignment|paymentReference/);
+  const revised={...input,departure:addDays(departure,1)};
+  const quote=await run('preview',{input:revised});
+  assert.equal(quote.total,840000);
+  const submit={id:crypto.randomUUID(),reason:'One more night',input:revised,accepted:true,quote};
+  await run('submit',submit);
+  await run('submit',submit);
+  await run('submit',{...submit,id:crypto.randomUUID()},409);
+  const pending=await snapshot();
+  assert.equal(pending.reservations[0].departure,departure);
+  assert.equal(pending.reservations[0].requests.length,1);
+  await change({kind:'policy',policy:{...policy,catalog:{...catalog,fee:40000}}});
+  const review={kind:'review',id:submit.id,requestType:'modify',decision:'approve',reason:'',reference};
+  const first=await change(review,staff);
+  assert.equal(first.snapshot.reservations[0].requests[0].status,'reconfirm');
+  await run('accept',{id:submit.id,quote},409);
+  await run('accept',{id:submit.id,quote:first.snapshot.reservations[0].requests[0].proposed});
+  const version=(await snapshot()).version;
+  const responses=await Promise.all([1,2].map(()=>request(url+'operations-demo',200,{version,change:review})));
+  assert.equal(responses.filter(v=>v.snapshot).length,1);
+  const updated=await run('view');
+  assert.equal(updated.departure,revised.departure);
+  assert.equal(updated.status,'confirmed');
+  assert.equal(updated.deposit,430000);
+  assert.equal(updated.paid,210000);
+  const report={from:date,to:addDays(date,4),source:'',status:'',room:''};
+  await request(url+'operations-demo',403,{report});
+  const data=await request(url+'operations-demo',200,{report},manager);
+  assert.equal(data.metrics['Occupied nights'],2);
+  assert.equal(data.metrics['Booked PHP'],'8600.00');
+  assert.doesNotMatch(JSON.stringify(data),/Private Guest|only@example|09171234567/);
+  const {reference:_,status,editable,late,requests,spaces,addons,refunded,...original}=updated;
+  const cancel={id:crypto.randomUUID(),reason:'Plans changed',accepted:true,quote:original};
+  await run('submit',cancel);
+  await run('withdraw',{id:cancel.id});
+  const next={...cancel,id:crypto.randomUUID()};
+  await run('submit',next);
+  const approve={...review,id:next.id,requestType:'cancel'};
+  assert.match((await change(approve,staff)).error,/Admin/);
+  assert.equal((await change(approve)).snapshot.reservations[0].status,'cancelled');
+  assert.equal((await run('view')).editable,false);
+  await guest({action:'price',input},409);
+  await pool.query("update operations_demo.reservations set record=jsonb_set(record,'{guest,email}',to_jsonb('new@example.test'::text)) where property_id=$1",[property]);
+  await run('view',{},409);
+});

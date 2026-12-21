@@ -1,3 +1,4 @@
+import { report } from '../../supabase/functions/_shared/demo/reports.ts';
 // A loopback-only Supabase substitute. Exercise the built Next app and real demo
 // commands without signing into, reading from or writing to any hosted system.
 import http from 'node:http';
@@ -49,6 +50,11 @@ export async function startFixture(system) {
     if (path.endsWith('/team-list')) return { members: [], invitations: [] };
     if (path.endsWith('/activity-log')) return { rows: [], total: 0 };
     if (!path.endsWith('/operations-demo')) return {};
+    if (data.report && role==='resort_admin') {
+      if (state.reportMode==='error') return {error:'Unavailable'};
+      if (state.reportMode==='legacy') return {metrics:{Reservations:999}};
+      return report(store.getState().rooms,store.getState().reservations,data.report);
+    }
     if (data.emailSettings) {
       const {kind,action,enabled} = data.emailSettings;
       if (action === 'toggle') state.paused = enabled ? [] : [kind];
