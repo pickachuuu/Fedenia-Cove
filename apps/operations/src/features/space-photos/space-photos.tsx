@@ -63,8 +63,8 @@ export function useSpacePhotos(initial: string[] = []) {
 
 type Gallery = ReturnType<typeof useSpacePhotos>;
 
-function PhotoButton({ photo, label, small = false, album }: {
-  photo: Photo; label: string; small?: boolean; album?: string[];
+export function PhotoButton({ photo, label, small = false, album, print = false }: {
+  photo: Photo; label: string; small?: boolean; album?: string[]; print?: boolean;
 }) {
   const { previewId } = useReservationPreview();
   const [open, setOpen] = useState(false);
@@ -73,7 +73,7 @@ function PhotoButton({ photo, label, small = false, album }: {
   const [missing, setMissing] = useState<string>();
   const src = photo.thumbnail ?? photoUrl(previewId, photo.id);
   return <>
-    <Button type="button" variant="outline" className={small ? s.cover : s.arch}
+    <Button type="button" variant="outline" className={print ? s.print : small ? s.cover : s.arch}
       aria-label={'View ' + label + (album ? ' photos' : '')} onPress={() => { setIndex(0); setOpen(true); }}>
       {missing === src ? 'Photo' : <img alt="" loading="lazy" src={src} onError={() => setMissing(src)} draggable={false} />}
     </Button>
@@ -109,7 +109,8 @@ export function PhotoReview({ photos }: { photos: Photo[] }) {
   )}</div>;
 }
 
-export function PhotoEditor({ gallery }: { gallery: Gallery }) {
+export function PhotoEditor({ gallery, single = false }: { gallery: Gallery; single?: boolean }) {
+  const limit = single ? 1 : maxPhotos;
   const { photos, set } = gallery;
   const input = useRef<HTMLInputElement>(null);
   const replacing = useRef<string | undefined>(undefined);
@@ -118,14 +119,14 @@ export function PhotoEditor({ gallery }: { gallery: Gallery }) {
   function choose(key?: string) {
     replacing.current = key;
     if (input.current) {
-      input.current.multiple = !key;
+      input.current.multiple = !single && !key;
       input.current.click();
     }
   }
   function add(files: FileList, replace?: string) {
     if (!files.length) return;
-    if (!replace && photos.length + files.length > maxPhotos) {
-      setMessage(`Choose up to ${maxPhotos - photos.length} more photos.`);
+    if (!replace && photos.length + files.length > limit) {
+      setMessage(single ? 'Choose one activity photo.' : `Choose up to ${maxPhotos - photos.length} more photos.`);
       return;
     }
     setMessage('');
@@ -151,37 +152,37 @@ export function PhotoEditor({ gallery }: { gallery: Gallery }) {
     set(items => items.filter(item => item.key !== key));
   }
 
-  return <section className={s.section} aria-label="Space photos">
-    <div className={s.heading}><h3>Photos</h3><span>{photos.length} / {maxPhotos}</span></div>
-    <input ref={input} hidden type="file" aria-label="Select space photos" multiple
+  return <section className={s.section} aria-label={single ? 'Activity photo' : 'Space photos'}>
+    <div className={s.heading}><h3>{single ? 'Activity photo (optional)' : 'Photos'}</h3>{!single && <span>{photos.length} / {limit}</span>}</div>
+    <input ref={input} hidden type="file" aria-label={single ? 'Select activity photo' : 'Select space photos'} multiple={!single}
       accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
       onChange={event => {
         if (event.target.files) add(event.target.files, replacing.current);
         event.target.value = '';
       }} />
-    {photos.length < maxPhotos && <div className={s.drop} data-hover={hover}
+    {photos.length < limit && <div className={s.drop} data-hover={hover}
       onDragOver={event => { event.preventDefault(); setHover(true); }} onDragLeave={() => setHover(false)}
       onDrop={event => { event.preventDefault(); setHover(false); add(event.dataTransfer.files); }}>
       <Button type="button" variant="outline" onPress={() => choose()}>
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
           <path d="M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6" />
-        </svg>Upload photos
+        </svg>{single ? 'Upload photo' : 'Upload photos'}
       </Button>
-      <span>Or drop photos here. JPEG, PNG, WebP or HEIC up to 25 MB each.</span>
+      <span>Or drop {single ? 'one photo' : 'photos'} here. JPEG, PNG, WebP or HEIC up to 25 MB.</span>
     </div>}
     {message && <p role="alert" className={s.error}>{message}</p>}
-    {!!photos.length && <p className={s.hint}>The first photo is the cover. Drag photos or use the arrows to reorder.</p>}
+    {!single && !!photos.length && <p className={s.hint}>The first photo is the cover. Drag photos or use the arrows to reorder.</p>}
     {photos.map((item, index) => {
       const n = index + 1;
-      return <div key={item.key} className={s.row} draggable={!item.file}
+      return <div key={item.key} className={s.row} draggable={!single && !item.file}
         onDragStart={event => event.dataTransfer.setData('application/x-space-photo', item.key)}
         onDragOver={event => event.preventDefault()} onDrop={event => {
           event.preventDefault();
           const key = event.dataTransfer.getData('application/x-space-photo');
           if (key) move(key, index);
-          else add(event.dataTransfer.files);
+          else add(event.dataTransfer.files, single ? item.key : undefined);
         }}>
-        {item.id ? <PhotoButton key={item.id} photo={item} label={'Photo ' + n} /> : <div className={s.placeholder}>{n}</div>}
+        {item.id ? <PhotoButton print={single} key={item.id} photo={item} label={'Photo ' + n} /> : <div className={s.placeholder}>{n}</div>}
         <div className={s.info}>
           <div className={s.heading}>
             <strong>{index ? 'Photo ' + n : 'Cover photo'}</strong>

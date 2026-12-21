@@ -32,12 +32,24 @@ export async function requestDemo(body: DemoRequest, expectedPreview: string | n
       const before = store.getState();
       const space = input.change.kind === 'room' ? input.change : undefined;
       const existing = before.rooms.find(room => room.id === space?.id)?.photoIds ?? [];
-      if (space?.photoIds?.some(photo => !preview.photos.has(photo) ||
+      const activities = before.policy.catalog?.addons ?? [];
+      const catalog = input.change.kind === 'policy' ? input.change.policy.catalog : undefined;
+      if (catalog?.addons.some(a => a.photoId && (!preview.photos.has(a.photoId) ||
+          before.rooms.some(r => r.photoIds?.includes(a.photoId!)) ||
+          activities.some(old => old.photoId === a.photoId && old.id !== a.id)))) {
+        return { error: 'Photo unavailable. Reopen the activity and upload again.' };
+      }
+      if (space?.photoIds?.some(photo => !preview.photos.has(photo) || activities.some(a => a.photoId === photo) ||
           (!existing.includes(photo) && before.rooms.some(room => room.photoIds?.includes(photo))))) {
         return { error: 'Photo unavailable. Reopen the space and try again.' };
       }
       const { error } = applyChange(store, input.change, session.permissions.includes('guests.view'), session.role === 'resort_admin');
       if (error) return { error };
+      if (catalog) {
+        for (const old of activities) {
+          if (old.photoId && !catalog.addons.some(a => a.photoId === old.photoId)) preview.photos.delete(old.photoId);
+        }
+      }
       if (space?.photoIds) {
         for (const photo of existing) if (!space.photoIds.includes(photo)) preview.photos.delete(photo);
       }
@@ -56,7 +68,8 @@ export async function requestDemo(body: DemoRequest, expectedPreview: string | n
   if (!session) return { denied:true, error: 'Sign in again to access the shared demo.' };
   const { data, error } = await client.functions.invoke<DemoResponse>('operations-demo', {
     // Older handlers must reject new assignment fields rather than discard them.
-    body: 'change' in body ? { unitRequest: body, operationId } : { guestRequest: body },
+    body: 'change' in body && body.change.kind === 'policy' && body.change.policy.catalog?.addons.some(a => a.photoId)
+      ? { activityPhotoRequest: body, operationId } : 'change' in body ? { unitRequest: body, operationId } : { guestRequest: body },
     headers: { Authorization: `Bearer ${session.access_token}` },
   });
   if (error instanceof FunctionsHttpError) {

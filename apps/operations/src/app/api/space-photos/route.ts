@@ -27,7 +27,9 @@ async function handle(request: Request) {
 
   if (temporary) {
     const preview = temporaryWorkspace(temporary, staff.actor);
-    const used = new Set(preview.store.getState().rooms.flatMap(room => room.photoIds ?? []));
+    const { rooms, policy } = preview.store.getState();
+    const used = new Set(rooms.flatMap(room => room.photoIds ?? []));
+    for (const activity of policy.catalog?.addons ?? []) if (activity.photoId) used.add(activity.photoId);
     if (form) {
       const files = await readPhoto(form);
       if (!files) return fail('Invalid optimized photo.');

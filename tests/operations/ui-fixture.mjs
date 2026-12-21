@@ -62,7 +62,7 @@ export async function startFixture(system) {
       if (action === 'test') { state.sends.push(kind); return { accepted: true }; }
       return { paused: state.paused, tests: {} };
     }
-    const input = demoRequest.parse(data.unitRequest ?? data.spaceRequest ?? data.guestRequest);
+    const input = demoRequest.parse(data.activityPhotoRequest ?? data.unitRequest ?? data.spaceRequest ?? data.guestRequest);
     if (input.change) {
       if (!allowed(input.change, role, permissions)) return {error:'Action not permitted.'};
       if (input.version !== version) return {stale:true,error:'Demo data changed. Reload before saving.'};
@@ -99,7 +99,7 @@ export async function startFixture(system) {
       const input = body ? JSON.parse(body) : {};
       if (req.url.endsWith('/space-media')) {
         const file = photos.get(input.id)?.[input.size];
-        if (!file || !store.getState().rooms.some(room => room.photoIds?.includes(input.id))) {
+        if (!file || (!store.getState().rooms.some(room => room.photoIds?.includes(input.id)) && !store.getState().policy.catalog?.addons.some(a => a.photoId === input.id))) {
           res.writeHead(404, { 'Content-Type':'application/json' });
           res.end(JSON.stringify({ error:'Photo unavailable.' }));
         } else if (input.delivery === 'validate') {
