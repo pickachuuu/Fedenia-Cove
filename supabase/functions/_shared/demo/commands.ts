@@ -33,8 +33,8 @@ const targetsList = z.array(identifier).max(999);
 const money = z.int().nonnegative().max(10000000000);
 const catalog = z.object({
   included:z.record(identifier,z.int().nonnegative()), fee:money,
-  addons:z.array(z.object({id:z.uuid(), name:text, description:z.string().max(500), enabled:z.boolean(),
-    amount:money,limit:amount.max(999),basis:z.enum(['booking','night','person','person-night']),rooms:targetsList})).max(100),
+  addons:z.array(z.object({id:z.uuid(), category:z.enum(['activity','addon']).optional(), name:text, description:z.string().max(500), enabled:z.boolean(),
+    amount:money,limit:amount.max(999),basis:z.enum(['booking','ride','night','person','person-night']),rooms:targetsList})).max(100),
   promotions:z.array(z.object({code:z.string().trim().toUpperCase().regex(/^[A-Z0-9_-]{1,32}$/),enabled:z.boolean(),
     amount:amount.max(10000000000),percent:z.boolean(),rooms:targetsList,from:date,to:date,first:date,last:date,minimum:money,nights:amount.max(365),limit:amount})).max(250),
 });

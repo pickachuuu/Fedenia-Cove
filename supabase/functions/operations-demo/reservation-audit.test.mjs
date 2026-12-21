@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { demoRequest } from '../_shared/demo/commands.ts';
 import { createWorkspace } from '../_shared/demo/workspace.ts';
 import {
-  addDays, availableUnits, depositSummary, peakCommitments, quoteStay, remainingBalance,
+  addDays, availableUnits, depositSummary, peakCommitments, quoteStay, remainingBalance, refundableAmount,
 } from '../_shared/demo/preview-data.ts';
 import { applyChange } from './actions.ts';
 
@@ -226,4 +226,46 @@ test('a completed stay cannot be extended and repriced after checkout', () => {
   assert.equal(act('edit', { draft: { ...draft, guest } }).error, undefined);
   assert.equal(current().guest.email, guest.email);
   assert.equal(current().total, before.total);
+});
+
+test('ride quantities preserve agreed charges, discount and receipts through catalog changes', () => {
+  const { run, create, state } = fixture();
+  const ride = { id: crypto.randomUUID(), category: 'activity', basis: 'ride', name: 'Sky Bike',
+    amount: 50000, enabled: true, description: '', limit: 4, rooms: [] };
+  const promo = { code: 'STAY', enabled: true, percent: false, amount: 20000, rooms: [],
+    from: day, to: day, first: day, last: addDays(day, 2), minimum: 0, nights: 1, limit: 2 };
+  function configure(addons, promotions) {
+    const catalog = { included: {}, fee: 0, addons, promotions };
+    assert.equal(run({ kind: 'policy', policy: { ...state().policy, catalog } }).error, undefined);
+  }
+  configure([ride], [promo]);
+  const selection = n => ({ code: 'STAY', extras: n ? { [ride.id]: n } : {} });
+  const { current, act, pay } = create({ selection: selection(2) });
+  const edit = n => act('edit', { draft: { ...draft, selection: selection(n) } }).error;
+  assert.equal(current().total, 880000);
+  assert.equal(current().adjustments[0].category, 'activity');
+  assert.equal(current().adjustments[0].quantity, 2);
+  assert.match(edit(5), /quantity/);
+  assert.equal(edit(1), undefined);
+  assert.equal(current().deposit, 415000);
+  assert.equal(pay(415000).error, undefined);
+  const before = current();
+  configure([{ ...ride, name: 'Renamed', amount: 90000 }], []);
+  assert.equal(edit(3), undefined);
+  assert.equal(current().total, 930000);
+  assert.equal(current().deposit, 415000);
+  assert.equal(current().adjustments[0].label, 'Sky Bike');
+  assert.deepEqual(current().charges, before.charges);
+  assert.deepEqual(current().deposits, before.deposits);
+  assert.equal(remainingBalance(current()), 515000);
+  configure([{ ...ride, enabled: false }], []);
+  assert.match(edit(4), /quantity/);
+  assert.equal(edit(2), undefined);
+  assert.equal(pay(465000, 'test-002').error, undefined);
+  assert.equal(edit(0), undefined);
+  assert.equal(current().total, 780000);
+  assert.equal(refundableAmount(current()), 100000);
+  assert.equal(current().deposits.length, 2);
+  assert.equal(current().status, 'confirmed');
+  assert.match(edit(1), /quantity/);
 });

@@ -3,13 +3,14 @@ import type { Charge } from './rates.ts';
 
 export type Selection = { code?: string; extras?: Record<string, number> };
 export type Addon = {
+  category?: 'activity' | 'addon';
   id: string;
   name: string;
   description: string;
   enabled: boolean;
   amount: number;
   limit: number;
-  basis: 'booking' | 'night' | 'person' | 'person-night';
+  basis: 'booking' | 'ride' | 'night' | 'person' | 'person-night';
   rooms: string[];
 };
 export type Promotion = {
@@ -29,6 +30,9 @@ export type Promotion = {
 export type Catalog = { included: Record<string, number>; fee: number; addons: Addon[]; promotions: Promotion[] };
 export const emptyCatalog: Catalog = { included: {}, fee: 0, addons: [], promotions: [] };
 export type Adjustment = {
+  addonId?: string;
+  category?: Addon['category'];
+  basis?: Addon['basis'];
   kind?: 'extra' | 'addon' | 'promotion';
   label: string;
   quantity: number;
@@ -76,6 +80,30 @@ export function promotionUses(bookings: readonly Reservation[], code: string, ex
   ).length;
 }
 
+export function quoteAddons(
+  catalog: Catalog, extras: Record<string, number>, party: number, periods: number,
+  units: Reservation['units'], editing?: Reservation, keepBooked = false
+): Adjustment[] | { error: string } {
+  const lines: Adjustment[] = [];
+  for (const [id, qty] of Object.entries(extras)) {
+    const item = catalog.addons.find(a => a.id === id);
+    const saved = editing?.adjustments?.find(a => a.addonId === id);
+    const previous = editing?.selection?.extras?.[id] ?? 0;
+    const basis = saved?.basis ?? item?.basis;
+    const quantity = qty * (basis?.includes('person') ? party : 1) * (basis?.includes('night') ? periods : 1);
+    const retained = keepBooked && saved && qty <= previous && quantity <= saved.quantity;
+    if (!basis || !Number.isSafeInteger(qty) || qty < 1 || (!retained && (
+      !item?.enabled || qty > item.limit || (item.rooms.length && !units.some(u => item.rooms.includes(u.type)))
+    ))) return { error: 'Check the selected add-ons and quantity limits.' };
+    const amount = saved?.amount ?? item!.amount;
+    lines.push({
+      kind: 'addon', addonId: id, category: saved?.category ?? item?.category ?? 'addon',
+      label: saved?.label ?? item!.name, basis, quantity, amount, total: quantity * amount,
+    });
+  }
+  return lines;
+}
+
 export function calculateExtras(
   c: Catalog,
   input: Selection,
@@ -91,7 +119,6 @@ export function calculateExtras(
   const selection = normalize(input);
   const adjustments: Adjustment[] = [];
   const periods = Math.max(1, (Date.parse(stay.departure) - Date.parse(stay.arrival)) / 86400000);
-  const eligible = (ids: string[]) => !ids.length || units.some((u) => ids.includes(u.type));
   const included = units.reduce(
     (n, u) => n + Math.min(c.included[u.type] ?? Infinity, rooms.find((r) => r.id === u.type)!.occupancy),
     0
@@ -100,17 +127,9 @@ export function calculateExtras(
     adjustments.push({ kind, label, quantity, amount, total: quantity * amount });
   }
   if (party > included && c.fee) add('extra', 'Extra guests', (party - included) * periods, c.fee);
-  for (const [id, qty] of Object.entries(selection.extras)) {
-    const a = c.addons.find((item) => item.id === id);
-    if (!a?.enabled || !eligible(a.rooms) || qty > a.limit || !Number.isSafeInteger(qty) || qty < 1)
-      return { error: 'Check the selected add-ons and quantity limits.' };
-    add(
-      'addon',
-      a.name,
-      qty * (a.basis.includes('person') ? party : 1) * (a.basis.includes('night') ? periods : 1),
-      a.amount
-    );
-  }
+  const lines = quoteAddons(c, selection.extras, party, periods, units, editing);
+  if ('error' in lines) return lines;
+  adjustments.push(...lines);
   if (selection.code) {
     const p = c.promotions.find((item) => item.code === selection.code);
     const used = promotionUses(bookings, selection.code, editing?.reference);

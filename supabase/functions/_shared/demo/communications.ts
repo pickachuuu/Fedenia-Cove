@@ -2,7 +2,7 @@ import { termsText } from './rates.ts';
 import type { TemplateKind } from './email-templates.ts';
 import { z } from 'zod';
 import {
-  accommodationGroups, accommodationSummary, amountReceived, formatArrivalTime, formatDate, formatMoney, overnight, type Reservation,
+  extrasSummary, accommodationGroups, accommodationSummary, amountReceived, formatArrivalTime, formatDate, formatMoney, overnight, type Reservation,
 } from './preview-data.ts';
 
 export type Communication = {
@@ -42,6 +42,7 @@ function stayDetails(reservation: Reservation) {
   return {
     Accommodation: accommodationSummary(reservation),
     Guests: String(partySize),
+    Extras: extrasSummary(reservation),
     Arrival: formatDate(arrival) + ' at ' + formatArrivalTime(schedule.start),
     Departure: formatDate(departure) + ' at ' + formatArrivalTime(schedule.end),
     Total: formatMoney(total),
@@ -72,7 +73,7 @@ export function confirmationContent(reservation: Reservation, changes?: string[]
         `Paid: ${formatMoney(paid)}`,
         paid > total ? `Overpayment: ${formatMoney(paid - total)}` : `Balance: ${formatMoney(total - paid)}`,
       ].join('\n'),
-      ...(reservation.adjustments ?? []).map(item=>item.label+' · '+formatMoney(item.total)),
+      ...(reservation.adjustments ?? []).map(item => item.label + ' · ' + item.quantity + ' × ' + formatMoney(item.amount) + ' = ' + formatMoney(item.total)),
       ...(reservation.source==='website' ? ['Manage Booking on the resort website using your booking reference and email.'] : []),
       ...(reservation.terms ? [termsText(reservation.terms, reservation.wholeResort)] : []),
       'Thank you for choosing Fedenia Cove.',

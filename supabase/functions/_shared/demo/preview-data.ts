@@ -1,4 +1,4 @@
-import { calculateExtras, emptyCatalog, sameSelection, type Purchase, type Selection } from './commerce.ts';
+import { normalize, quoteAddons, calculateExtras, emptyCatalog, sameSelection, type Purchase, type Selection } from './commerce.ts';
 export * from './commerce.ts';
 import { localMinute, blockStart, blockEnd, freeUnits } from './physical.ts';
 export * from './physical.ts';
@@ -276,6 +276,10 @@ export function accommodationSummary({ units, wholeResort }: Pick<Reservation, '
   return wholeResort ? wholeResortLabel : accommodationGroups(units).map(({ name, count }) => `${count} × ${name}`).join(', ');
 }
 
+export function extrasSummary(r: Reservation) {
+  return r.adjustments?.map(a => a.quantity + ' × ' + a.label + ' · ' + formatMoney(a.total)).join(', ') || 'None';
+}
+
 export function stayActivityChanges(before: Reservation, after: Reservation): ActivityChange[] {
   return [
     { label: 'Rate and time', previous: scheduleLabel(before), value: scheduleLabel(after) },
@@ -283,6 +287,7 @@ export function stayActivityChanges(before: Reservation, after: Reservation): Ac
     { label: 'Check-out', previous: formatDate(before.departure), value: formatDate(after.departure) },
     { label: 'Guests', previous: String(before.partySize), value: String(after.partySize) },
     { label: 'Inventory', previous: accommodationSummary(before), value: accommodationSummary(after) },
+    { label: 'Extras and discounts', previous: extrasSummary(before), value: extrasSummary(after) },
     { label: 'Stay total', previous: formatMoney(before.total), value: formatMoney(after.total) },
     ...(before.wholeResort || after.wholeResort ? [
       { label: 'Required deposit', previous: formatMoney(before.deposit), value: formatMoney(after.deposit) },
@@ -391,6 +396,11 @@ export function exclusiveProblem(stay: Stay, guests: number, rooms: readonly Acc
   if (conflict) return `Unavailable on ${formatDate(conflict)} due to a booking, hold or cleaning time.`;
 }
 
+function requiredDeposit(total: number, terms: BookingTerms, booked?: Reservation) {
+  if (booked?.status === 'confirmed') return Math.min(total, booked.deposit);
+  return total ? Math.max(1, Math.round(total * terms.depositPercent / 100)) : 0;
+}
+
 export function quoteStay(stay: Stay, partySize: number, quantities: Quantities, reservations: Reservation[], editing?: Reservation,
   wholeResort?: WholeResortTerms, rooms: readonly AccommodationType[] = accommodationTypes, policy: ResortPolicy = defaultPolicy, today?: string, selection:Selection = editing?.selection ?? {}): Quote | { error: string } {
   if (!readDate(stay.arrival) || !readDate(stay.departure) || !validSchedule(stay)) {
@@ -401,7 +411,24 @@ export function quoteStay(stay: Stay, partySize: number, quantities: Quantities,
   }
 
   const terms = policy.terms ?? defaultTerms;
-  const unchanged = editing && sameSelection(editing.selection,selection) && !reservationStayChanged(editing, stay, quantities, wholeResort);
+  const sameStay = editing && !reservationStayChanged(editing, stay, quantities, wholeResort);
+  const unchanged = sameStay && sameSelection(editing.selection, selection);
+  // Changing quantities alone must not reprice the rooms, guest fees or a redeemed promotion.
+  const next = normalize(selection);
+  if (editing && sameStay && !wholeResort && !unchanged && partySize === editing.partySize &&
+      next.code === normalize(editing.selection).code) {
+    const lines = quoteAddons(policy.catalog ?? emptyCatalog, next.extras, partySize,
+      Math.max(1, nights(stay)), editing.units, editing, true);
+    if ('error' in lines) return lines;
+    const old = editing.adjustments ?? [];
+    const subtotal = editing.total - old.reduce((sum, a) => sum + (a.kind === 'addon' ? a.total : 0), 0);
+    const total = lines.reduce((sum, a) => sum + a.total, subtotal);
+    if (!Number.isSafeInteger(total * 100) || total < 0) return { error: 'The stay total exceeds the supported amount.' };
+    const deposit = requiredDeposit(total, editing.terms ?? terms, editing);
+    return { units: editing.units, charges: editing.charges, terms: editing.terms, selection: next,
+      adjustments: [...old.filter(a => a.kind === 'extra'), ...lines, ...old.filter(a => a.kind === 'promotion')],
+      total, deposit };
+  }
   const problem = bookingRestriction(stay, terms, editing?.arrival === stay.arrival ? undefined : today);
   if ((!unchanged || partySize!==editing?.partySize) && problem) return { error: problem };
   if (wholeResort) {
@@ -459,11 +486,12 @@ export function quoteStay(stay: Stay, partySize: number, quantities: Quantities,
   }
 
   const kind = stay.schedule?.kind ?? 'overnight';
-  const charges: Charge[] = [];
+  const savedPricing = sameStay && editing?.partySize === partySize && editing.charges?.length ? editing : undefined;
+  const charges: Charge[] = savedPricing?.charges?.map(({ discount, ...charge }) => charge) ?? [];
   const hours = kind === 'hourly' ? duration(stay) : 1;
   const periods = kind === 'overnight' ? nights(stay) : 1;
-  let total = 0;
-  for (const room of selected) {
+  let total = charges.reduce((sum, c) => sum + c.price * c.quantity * c.hours, 0);
+  for (const room of savedPricing ? [] : selected) {
     const quantity = quantities[room.id]!;
     const base = units.find(unit => unit.type === room.id)!.ratePrice!;
     for (let i = 0; i < periods; i++) {
@@ -474,7 +502,7 @@ export function quoteStay(stay: Stay, partySize: number, quantities: Quantities,
     }
   }
   const extras = calculateExtras(policy.catalog ?? emptyCatalog, selection, stay, partySize, units, rooms, charges, reservations, today ?? stay.arrival, editing);
-  if (extras.error !== undefined) return {error:extras.error};
+  if ('error' in extras) return extras;
   for (const item of extras.adjustments) total += item.total;
   const discount = extras.adjustments.find(item => item.kind === 'promotion');
   if (discount) {
@@ -491,7 +519,9 @@ export function quoteStay(stay: Stay, partySize: number, quantities: Quantities,
     }
   }
   if (!Number.isSafeInteger(total * 100)) return { error: 'The stay total exceeds the supported amount.' };
-  return { ...extras, units, total, charges, terms, deposit: !total ? 0 : Math.max(1, Math.round(total * terms.depositPercent / 100)) } satisfies Quote;
+  const agreedTerms = savedPricing?.terms ?? terms;
+  const deposit = requiredDeposit(total, agreedTerms, savedPricing);
+  return { ...extras, units: savedPricing?.units ?? units, total, charges, terms: agreedTerms, deposit } satisfies Quote;
 }
 
 function withExampleHistory(reservation: Reservation, startDate: string): Reservation {
