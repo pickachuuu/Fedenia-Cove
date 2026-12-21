@@ -1,3 +1,4 @@
+import { PhotoButton } from '../../../features/space-photos/space-photos';
 import { Card } from '@heroui/react/card';
 import { useReservationPreview } from '../../../features/reservations/reservation-preview';
 import register from '../reservations/booking-register.module.css';
@@ -97,6 +98,8 @@ export function ActivitiesTable({
                   <Table.Row key={item.id} id={item.id} className={table.row}>
                     <Table.Cell className={table.cell}>
                       <div className={styles.identity}>
+                        {item.photoId && <PhotoButton print label={item.name + ' photo'}
+                          photo={{ id: item.photoId, key: item.photoId }} />}
                         <div>
                           <strong className={table.primary}>{item.name}</strong>
                           {item.description && <span className={table.secondary + ' ' + styles.description}>{item.description}</span>}

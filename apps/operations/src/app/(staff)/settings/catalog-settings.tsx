@@ -1,3 +1,4 @@
+import { PhotoEditor, useSpacePhotos } from '../../../features/space-photos/space-photos';
 import { ActivitiesTable } from '../activities/activities-table';
 import { PromotionsTable } from './promotions-table';
 import { EligibleSpaces } from './eligible-spaces';
@@ -296,6 +297,7 @@ function CatalogEditor({
     amount: String('percent' in initial && initial.percent ? initial.amount : initial.amount / 100),
     limit: String(initial.limit),
   });
+  const gallery = useSpacePhotos('id' in initial && initial.photoId ? [initial.photoId] : []);
   const steps = useSteps();
   const { item } = draft;
   const setItem = (value: Item) => update({ item: value });
@@ -313,6 +315,7 @@ function CatalogEditor({
     'percent' in item && item.percent ? Number(draft.amount) : parseDepositAmount(draft.amount.trim());
   const code = 'code' in item ? item.code || draft.code.trim().toUpperCase() : '';
   function validate(index: number) {
+    if (gallery.problem) return gallery.problem;
     if ('id' in item)
       return draft.name.trim()
         ? undefined
@@ -334,11 +337,12 @@ function CatalogEditor({
     if ('id' in item && limit > 999) return 'Enter a limit of up to 999.';
   }
   async function submit() {
-    const issue = amountError();
+    const issue = gallery.problem ?? amountError();
     if (issue || !amount) return issue;
     if ('id' in item)
       return replace({
         ...item,
+        photoId: gallery.ids[0],
         name: draft.name.trim(),
         description: draft.description.trim(),
         amount,
@@ -360,8 +364,8 @@ function CatalogEditor({
     <StaffDialog
       icon="payments"
       title={title}
-      form={form}
       action="Save item"
+      form={{ ...form, dirty: form.dirty || gallery.changed }}
       close={close}
       save={submit}
       steps={{
@@ -382,6 +386,7 @@ function CatalogEditor({
               options={bases}
               set={(v) => setItem({ ...item, basis: v as Addon['basis'] })}
             />
+            {item.category === 'activity' && <PhotoEditor gallery={gallery} single />}
           </>
         ) : (
           <>

@@ -263,3 +263,52 @@ test('admins manage activities separately from guest fees and add-ons', { timeou
   await add.click();
   await page.getByLabel('Activity name').waitFor();
 });
+
+test('activity photo uses one framed print and survives a reload, replacement and removal', { timeout: 50000 }, async t => {
+  const { state, close } = await startFixture();
+  t.after(close);
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ ignoreHTTPSErrors:true, reducedMotion:'reduce' });
+  page.setDefaultTimeout(8000);
+  await signIn(page);
+  await page.goto(base + '/activities');
+  const button = name => page.getByRole('button',{name,exact:true});
+  const id = () => state.store.getState().policy.catalog.addons.find(a => a.name === 'Sky Bike').photoId;
+  const print = button('View Sky Bike photo');
+  async function save() {
+    await button('Continue').click();
+    await button('Save item').click();
+    await page.getByRole('dialog').waitFor({state:'hidden'});
+    await page.reload();
+    await button('Edit').waitFor();
+  }
+  let previous;
+  for (const file of ['stay-interior.webp','guest-room-daylight.webp']) {
+    await button('Edit').click();
+    const picker = page.getByLabel('Select activity photo');
+    assert.equal(await picker.getAttribute('multiple'),null);
+    const chooser = page.waitForEvent('filechooser');
+    await button(previous ? 'Replace' : 'Upload photo').click();
+    await (await chooser).setFiles('apps/website/src/assets/' + file);
+    await button('Replace').waitFor();
+    await save();
+    assert.ok(id() && id() !== previous);
+    previous = id();
+    await print.waitFor();
+    await print.locator('img').evaluate(img => img.decode());
+    assert.equal(await print.count(),1);
+    assert.ok((await print.boundingBox()).width > (await print.boundingBox()).height);
+    await print.click();
+    await page.getByRole('dialog').locator('img').evaluate(img => img.decode());
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({state:'hidden'});
+    await page.setViewportSize({width:375,height:812});
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  }
+  await button('Edit').click();
+  await button('Remove').click();
+  await save();
+  assert.equal(id(),undefined);
+  assert.equal(await print.count(),0);
+});
