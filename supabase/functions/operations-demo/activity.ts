@@ -66,6 +66,8 @@ export function describeChange(change: DemoChange, before: WorkspaceState, after
           space.physical?.map(u => u.name + (u.archived ? ' (archived)' : '')).join(', ')),
         ...difference('Guests', old?.occupancy, space.occupancy), ...difference('Rates', rates(old), rates(space)),
         ...difference('Category', old && category(before, old), category(after, space)),
+        ...(space.website && JSON.stringify(old?.website) !== JSON.stringify(space.website)
+          ? [space.website.published ? 'Website listing · Published' : 'Website listing · Private'] : []),
         ...difference('Cleaning minutes', old?.cleaning, space.cleaning),
         ...((old?.photoIds ?? []).join() !== (space.photoIds ?? []).join() ? [
           'Photos · ' + (old?.photoIds?.length ?? 0) + ' → ' + (space.photoIds?.length ?? 0) +

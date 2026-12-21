@@ -6,6 +6,9 @@ import { useStore } from 'zustand';
 import { useReservationPreview } from '../../../features/reservations/reservation-preview';
 
 import { BookingDatePicker } from '../../../features/reservations/booking-date-picker';
+import { TextArea } from '@heroui/react/textarea';
+import { TextField } from '@heroui/react/textfield';
+import { listingFor } from '../../../../../../supabase/functions/_shared/demo/guest-catalog';
 import { Checkbox } from '@heroui/react/checkbox';
 import { Label } from '@heroui/react/label';
 import { addDays, inventoryNames, activeUnits, freeUnits, blockStart, blockEnd, unitName, localMinute, formatArrivalTime, formatDate, type RoomBlock } from '../../../features/reservations/preview-data';
@@ -101,7 +104,10 @@ function SpaceEditor({ rooms, room, reservations, today, policy, close, save }: 
 }) {
   const steps = useSteps(!!room);
   const gallery = useSpacePhotos(room?.photoIds);
-  const { draft: d, update, form } = useDraft({ ...spaceDraft(policy, room), categoryName: '', facility: false,
+  const listing = listingFor(room);
+  const { draft: d, update, form } = useDraft({
+    ...listing, features: listing.features.join('\n'),
+    ...spaceDraft(policy, room), categoryName: '', facility: false,
     unitsList: (room?.physical ?? []) as { id?: string; name: string; archived?: boolean }[],
   });
   const count = Math.min(999, Math.max(0, Math.floor(+d.units || 0)));
@@ -126,7 +132,13 @@ function SpaceEditor({ rooms, room, reservations, today, policy, close, save }: 
     return { kind, price, hours: Number(rate.hours) };
   });
 
+  const published = !category.facility && overnight && d.published;
+  const features = [...new Set(d.features.split('\n').map(value => value.trim()).filter(Boolean))];
   const values = {
+    website: {
+      published, typeLabel: d.typeLabel?.trim(), description: d.description.trim(), heading: d.heading.trim(), story: d.story.trim(), features,
+      captions: Object.fromEntries(gallery.ids.map(id => [id, d.captions[id]?.trim() ?? ''])),
+    },
     category: d.category, name: room && d.name.trim() === compactAccommodationName(room.name) ? room.name : d.name.trim(),
     capacity: Number(d.units), occupancy: Number(d.occupancy), rates, cleaning,
     customHours: overnight && d.customHours, customCleaning: d.customCleaning,
@@ -146,6 +158,8 @@ function SpaceEditor({ rooms, room, reservations, today, policy, close, save }: 
         if (!label || used.has(label)) return 'Give each unit a unique name or number.';
         used.add(label);
       }
+      if (published && !d.description.trim()) return 'Enter a description before publishing this space.';
+      if (features.length > 24 || features.some(value => value.length > 80)) return 'Enter up to 24 features, each up to 80 characters.';
       if (gallery.problem) return gallery.problem;
       const name = d.name.trim().replace(/\s+/g, ' ').toLowerCase();
       if (!name) return 'Enter a space name.';
@@ -201,6 +215,28 @@ function SpaceEditor({ rooms, room, reservations, today, policy, close, save }: 
       {room?.physical && <Button type="button" variant="outline" isDisabled={count >= 999}
         onPress={() => editUnits([...physical, { name: inventoryNames(d.name, physical.length + 1).at(-1)! }])}>Add unit</Button>}
       <PhotoEditor gallery={gallery} />
+      {!category.facility && <div className={s.group}>
+        <h3>Website listing</h3>
+        <Toggle label="Publish on website" value={d.published} set={published => update({ published })} />
+        <p className={s.note}>An overnight rate and a description are required. Guests see the space name, category, photos and details on the accommodation and booking pages.</p>
+        <Field label="Website type" value={d.typeLabel ?? ''} maxLength={48} placeholder={category.name || 'Use space category'}
+          set={typeLabel => update({ typeLabel })} />
+        <TextField value={d.description} onChange={description => update({ description })}>
+          <Label>Short description</Label>
+          <TextArea rows={3} maxLength={600} placeholder="Describe the space guests will stay in." />
+        </TextField>
+        <TextField value={d.features} onChange={features => update({ features })}>
+          <Label>Features and amenities</Label>
+          <TextArea rows={3} maxLength={1944} placeholder="One feature per line" />
+        </TextField>
+        <Field label="Detail heading" maxLength={100} value={d.heading} set={heading => update({ heading })} />
+        <TextField value={d.story} onChange={story => update({ story })}>
+          <Label>Full description</Label>
+          <TextArea rows={5} maxLength={3000} placeholder="Add more detail about the layout, views or sleeping arrangements." />
+        </TextField>
+        {gallery.ids.map((id, index) => <Field key={id} label={'Photo ' + (index + 1) + ' caption'}
+          value={d.captions[id] ?? ''} maxLength={140} set={value => update({ captions: { ...d.captions, [id]: value } })} />)}
+      </div>}
     </>}
     {steps.step === 1 && <>
       <h3>Rates</h3>
@@ -242,7 +278,10 @@ function SpaceEditor({ rooms, room, reservations, today, policy, close, save }: 
         : <p className={s.note}>Resort default · {cleaning} minutes after each stay</p>}
     </>}
     {steps.step === 3 && <Review edit={steps.edit} sections={[
-      ['Space details', <>{d.name + ' · ' + category.name + ' · ' + d.units + ' × ' + d.occupancy + ' guests'}<p>{physical.filter(u => !u.archived).map(u => u.name).join(' · ')}</p><PhotoReview photos={gallery.photos} /></>],
+      ['Space details', <>{d.name + ' · ' + category.name + ' · ' + d.units + ' × ' + d.occupancy + ' guests'}<p>{physical.filter(u => !u.archived).map(u => u.name).join(' · ')}</p><PhotoReview photos={gallery.photos} />
+        {!category.facility && <><p>Website · {published ? 'Published' : 'Private'}</p>
+          {published && <><p>{d.description}</p><p>{features.join(' · ')}</p><p>{d.heading}</p><p className="whitespace-pre-line">{d.story}</p></>}
+        </>}</>],
       ['Rates', rates.map(rate => <p key={rate.kind}>{rateLabels[rate.kind]} · {formatMoney(rate.price)}
         {rate.kind === 'day' && ' · ' + clockTime(rate.start) + ' – ' + clockTime(rate.end)}
         {'hours' in rate && (rate.kind === 'hourly' ? ' / hour · Minimum ' : ' · ') + rate.hours + ' h'}</p>)],

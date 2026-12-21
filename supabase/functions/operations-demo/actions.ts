@@ -1,5 +1,5 @@
 import { activeRequest, eligible, recordRequest, reviewRequest } from '../_shared/demo/requests.ts';
-import { catalogProblem, lateCancellation, defaultTerms, validatePricing, activeUnits, activeBooking, blockStart, blockEnd, commitments, freeUnits, inventoryNames, localMinute, moveBooking, suggestMove, begins, ends } from '../_shared/demo/preview-data.ts';
+import { ratesFor, catalogProblem, lateCancellation, defaultTerms, validatePricing, activeUnits, activeBooking, blockStart, blockEnd, commitments, freeUnits, inventoryNames, localMinute, moveBooking, suggestMove, begins, ends } from '../_shared/demo/preview-data.ts';
 import { bookingCancellation, bookingUpdate, makeConfirmation, confirmationError } from '../_shared/demo/communications.ts';
 import { sameContact, hasPaymentReference, refundableAmount, formatMoney } from '../_shared/demo/preview-data.ts';
 import type { DemoChange } from '../_shared/demo/commands.ts';
@@ -60,6 +60,13 @@ function editRoom(store: Workspace, change: RoomChange) {
     const updated = applyPolicy({ ...room, ...(change.photoIds ? { photoIds: change.photoIds } : {}), customHours: change.customHours, customCleaning: change.customCleaning,
       minimumNights: change.minimumNights ?? 1, category: selected.id, facility: selected.facility, id: room?.id ?? crypto.randomUUID(), name, capacity, occupancy,
       rates, cleaning: change.cleaning ?? 0, nightlyPrice: rates ? rates.find(rate => rate.kind === 'overnight')?.price ?? 0 : nightlyPrice }, store.getState().policy);
+    if (change.website) {
+      if (change.website.published && (selected.facility || !ratesFor(updated).some(rate => rate.kind === 'overnight')))
+        return 'Only overnight accommodations can appear on the website.';
+      if (change.website.published && !change.website.description.trim()) return 'Enter a website description.';
+      updated.website = { ...change.website, captions: Object.fromEntries(
+        Object.entries(change.website.captions).filter(([id]) => updated.photoIds?.includes(id))) };
+    }
     if (capacity > 999) return 'Use up to 999 units.';
     const previous = room?.physical ?? [];
     if (previous.length && !change.physical && capacity < room!.capacity) return 'Manage individual units to change capacity.';

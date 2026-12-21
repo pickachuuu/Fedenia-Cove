@@ -41,6 +41,11 @@ for (const [engine, width] of [[chromium, 1440], [webkit, 375]]) {
       assert.ok(Math.max(...photoDimensions(bytes)) <= photoSizes[size]);
       assert.equal(files[size].type,'image/webp');
     }
+    await page.getByText('Publish on website',{exact:true}).click();
+    await page.getByLabel('Short description').fill('Quiet room overlooking the garden.');
+    await page.getByLabel('Features and amenities').fill('Wi-Fi\nGarden patio');
+    await page.getByLabel('Full description').fill('A separate lounge opens onto the terrace.');
+    await page.getByLabel('Photo 1 caption').fill('Garden at sunrise');
     await button('Set cover').click();
     await save();
     assert.deepEqual(state.store.getState().rooms[0].photoIds, [...state.photos.keys()].reverse());
@@ -65,6 +70,9 @@ for (const [engine, width] of [[chromium, 1440], [webkit, 375]]) {
     await page.keyboard.press('Escape');
     await page.getByRole('dialog').waitFor({state:'hidden'});
     await edit();
+    assert.equal(await page.getByLabel('Photo 2 caption').inputValue(), 'Garden at sunrise');
+    assert.equal(await page.getByLabel('Features and amenities').inputValue(), 'Wi-Fi\nGarden patio');
+    assert.equal(state.store.getState().rooms[0].website.published,true);
     await button('Move photo 1 down').click();
     await button('Remove').click();
     await save();

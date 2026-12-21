@@ -227,3 +227,40 @@ test('website guest link, request review, revised acceptance, cancellation and p
   await pool.query("update operations_demo.reservations set record=jsonb_set(record,'{guest,email}',to_jsonb('new@example.test'::text)) where property_id=$1",[property]);
   await run('view',{},409);
 });
+
+test('Spaces admin publishes, renames and withdraws an overnight listing without leaking draft data', async t => {
+  const {origin, pool, property, user} = await systemFixture(t);
+  await pool.query("update staff_memberships set role='resort_admin' where property_id=$1 and user_id=$2", [property, user]);
+  const url = origin + '/functions/v1/operations-demo';
+  const arrival = addDays(today('Asia/Manila').toString(),10);
+  const dates = new URLSearchParams({arrival, departure:addDays(arrival, 1)});
+  const list = async () => (await request(origin+'/functions/v1/guest-availability?'+dates,200)).options;
+  let {snapshot} = await request(url,200,{kind:'load'});
+  const change = {kind:'room', name:'Test hideaway', category:'room', capacity:1, occupancy:3, nightlyPrice:300000,
+    website:{published:false, description:'By the water', heading:'Private terrace', story:'A shaded table.',
+      features:['Hammock'], captions:{}}};
+  async function save() {
+    ({snapshot} = await request(url,200,{version:snapshot.version,change}));
+  }
+  await save();
+  assert.doesNotMatch(JSON.stringify(await list()), /Test hideaway|By the water/);
+  const saved = snapshot.rooms.find(r => r.name === change.name);
+  change.id = saved.id;
+  change.rates = saved.rates;
+  change.website.published = true;
+  await save();
+  const published = (await list()).find(r => r.name === change.name);
+  assert.equal(published.listing.description,change.website.description);
+  assert.deepEqual(published.listing.features,['Hammock']);
+  assert.equal(published.sleeps,3);
+  assert.equal(published.physical,undefined);
+  change.name = 'New hideaway';
+  change.website.description = 'Views of the garden';
+  await save();
+  const renamed = (await list()).find(r => r.id === published.id);
+  assert.equal(renamed.name,change.name);
+  assert.equal(renamed.listing.description,change.website.description);
+  change.website.published = false;
+  await save();
+  assert.ok(!(await list()).some(r => r.id === published.id));
+});
