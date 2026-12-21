@@ -28,7 +28,7 @@ export default function demoCheckout() {
           req.setEncoding('utf8');
           for await (const chunk of req) {
             body += chunk;
-            if (body.length > 8192) return fail(413);
+            if (body.length > 512 * 1024) return fail(413);
           }
           const upstream = await fetch(env.PUBLIC_SUPABASE_URL + '/functions/v1/guest-checkout', {
             method:'POST', headers:{'Content-Type':'application/json','X-Demo-Key':env.DEMO_CHECKOUT_KEY},

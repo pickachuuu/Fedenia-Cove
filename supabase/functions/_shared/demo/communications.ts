@@ -1,3 +1,4 @@
+import { termsText } from './rates.ts';
 import type { TemplateKind } from './email-templates.ts';
 import { z } from 'zod';
 import {
@@ -71,6 +72,9 @@ export function confirmationContent(reservation: Reservation, changes?: string[]
         `Paid: ${formatMoney(paid)}`,
         paid > total ? `Overpayment: ${formatMoney(paid - total)}` : `Balance: ${formatMoney(total - paid)}`,
       ].join('\n'),
+      ...(reservation.adjustments ?? []).map(item=>item.label+' · '+formatMoney(item.total)),
+      ...(reservation.source==='website' ? ['Manage Booking on the resort website using your booking reference and email.'] : []),
+      ...(reservation.terms ? [termsText(reservation.terms, reservation.wholeResort)] : []),
       'Thank you for choosing Fedenia Cove.',
     ].join('\n\n'),
   };

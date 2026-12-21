@@ -128,6 +128,8 @@ export function bookingEmailHtml(message: Content, mode: 'email' | 'preview' = '
   const paragraphs = blocks.map((text, index) => {
     if (index === 2 && stay) return stay;
     if (index === 3 && payment) return stay ? '' : payment;
+    if (/^https?:\/\/[^\s]+\/manage-booking\/#[-a-f0-9]+$/.test(text))
+      return '<p><a href="'+escapeHtml(text)+'">Open my booking</a></p>';
     const rows = escapeHtml(text).replace(/\n/g, '<br>');
     return '<p style="margin:0 0 16px;overflow-wrap:anywhere">' + rows + '</p>';
   }).join('');

@@ -1,3 +1,5 @@
+import { management, manage, digest } from './manage.ts';
+import { sendTestConfirmation, configuredMailbox } from '../_shared/demo/resend.ts';
 import { emailMedia } from '../_shared/demo/email-media.ts';
 import { commitWithConfirmation } from '../_shared/demo/resend.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
@@ -15,24 +17,53 @@ Deno.serve(async req => {
   if (!key || req.method !== 'POST' || supplied.length !== bytes.encode(key).length ||
     !timingSafeEqual(supplied,bytes.encode(key))) return reply({error:'Demo access required.'},403);
   try {
-    const input = command.safeParse(await req.json().catch(() => null));
-    if (!input.success) return reply({error:'Check the guest details, dates and rooms.'},400);
+    const body = await req.json().catch(() => null);
+    const input = command.safeParse(body);
+    const guest = management.safeParse(body);
+    if (!input.success && !guest.success) return reply({error:'Check the guest details, dates and rooms.'},400);
     const property = Deno.env.get('OPERATIONS_PROPERTY_ID');
     const secret = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}').default ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
     if (!property || !secret) return unavailable();
     const admin = createClient(Deno.env.get('SUPABASE_URL')!,secret,{auth:{persistSession:false,autoRefreshToken:false}});
     const ids = {p_property_id:property,p_actor_id:'00000000-0000-4000-8000-000000000001'};
+    const action=guest.data;
+    if (action?.action==='lookup' || action?.action==='redeem') {
+      const session=crypto.randomUUID();
+      const issue=action.action==='lookup';
+      const token=issue ? crypto.randomUUID() : action.token;
+      const {data:reference,error}=await admin.rpc('demo_guest_access',{p_property_id:property,p_digest:await digest(token),
+        ...(issue ? {p_action:'issue',p_reference:action.reference,p_email:action.email} : {p_action:'redeem',p_session:await digest(session)})});
+      if (error) return unavailable();
+      if (!issue) return reference ? reply({session}) : reply({error:'This link expired or was already used.'},409);
+      const mailbox=configuredMailbox(Deno.env.get('BOOKING_TEST_RECIPIENT'));
+      if (reference && mailbox) {
+        const origin=Deno.env.get('DEMO_WEBSITE_ORIGIN') ?? 'http://localhost:4321';
+        const message={id:crypto.randomUUID(),guestId:'access',reference,actor:'Website',at:new Date().toISOString(),
+          status:'pending' as const,origin:'automatic' as const,recipient:mailbox,testRecipient:mailbox,
+          subject:'Manage your booking',body:'Open your reservation within 15 minutes. This link works once.\n\n'+new URL('/manage-booking/#'+token,origin).href};
+        const delivery=sendTestConfirmation(message,Deno.env.get('RESEND_BOOKINGS_API_KEY'),mailbox);
+        const runtime=(globalThis as {EdgeRuntime?:{waitUntil(p:Promise<unknown>):void}}).EdgeRuntime;
+        if (runtime) runtime.waitUntil(delivery);
+        else await delivery;
+      }
+      return reply({sent:true});
+    }
     for (let attempt=0;attempt<3;attempt++) {
       const {data,error} = await admin.rpc('read_operations_demo',ids);
       if (!data || error) return unavailable();
-      const change = await checkout(input.data,data,today('Asia/Manila').toString());
+      const day=today('Asia/Manila').toString();
+      const access=action && 'token' in action ? await admin.rpc('demo_guest_access',{
+        p_property_id:property,p_action:'read',p_digest:await digest(action.token)}) : undefined;
+      if (access?.error) return unavailable();
+      const change=action ? manage(action,data,day,access?.data) : await checkout(input.data!,data,day);
+
       if ('error' in change) return reply(change,409);
-      if (!('changes' in change)) return reply(change.result);
+      if (!('changes' in change) || !change.changes) return reply(change.result);
       const { committed } = await commitWithConfirmation(change.changes.communications[0],
         Deno.env.get('RESEND_BOOKINGS_API_KEY'), Deno.env.get('BOOKING_TEST_RECIPIENT'),
         async () => {
           const saved = await admin.rpc('save_operations_demo',{...ids,p_version:data.version,
-            p_action:'website-checkout',p_changes:change.changes});
+            p_action:action?'guest-request':'website-checkout',p_changes:change.changes});
           if (saved.error) throw saved.error;
           return saved.data === true;
         },
