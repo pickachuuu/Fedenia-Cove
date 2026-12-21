@@ -76,22 +76,32 @@ const passes = [
       const url = new URL(link.href, location.href);
       const from = pathOf(location);
       const to = pathOf(url);
-      if (url.origin !== location.origin || from === to ||
+      const samePage = from === to && url.search === location.search;
+      // Activities and dining are sections of the home page, so no new document runs reveal().
+      const section = samePage && to === '' && ['#activities', '#dining'].includes(url.hash)
+        ? document.getElementById(url.hash.slice(1)) : null;
+      if (url.origin !== location.origin || (samePage && !section) ||
           (from === '/accommodation' && isRoom(to)) ||
           (isRoom(from) && to === '/accommodation')) return;
 
       // Only listing ↔ room links use the browser's shared photo transition.
       if (from === '/accommodation' || isRoom(from)) document.head.append(nativeOptOut);
-      if (motion.matches || /^\/(?:book|manage-booking)(?:\/|$)/.test(to)) return;
+      if (motion.matches) return;
 
       if (ink.dataset.phase === 'out') { event.preventDefault(); return; }
       try {
-        sessionStorage.setItem(key, JSON.stringify({ path: to, time: Date.now() }));
+        if (!section) sessionStorage.setItem(key, JSON.stringify({ path: to, time: Date.now() }));
       } catch { return; }
       event.preventDefault();
       ink.dataset.phase = 'out';
       const animation = ink.getAnimations({ subtree: true }).find(a => a.animationName === 'draw-ink');
       const navigate = () => {
+        if (section) {
+          location.hash = url.hash;
+          section.scrollIntoView({ behavior: 'instant' });
+          ink.dataset.phase = 'in';
+          return;
+        }
         // Restore interaction if navigation is cancelled by the browser.
         window.setTimeout(reset, 5000);
         location.assign(url.href);

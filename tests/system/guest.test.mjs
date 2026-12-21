@@ -70,6 +70,44 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
   await page.route('**/*', (route) =>
     [site, system.origin].includes(new URL(route.request().url()).origin) ? route.continue() : route.abort()
   );
+  await t.test('Services and Book Now share the ink transition on desktop and mobile', async () => {
+    const nav = await browser.newPage({ reducedMotion: 'no-preference' });
+    nav.setDefaultTimeout(8000);
+    try {
+      await nav.route('**/*', route => new URL(route.request().url()).origin === site ? route.continue() : route.abort());
+      await nav.addInitScript(() => {
+        document.addEventListener('animationstart', event => {
+          if (event.animationName === 'draw-ink' || event.animationName === 'clear-ink')
+            sessionStorage.setItem(event.animationName, 'started');
+        });
+      });
+      await nav.goto(site + '/');
+      async function follow(label, target) {
+        await nav.evaluate(() => sessionStorage.clear());
+        const menu = nav.locator('.menu-toggle');
+        if (await menu.isVisible()) await menu.click();
+        if (label !== 'Book Now') await nav.locator('.site-nav summary').click();
+        await nav.locator('.site-nav').getByRole('link', { name: label, exact: true }).click();
+        await nav.waitForURL(url => url.pathname.replace(/\/$/, '') + url.hash === target);
+        await nav.waitForFunction(() => sessionStorage.getItem('clear-ink') && !document.querySelector('.page-ink[data-phase]'));
+        assert.equal(await nav.evaluate(() => sessionStorage.getItem('draw-ink')), 'started');
+        assert.equal(await nav.evaluate(() => sessionStorage.getItem('fedenia-scribble')), null);
+      }
+      await follow('Manage Booking', '/manage-booking');
+      await follow('Book Now', '/book');
+      await nav.setViewportSize({width:390,height:844});
+      await follow('Activities', '#activities');
+      await follow('Dining & Bar', '#dining');
+      assert.ok(await nav.locator('#dining').evaluate(el => Math.abs(el.getBoundingClientRect().top) < innerHeight));
+      await nav.emulateMedia({ reducedMotion: 'reduce' });
+      await nav.evaluate(() => sessionStorage.clear());
+      await nav.locator('.menu-toggle').click();
+      await nav.locator('.site-nav .booking-cta').click();
+      await nav.waitForURL(url => url.pathname.replace(/\/$/, '') === '/book');
+      assert.equal(await nav.evaluate(() => sessionStorage.getItem('draw-ink')), null);
+      assert.equal(await nav.locator('.page-ink[data-phase]').count(), 0);
+    } finally { await nav.close(); }
+  });
   const press = (name) => page.getByRole('button', { name }).first().click();
   await page.route(system.origin+'/functions/v1/guest-availability*',route=>route.abort(),{times:1});
   await page.goto(site + '/accommodation/');
@@ -127,7 +165,9 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
   await page.goto(site + '/book/');
   await page.getByText(website.description).waitFor();
   await press('Add to stay, Loft');
-  await page.getByLabel(/Breakfast/).fill('1');
+  const addBreakfast = page.getByRole('button', { name: 'Add one Breakfast' });
+  if (await addBreakfast.isVisible()) await addBreakfast.click();
+  else await page.getByLabel(/Breakfast/).fill('1');
   await page.getByText('Extra guests', { exact: false }).first().waitFor();
   await press('Continue to booking');
   await page.getByLabel('Full name').fill('Demo Guest');

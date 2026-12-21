@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "@heroui/styles";
 
-/* Booking navigation stays immediate, including links from the room tours. */
+/* The shared ink animation handles booking links, including links from room tours. */
 @view-transition { navigation: none; }
 
 :root {

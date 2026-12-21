@@ -31,7 +31,7 @@ const heading = booking ? title : 'heading' in Astro.props ? Astro.props.heading
     <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f%5B%5D=zodiak%40400&amp;display=swap" />
   </head>
   <body>
-    {!booking && <PageTransition />}
+    <PageTransition />
     <a class="skip-link" href="#main-content">Skip to content</a>
     <SiteHeader overlay={variant === 'home'} />
     {heading && (
