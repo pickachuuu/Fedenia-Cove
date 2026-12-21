@@ -1,6 +1,8 @@
+import { selectionSchema } from '../_shared/demo/commands.ts';
+import { retainRedemption } from '../_shared/demo/commerce.ts';
 import { z } from 'zod';
 import { guestCatalog } from '../_shared/demo/guest-catalog.ts';
-import { assignLines, quoteStay, ratesFor, readDate, type Reservation, type AccommodationType, type GuestProfile } from '../_shared/demo/preview-data.ts';
+import { type ResortPolicy, assignLines, quoteStay, ratesFor, readDate, type Reservation, type AccommodationType, type GuestProfile } from '../_shared/demo/preview-data.ts';
 import { reservationNotification } from '../_shared/demo/reservation-notifications.ts';
 import { makeConfirmation } from '../_shared/demo/communications.ts';
 
@@ -13,11 +15,11 @@ const guest = z.strictObject({
   phone: z.string().trim().regex(/^\+?[\d ()-]{7,24}$/).refine(s => s.replace(/\D/g, '').length >= 7),
 });
 export const command = z.discriminatedUnion('action', [
-  z.strictObject({ action: z.literal('hold'), token, guest, accepted: z.literal(true),
+  z.strictObject({ action: z.literal('hold'), token, version: amount.optional(), guest, accepted: z.literal(true),
     arrival: z.string().refine(readDate), departure: z.string().refine(readDate), partySize: amount,
     lines: z.array(z.strictObject({ id: z.string().max(80), quantity: amount.max(999), nightly: amount,
       start: z.int(), end: z.int() })).min(1).max(guestCatalog.size),
-    total: amount, deposit: amount,
+    selection:selectionSchema.optional(), total:z.int().nonnegative(), deposit:z.int().nonnegative(),
   }),
   z.strictObject({ action: z.literal('pay'), token, amount, currency: z.literal('PHP'),
     plan: z.enum(['deposit','full']), outcome: z.enum(['success','declined']) }),
@@ -25,7 +27,7 @@ export const command = z.discriminatedUnion('action', [
 ]);
 
 type Request = z.infer<typeof command>;
-type State = { rooms: AccommodationType[]; reservations: Reservation[] };
+type State = { policy?: ResortPolicy; rooms: AccommodationType[]; reservations: Reservation[] };
 const conflict = { error: 'The stay has changed. Return to the rooms and check the current price and availability.' };
 const expired = { error: 'This hold has ended. Please check availability again.' };
 
@@ -41,6 +43,7 @@ function receipt(r: Reservation) {
 }
 
 function changes(r: Reservation, action: string, profile?: GuestProfile) {
+  r = retainRedemption(r);
   const paid = r.status === 'confirmed';
   return { result:receipt(r), changes:{
     reservations:[r], guests:profile ? [profile] : [],
@@ -66,15 +69,15 @@ function createHold(input: Extract<Request,{action:'hold'}>, state: State, refer
   }
   const stay = { arrival:input.arrival, departure:input.departure, schedule:{kind:'overnight' as const,start,end} };
   const bookings = state.reservations.filter(r => !(r.status === 'pending' && r.holdUntil && Date.parse(r.holdUntil) <= now));
-  const quote = quoteStay(stay,input.partySize,quantities,bookings,undefined,undefined,state.rooms);
-  if ('error' in quote || quote.total !== input.total || quote.deposit !== input.deposit) return conflict;
+  const quote = quoteStay(stay,input.partySize,quantities,bookings,undefined,undefined,state.rooms,state.policy,today,input.selection);
+  if ('error' in quote || (input.version ?? 1) !== quote.terms?.version || quote.total !== input.total || quote.deposit !== input.deposit) return conflict;
   const units = assignLines(quote.units,stay,state.rooms,bookings,undefined,{},true);
   if (typeof units === 'string') return conflict;
   const at = new Date(now).toISOString();
   const guestId = crypto.randomUUID();
   const r: Reservation = { ...stay, ...quote, units, reference, guestId, guest:input.guest, partySize:input.partySize,
-    source:'website', status:'pending', holdUntil:new Date(now + 10 * 60_000).toISOString(), deposits:[],
-    activity:[{actor, at, message:'Website checkout started · 10-minute hold'}] };
+    source:'website', createdAt:at, status:quote.total ? 'pending' : 'confirmed', holdUntil:quote.total ? new Date(now + 10 * 60_000).toISOString() : undefined, deposits:[],
+    activity:[{actor, at, message:quote.total ? 'Website checkout started · 10-minute hold' : 'No payment required · Booking confirmed'}] };
   return changes(r,'Held rooms for website checkout',{ ...input.guest, id:guestId, actor, createdAt:at, updatedAt:at });
 }
 

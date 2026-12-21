@@ -1,6 +1,6 @@
 import { maxPhotos } from './photos.ts';
 import { z } from 'zod';
-import { readDate } from './preview-data.ts';
+import { cancellationReasons, readDate } from './preview-data.ts';
 import type { WorkspaceState } from './workspace.ts';
 
 const identifier = z.string().min(1).max(128);
@@ -14,9 +14,33 @@ const rate = z.union([
   z.object({ kind: z.enum(['overnight', 'day']), start: minute, end: minute, price: amount }),
   z.object({ kind: z.enum(['fixed', 'hourly']), hours, price: amount }),
 ]);
+const targets = {
+  name: text, enabled: z.boolean(), percent: z.int().min(-99).max(1000).refine(n => n !== 0),
+  rooms: z.array(identifier).max(999), kinds: z.array(z.enum(['overnight','day','fixed','hourly'])).max(4),
+};
+const rules = z.array(z.discriminatedUnion('scope', [
+  z.object({ ...targets, scope: z.literal('date'), date }),
+  z.object({ ...targets, scope: z.literal('season'), from: date, to: date }),
+  z.object({ ...targets, scope: z.literal('weekday'), days: z.array(z.int().min(0).max(6)).min(1).max(7) }),
+])).max(250);
+const terms = z.object({
+  version: amount, depositPercent: amount.max(100), cutoffHours: z.int().min(0).max(8760),
+  minAdvance: z.int().min(0).max(3650), maxAdvance: z.int().min(0).max(3650), maxNights: amount.max(365),
+});
 const noteBody = z.string().trim().min(1).max(2000);
 const move = z.object({ reference: identifier, lineId: identifier, target: identifier, reason: text });
+const targetsList = z.array(identifier).max(999);
+const money = z.int().nonnegative().max(10000000000);
+const catalog = z.object({
+  included:z.record(identifier,z.int().nonnegative()), fee:money,
+  addons:z.array(z.object({id:z.uuid(), name:text, description:z.string().max(500), enabled:z.boolean(),
+    amount:money,limit:amount.max(999),basis:z.enum(['booking','night','person','person-night']),rooms:targetsList})).max(100),
+  promotions:z.array(z.object({code:z.string().trim().toUpperCase().regex(/^[A-Z0-9_-]{1,32}$/),enabled:z.boolean(),
+    amount:amount.max(10000000000),percent:z.boolean(),rooms:targetsList,from:date,to:date,first:date,last:date,minimum:money,nights:amount.max(365),limit:amount})).max(250),
+});
+export const selectionSchema = z.object({ code:z.string().max(32).optional(), extras:z.record(z.uuid(),amount.max(999)).optional() });
 const draft = z.object({
+  selection: selectionSchema.optional(),
   guestId: identifier.optional(),
   separateGuest: z.boolean().optional(),
   note: noteBody.optional(),
@@ -45,6 +69,8 @@ const exclusive = z.object({
   day: z.object({ start: minute, end: minute, guests: z.int().positive(), price: amount }).optional(),
 });
 const change = z.discriminatedUnion('kind', [
+  z.object({ kind:z.literal('review'), reference:identifier, id:z.uuid(), requestType:z.enum(['modify','cancel']),
+    decision:z.enum(['approve','decline']), reason:z.string().trim().max(500) }),
   z.object({ kind: z.literal('guest-edit'), id: identifier, guest: draft.shape.guest }),
   z.object({ kind: z.literal('note'), body: noteBody, target: z.union([
     z.strictObject({ guestId: identifier }), z.strictObject({ reference: identifier }),
@@ -53,10 +79,11 @@ const change = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('create'), draft }),
   z.object({ kind: z.literal('edit'), reference: identifier, draft }),
   z.object({ kind: z.literal('assign'), move }),
+  z.object({ kind: z.literal('refund'), reference: identifier, payment }),
   z.object({ kind: z.literal('payment'), reference: identifier, payment }),
   z.object({ kind: z.enum(['check-in', 'check-out']), reference: identifier, payment: payment.optional() }),
-  z.object({ kind: z.enum(['undo-check-in', 'cancel', 'no-show']), reference: identifier }),
-  z.object({ kind: z.literal('policy'), policy: z.object({ exclusive: exclusive.optional(), start: minute, end: minute, cleaning: z.int().min(0).max(1440) }) }),
+  z.object({ kind: z.enum(['undo-check-in', 'cancel', 'no-show']), reference: identifier, cancellationReason: z.enum(cancellationReasons).optional() }),
+  z.object({ kind: z.literal('policy'), policy: z.object({ catalog:catalog.optional(), terms: terms.optional(), rules: rules.optional(), exclusive: exclusive.optional(), start: minute, end: minute, cleaning: z.int().min(0).max(1440) }) }),
   z.object({ kind: z.literal('category'), id: identifier.optional(), archived: z.boolean().optional(), ...categoryFields }),
   z.object({ kind: z.literal('room'),
     physical: z.array(z.object({ id: identifier.optional(), name: text, archived: z.boolean().optional() })).optional(),
