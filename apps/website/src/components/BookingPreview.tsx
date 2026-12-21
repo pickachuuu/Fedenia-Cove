@@ -1,3 +1,6 @@
+import { GuestExtras, guestAction } from './GuestExtras';
+import type { Selection as Extras } from '../../../../supabase/functions/_shared/demo/commerce';
+import type { Summary } from '../../../../supabase/functions/_shared/demo/requests';
 import MayaPreview from './MayaPreview';
 import { useEffect, useRef, useState } from 'react';
 import Checkout, { resumeCheckout, type Trip } from './Checkout';
@@ -6,7 +9,7 @@ import StaySearch from './StaySearch';
 import RoomGallery, { RoomPhoto } from './RoomGallery';
 import { useAvailability } from './useAvailability';
 import { time, money } from '../lib/room-details';
-import { addDays, validateSearch, depositPercent, manilaToday, quote, type Search, type Selection } from '../lib/booking-preview';
+import { addDays, validateSearch, manilaToday, quote, type Search, type Selection } from '../lib/booking-preview';
 
 const checkoutEnabled = import.meta.env.DEV && import.meta.env.DEV_CHECKOUT &&
   ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
@@ -66,6 +69,7 @@ function ChooseStay({ roomId, proceed }: { roomId?: string; proceed(trip: Trip):
 
   const { nights = 0, party, error } = validateSearch(search, today);
   const result = useAvailability(search.arrival, search.departure, !error);
+  const depositPercent = result.depositPercent ?? 50;
   const options = result.options ?? [];
   const capacity = options.reduce((sum, room) => sum + room.available * room.sleeps, 0);
   const limited = options.filter(room => requested[room.id] > room.available);
@@ -94,11 +98,33 @@ function ChooseStay({ roomId, proceed }: { roomId?: string; proceed(trip: Trip):
     return () => window.removeEventListener('pageshow', restoreStay);
   }, []);
 
-  const { lines, sleeps, total, deposit, balance } = quote(options, selection);
+  const base = quote(options,selection,depositPercent);
+  const {lines,sleeps}=base;
+  const [extras,setExtras]=useState<Extras>({});
+  const [priced,setPriced]=useState<{key:string;data?:Summary;error?:string}>();
+  const input={arrival:search.arrival,departure:search.departure,partySize:party,
+    quantities:Object.fromEntries(lines.map(l=>[l.id,l.quantity])),selection:extras};
+  const quoteKey=JSON.stringify([input,result.version,base.total]);
+  const requestPrice=checkoutEnabled && lines.length>0 && !!party && sleeps>=party;
+  useEffect(()=>{
+    if (!requestPrice) return;
+    let live=true;
+    const timer=setTimeout(()=>{
+      guestAction<Summary>({action:'price',input}).then(data=>{if(live)setPriced({key:quoteKey,data});})
+        .catch(e=>{if(live)setPriced({key:quoteKey,error:e.message});});
+    },250);
+    return ()=>{live=false;clearTimeout(timer);};
+  },[requestPrice,quoteKey]);
+  const pricedStay=requestPrice && priced?.key===quoteKey ? priced : undefined;
+  const included=lines.reduce((sum,l)=>sum+(l.included ?? l.sleeps)*l.quantity,0);
+  const fee=lines.length ? Math.max(0,(party ?? 0)-included)*(result.fee ?? 0)*(nights ?? 0) : 0;
+  const total=pricedStay?.data?.total ?? base.total+fee;
+  const deposit=pricedStay?.data?.deposit ?? Math.round(total*depositPercent/100);
+  const balance=total-deposit;
 
   const summary = useRef<HTMLElement>(null);
   const [viewingStay, setViewingStay] = useState(false);
-  const hasStay = total > 0;
+  const hasStay = lines.length>0;
   useEffect(() => {
     const card = summary.current;
     if (!card || !hasStay) return;
@@ -146,12 +172,12 @@ function ChooseStay({ roomId, proceed }: { roomId?: string; proceed(trip: Trip):
     </div>;
   }
 
-  const canContinue = !!party && sleeps >= party && hasStay;
+  const canContinue = !!pricedStay?.data && hasStay;
   function checkoutTrip(): Trip {
-    return { ...search, total, deposit,
+    return { ...search, total, deposit, selection:extras, adjustments:pricedStay?.data?.adjustments, version:pricedStay?.data?.version ?? result.version, terms: pricedStay?.data?.terms ?? result.terms, depositPercent,
       thumbnails: Object.fromEntries(lines.map(room => [room.id, room.photos[0]?.thumbnail])),
-      lines:lines.map(({ id,name,nightly,start,end,quantity,subtotal }) =>
-      ({ id,name,nightly,start,end,quantity,subtotal })) };
+      lines:lines.map(({ id,name,nightly,start,end,quantity,subtotal,prices }) =>
+      ({ id,name,nightly,start,end,quantity,subtotal,prices })) };
   }
 
   const loading = !error && !result.error && !result.options;
@@ -186,12 +212,12 @@ function ChooseStay({ roomId, proceed }: { roomId?: string; proceed(trip: Trip):
     {result.options && party && (!roomId || currentRoom) && <div className="layout">
       {currentRoom ? <div className="room-choice row">
         <span>{currentRoom.available} available · {nights < currentRoom.minimum ? currentRoom.minimum + ' nights minimum' :
-          money(currentRoom.nightly * nights) + ' for ' + nights + (nights === 1 ? ' night' : ' nights')}</span>
+          !currentRoom.available ? 'Unavailable' : money(currentRoom.stayPrice) + ' for ' + nights + (nights === 1 ? ' night' : ' nights')}</span>
         <div className="room-controls">{quantity(currentRoom)}</div>
       </div> : <section>
         <h2>Rooms &amp; villas</h2>
         {options.map((room, index) => {
-          const { id, name, sleeps, available, nightly } = room;
+          const { id, name, sleeps, available } = room;
           const href = `/book/${id}/`;
           return <article key={id}>
             <div className="room-media">
@@ -206,7 +232,7 @@ function ChooseStay({ roomId, proceed }: { roomId?: string; proceed(trip: Trip):
                 {room.minimum > 1 && ' · ' + room.minimum + ' nights minimum'}</p>
               <p>Up to {sleeps} guests · {available} available</p>
               <div className="row">
-                <span><b>{money(nightly)}</b> / night</span>
+                <span>{available ? <><b>{money(room.stayPrice)}</b> / stay</> : 'Unavailable'}</span>
                 <div className="room-controls">{quantity(room)}</div>
               </div>
             </div>
@@ -229,7 +255,7 @@ function ChooseStay({ roomId, proceed }: { roomId?: string; proceed(trip: Trip):
             <div className="stay-item" key={line.id}>
               <a href={`/book/${line.id}/`}>
                 {line.photos[0] && <img key={line.photos[0].thumbnail} loading="lazy" src={line.photos[0].thumbnail} alt="" onError={event => { event.currentTarget.hidden = true; }} />}
-                <span>{line.name}<small>{money(line.nightly)} per night</small></span>
+                <span>{line.name}{line.prices?.map(night => <small key={night.date}>{shortDate(night.date)} · {money(night.price)}{night.percent !== 0 && ' (' + (night.percent > 0 ? '+' : '') + night.percent + '%)'}</small>)}</span>
               </a>
               <div className="row">
                 <div className="room-controls">{quantity(options.find(room => room.id === line.id)!)}</div>
@@ -241,10 +267,16 @@ function ChooseStay({ roomId, proceed }: { roomId?: string; proceed(trip: Trip):
             Sleeps up to {sleeps} guests{sleeps < party && ' · Add more rooms for your group.'}
           </p>}
         </div>
+        {checkoutEnabled && hasStay && <GuestExtras addons={result.addons ?? []} rooms={lines.map(l=>l.id)} value={extras} set={setExtras}/>}
         <div className="folio-slip">
+          {requestPrice && !pricedStay && <p role="status">Checking price…</p>}
+          {pricedStay?.error && <p className="warning" role="alert">{pricedStay.error}</p>}
+          {pricedStay?.data?.adjustments?.map((a,i)=><p className="row" key={i}>{a.label}<b>{money(a.total)}</b></p>)}
+          {!pricedStay?.data && !!fee && <p className="row">Extra guests <b>{money(fee)}</b></p>}
           <p className="row total" aria-live="polite" aria-atomic="true">Stay total <span>{money(total)}</span></p>
           <p className="row">Deposit due now ({depositPercent}%) <b>{money(deposit)}</b></p>
           <p className="row">Balance on arrival <span>{money(balance)}</span></p>
+          {result.terms && <p>{pricedStay?.data?.terms ?? result.terms}</p>}
           {checkoutEnabled && <button type="button" className="checkout-primary" disabled={!canContinue}
             onClick={() => proceed(checkoutTrip())}>Continue to booking <span aria-hidden="true">→</span></button>}
           {checkoutEnabled && canContinue && <MayaPreview trip={checkoutTrip()} amount={deposit} />}
@@ -272,7 +304,7 @@ function ChooseStay({ roomId, proceed }: { roomId?: string; proceed(trip: Trip):
     </div>
     <section className="room-booking">
       <h2>Plan your stay</h2>
-      {currentRoom && <p><b>{money(currentRoom.nightly)}</b> / night · Up to {currentRoom.sleeps} guests</p>}
+      {currentRoom && <p>{currentRoom.available > 0 && <><b>{money(currentRoom.stayPrice)}</b> / stay · </>} Up to {currentRoom.sleeps} guests</p>}
       {booking}
       {options.length > 1 && <h3>Other stays</h3>}
       {options.filter(other => other.id !== roomId).map(other => (

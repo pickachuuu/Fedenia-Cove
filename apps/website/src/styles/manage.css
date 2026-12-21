@@ -1,0 +1,83 @@
+.manage-booking {
+  max-width: 46rem;
+  margin: 2.5rem auto 6rem;
+  display: grid;
+  gap: 1.5rem;
+  overflow-wrap: anywhere;
+}
+.manage-booking section {
+  border-top: 1px solid var(--line);
+  padding-top: 1.25rem;
+  display: grid;
+  gap: 0.75rem;
+}
+.manage-booking h2 {
+  font:
+    normal 1.65rem Georgia,
+    serif;
+  margin: 0;
+}
+.manage-booking p {
+  margin: 0;
+}
+.guest-fields {
+  display: grid;
+  gap: 0.85rem;
+  margin-block: 1rem;
+}
+.guest-fields label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.925rem;
+  font-weight: 500;
+}
+.guest-fields input,
+.guest-fields textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 0.65rem;
+  border: 1px solid #a5b9ce;
+  color: #102c48;
+  background: white;
+  font-size: 1rem;
+}
+.manage-booking .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.manage-booking button,
+.guest-fields button {
+  background: var(--blue);
+  color: white;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--blue);
+  cursor: pointer;
+}
+.manage-booking button.secondary {
+  background: white;
+  color: var(--blue);
+}
+.manage-booking button:hover,
+.guest-fields button:hover {
+  background: #0b447e;
+  color: white;
+}
+.manage-booking button:disabled {
+  opacity: 0.55;
+}
+.manage-booking small,
+.guest-fields small {
+  display: block;
+  color: #425a70;
+}
+.manage-booking .pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: 0.75rem;
+}
+.manage-booking .amount {
+  color: var(--blue);
+  font-size: 1.25rem;
+  font-weight: 600;
+}

@@ -1,7 +1,7 @@
-export const depositPercent = 50;
+export type NightPrice = { date: string; price: number; percent: number };
 export type Photo = { card: string; thumbnail: string; gallery: string };
 export type Room = {
-  id: string; name: string; photos: Photo[]; nightly: number; sleeps: number;
+  included?:number; prices?: NightPrice[]; id: string; name: string; photos: Photo[]; nightly: number; sleeps: number;
   start: number; end: number; minimum: number; available: number; stayPrice: number;
 };
 
@@ -32,12 +32,12 @@ export function validateSearch({ arrival, departure, guests }: Search, today: st
   return { nights, party };
 }
 
-export function quote(options: Room[], selection: Selection) {
+export function quote(options: Room[], selection: Selection, depositPercent = 50) {
   const lines = options.filter(room => selection[room.id]).map(room => ({
     ...room, quantity: selection[room.id], subtotal: selection[room.id] * room.stayPrice,
   }));
   const sleeps = lines.reduce((sum, line) => sum + line.quantity * line.sleeps, 0);
   const total = lines.reduce((sum, line) => sum + line.subtotal, 0);
-  const deposit = Math.round(total * depositPercent / 100);
+  const deposit = total ? Math.max(1, Math.round(total * depositPercent / 100)) : 0;
   return { lines, sleeps, total, deposit, balance: total - deposit };
 }

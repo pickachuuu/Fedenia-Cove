@@ -15,7 +15,7 @@ const room = {
 const stay = { ...dates, status:'confirmed', reference:'Private booking', guest:{name:'Private guest'},
   units:[{ type:id, assignment:{unitId:'one'} }] };
 const read = (rooms, reservations = []) =>
-  guestAvailability({rooms, reservations}, dates, 'https://local.test');
+  guestAvailability({rooms, reservations}, dates, 'https://local.test', Date.parse(today));
 
 test('validate dates on both sides and reject property overrides and invalid parties', () => {
   for (const arrival of ['', '2027-05-31', '2027-06-31', dates.departure, '2027-07-02']) {
@@ -33,8 +33,11 @@ test('only listed overnight spaces and attached photos reach guests', () => {
   const image = {card:url+'card',thumbnail:url+'thumbnail',gallery:url+'gallery'};
   const response = read([room, {...room,id:'draft',photoIds:['hidden']}, {...room,id:otherId,facility:true}],
     [stay]);
-  assert.deepEqual(response, {options:[{id:slug,name:'Cottage',sleeps:2,nightly:500000,minimum:1,
-    start:840,end:720,available:1,stayPrice:1000000,photos:[image]}]});
+  assert.match(response.terms, /48 hours/);
+  assert.equal(response.depositPercent, 50);
+  assert.deepEqual(response.options, [{id:slug,name:'Cottage',sleeps:2,included:2,nightly:500000,minimum:1,
+    start:840,end:720,available:1,stayPrice:1000000,photos:[image],
+    prices:['2027-06-12','2027-06-13'].map(date => ({date,price:500000,percent:0}))}]);
 });
 
 test('require continuous availability through checkout, include timed blocks and ignore expired holds', () => {

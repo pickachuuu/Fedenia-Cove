@@ -1,7 +1,8 @@
+import type { Addon } from '../../../../supabase/functions/_shared/demo/commerce';
 import { useEffect, useState } from 'react';
 import type { Room } from '../lib/booking-preview';
 
-type ResponseState = { dates: string; options?: Room[]; error?: string };
+type ResponseState = { addons?:Addon[]; fee?:number; version?: number; terms?: string; depositPercent?: number; dates: string; options?: Room[]; error?: string };
 
 export function useAvailability(arrival: string, departure: string, valid: boolean) {
   const dates = valid ? new URLSearchParams({ arrival, departure }).toString() : '';
@@ -25,9 +26,9 @@ export function useAvailability(arrival: string, departure: string, valid: boole
         const response = await fetch(url + '/functions/v1/guest-availability?' + dates,
           { headers: { apikey }, signal: request.signal, cache: 'no-store' });
         if (!response.ok) throw Error('Unavailable');
-        const { options } = await response.json();
+        const { options, addons, fee, restriction, terms, version, depositPercent } = await response.json();
         if (!Array.isArray(options)) throw Error('Invalid availability');
-        if (controller === request) setResult({ dates, options });
+        if (controller === request) setResult(restriction ? { dates, error: restriction } : { dates, options, addons, fee, terms, version, depositPercent });
       } catch {
         if (controller === request) setResult({ dates, error: 'We couldn’t check availability. Please try again.' });
       } finally {
