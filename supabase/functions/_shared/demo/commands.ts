@@ -87,6 +87,12 @@ const change = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('category'), id: identifier.optional(), archived: z.boolean().optional(), ...categoryFields }),
   z.object({ kind: z.literal('room'),
     physical: z.array(z.object({ id: identifier.optional(), name: text, archived: z.boolean().optional() })).optional(),
+    website: z.object({
+      published: z.boolean(), typeLabel: z.string().trim().max(48).optional(), description: z.string().trim().max(600),
+      heading: z.string().trim().max(100), story: z.string().trim().max(3000),
+      features: z.array(z.string().trim().min(1).max(80)).max(24),
+      captions: z.record(z.uuid(), z.string().trim().max(140)).refine(c => Object.keys(c).length <= maxPhotos),
+    }).optional(),
     photoIds: z.array(z.uuid()).max(maxPhotos).refine(ids => new Set(ids).size === ids.length).optional(),
     id: identifier.optional(), category: identifier, newCategory: z.object(categoryFields).optional(),
     name: text, occupancy: z.int().positive(), capacity: z.int().positive(), nightlyPrice: z.int().nonnegative(),

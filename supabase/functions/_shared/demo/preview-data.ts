@@ -47,6 +47,7 @@ export type RoomBlock = Stay & {
 };
 export type AccommodationType = {
   physical?: PhysicalUnit[];
+  website?: import('./guest-catalog.ts').WebsiteListing;
   photoIds?: string[];
   category?: string;
   facility?: boolean;

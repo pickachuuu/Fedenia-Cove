@@ -1,7 +1,7 @@
 import { selectionSchema } from '../_shared/demo/commands.ts';
 import { retainRedemption } from '../_shared/demo/commerce.ts';
 import { z } from 'zod';
-import { guestCatalog } from '../_shared/demo/guest-catalog.ts';
+import { listedId } from '../_shared/demo/guest-catalog.ts';
 import { type ResortPolicy, assignLines, quoteStay, ratesFor, readDate, type Reservation, type AccommodationType, type GuestProfile } from '../_shared/demo/preview-data.ts';
 import { reservationNotification } from '../_shared/demo/reservation-notifications.ts';
 import { makeConfirmation } from '../_shared/demo/communications.ts';
@@ -18,7 +18,7 @@ export const command = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('hold'), token, version: amount.optional(), guest, accepted: z.literal(true),
     arrival: z.string().refine(readDate), departure: z.string().refine(readDate), partySize: amount,
     lines: z.array(z.strictObject({ id: z.string().max(80), quantity: amount.max(999), nightly: amount,
-      start: z.int(), end: z.int() })).min(1).max(guestCatalog.size),
+      start: z.int(), end: z.int() })).min(1).max(999),
     selection:selectionSchema.optional(), total:z.int().nonnegative(), deposit:z.int().nonnegative(),
   }),
   z.strictObject({ action: z.literal('pay'), token, amount, currency: z.literal('PHP'),
@@ -60,7 +60,7 @@ function createHold(input: Extract<Request,{action:'hold'}>, state: State, refer
   const quantities: Record<string,number> = {};
   const {start,end} = input.lines[0];
   for (const line of input.lines) {
-    const room = state.rooms.find(r => guestCatalog.get(r.id) === line.id);
+    const room = state.rooms.find(r => listedId(r) === line.id);
     if (!room?.physical || room.facility || quantities[room.id]) return conflict;
     const rate = ratesFor(room).find(r => r.kind === 'overnight');
     if (rate?.kind !== 'overnight' || rate.price !== line.nightly || rate.start !== line.start || rate.end !== line.end) return conflict;

@@ -14,7 +14,7 @@ import {
   type AccommodationType,
   type Selection,
 } from './preview-data.ts';
-import { guestCatalog } from './guest-catalog.ts';
+import { listedId, publicId } from './guest-catalog.ts';
 import type { ReservationDraft, WorkspaceState } from './workspace.ts';
 import type { DemoChange } from './commands.ts';
 import type { Communication } from './communications.ts';
@@ -68,7 +68,7 @@ type Priced = Pick<
 >;
 export function summary(r: Priced, paid: number) {
   const rooms = Object.entries(quantitiesForUnits(r.units)).map(([id, quantity]) => ({
-    id: guestCatalog.get(id),
+    id: publicId(id),
     name: r.units.find((unit) => unit.type === id)!.name,
     quantity: quantity!,
   }));
@@ -127,7 +127,7 @@ export function proposedStay(
   const quantities: Record<string, number> = {};
   let schedule: Reservation['schedule'];
   for (const [slug, count] of Object.entries(input.quantities)) {
-    const room = state.rooms.find((r) => guestCatalog.get(r.id) === slug && r.physical && !r.facility);
+    const room = state.rooms.find((r) => listedId(r) === slug && r.physical && !r.facility);
     const rate = room && ratesFor(room).find((v) => v.kind === 'overnight');
     if (
       !room ||
@@ -175,19 +175,20 @@ export function publicBooking(r: Reservation, state: BookingState) {
     late: !r.terms || lateCancellation(r),
     requests: r.requests?.map(({ reviewedBy: _, input: __, history: ___, ...rest }) => rest) ?? [],
     spaces: state.rooms.flatMap((room) => {
-      const id = guestCatalog.get(room.id);
+      const id = listedId(room);
       return id && room.physical && !room.facility && ratesFor(room).some((v) => v.kind === 'overnight')
         ? [{ id, name: room.name, capacity: room.capacity, sleeps: room.occupancy }]
         : [];
     }),
-    addons: publicAddons(state.policy),
+    addons: publicAddons(state.policy, state.rooms),
   };
 }
-export function publicAddons(policy?: ResortPolicy) {
+export function publicAddons(policy: ResortPolicy | undefined, rooms: AccommodationType[]) {
+  const listed = new Map(rooms.map(room => [room.id, listedId(room)]));
   return (
     policy?.catalog?.addons
       .filter((a) => a.enabled)
-      .map((a) => ({ ...a, rooms: a.rooms.map((id) => guestCatalog.get(id) ?? 'unlisted') })) ?? []
+      .map((a) => ({ ...a, rooms: a.rooms.map((id) => listed.get(id) ?? 'unlisted') })) ?? []
   );
 }
 

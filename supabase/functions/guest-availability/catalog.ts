@@ -1,7 +1,7 @@
 import { publicAddons } from '../_shared/demo/requests.ts';
 import { guestPhotoUrls } from '../_shared/demo/photo-cache.ts';
-import { guestCatalog } from '../_shared/demo/guest-catalog.ts';
-import { bookingRestriction, defaultTerms, termsText, type ResortPolicy, availableUnits, nights, quoteStay, ratesFor, readDate, type AccommodationType, type Reservation } from '../_shared/demo/preview-data.ts';
+import { listedId, listingFor } from '../_shared/demo/guest-catalog.ts';
+import { categoriesFor, categoryId, bookingRestriction, defaultTerms, termsText, type ResortPolicy, availableUnits, nights, quoteStay, ratesFor, readDate, type AccommodationType, type Reservation } from '../_shared/demo/preview-data.ts';
 
 export function searchDates(params: URLSearchParams, today: string) {
   const arrival = params.get('arrival'), departure = params.get('departure');
@@ -20,7 +20,7 @@ export function guestAvailability(snapshot: Snapshot, dates: { arrival: string; 
   const bookings = snapshot.reservations.filter(r =>
     !(r.status === 'pending' && r.holdUntil && Date.parse(r.holdUntil) <= now));
   const entries = (snapshot.rooms ?? []).flatMap(room => {
-    const slug = guestCatalog.get(room.id);
+    const slug = listedId(room);
     const rate = ratesFor(room).find(r => r.kind === 'overnight');
     if (!slug || room.facility || rate?.kind !== 'overnight' || !room.physical) return [];
     const { start, end, price } = rate;
@@ -30,11 +30,15 @@ export function guestAvailability(snapshot: Snapshot, dates: { arrival: string; 
     const quote = available ? quoteStay(stay, 1, { [room.id]: 1 }, bookings, undefined, undefined, [room], snapshot.policy, today) : null;
     if (quote && 'error' in quote) throw Error('Rate unavailable');
     const ids = (room.photoIds ?? []).filter(id => /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id));
-    return [{ ids, fields: { id: slug, name: room.name, sleeps: room.occupancy, nightly: price,
+    const content = listingFor(room);
+    const category = content.typeLabel || categoriesFor(snapshot.policy).find(c => c.id === categoryId(room))?.name || 'Accommodation';
+    const listing = { category, description: content.description, heading: content.heading, story: content.story,
+      features: content.features, captions: ids.map(id => content.captions[id] ?? '') };
+    return [{ ids, fields: { listing, id: slug, name: room.name, sleeps: room.occupancy, nightly: price,
       available, minimum, start, end, included:Math.min(snapshot.policy?.catalog?.included[room.id] ?? room.occupancy,room.occupancy), prices: quote?.charges?.map(({ date, price, percent }) => ({ date, price, percent })),
       stayPrice: quote?.charges?.reduce((sum,line)=>sum+line.price,0) ?? 0 } }];
   });
-  return { fee:snapshot.policy?.catalog?.fee ?? 0, addons:publicAddons(snapshot.policy), restriction, version: terms.version, depositPercent: terms.depositPercent, terms: termsText(terms), options: entries.map(({ ids, fields }) => ({
+  return { fee:snapshot.policy?.catalog?.fee ?? 0, addons:publicAddons(snapshot.policy, snapshot.rooms ?? []), restriction, version: terms.version, depositPercent: terms.depositPercent, terms: termsText(terms), options: entries.map(({ ids, fields }) => ({
     ...fields, photos: ids.map(id => guestPhotoUrls(origin, id)),
   })) };
 }
