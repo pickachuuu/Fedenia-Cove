@@ -26,7 +26,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
   const propertyDate = today('Asia/Manila').toString();
 
   return (
-    <StaffPermissionsProvider permissions={session.permissions}>
+    <StaffPermissionsProvider isAdmin={session.role === 'resort_admin'} permissions={session.permissions}>
       <StaffToasts />
       <StaffRouteProvider>
         <div className={styles.layout}>

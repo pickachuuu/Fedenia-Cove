@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useStore } from 'zustand';
 import { useStaffPermissions } from '../../lib/staff-permissions-context';
-import type { Reservation } from './preview-data';
+import { refundableAmount, type Reservation } from './preview-data';
 import { ReservationDialog } from './reservation-dialog';
 import { PaymentDialog, ReservationExceptionDialog, StayActionDialog } from './reservation-operation-dialogs';
 import { canPerformReservationAction, type ReservationOperationAction } from './reservation-permissions';
@@ -39,10 +39,11 @@ export function ReservationOperation({ action, reservation, reservations, proper
   }
 
   if (action === 'payment') {
+    const refund = refundableAmount(reservation) > 0;
     return (
-      <PaymentDialog reservation={reservation} onClose={onClose}
+      <PaymentDialog refund={refund} reservation={reservation} onClose={onClose}
         onSave={(amount, paymentReference) => commit(
-          () => save({ kind: 'payment', reference, payment: { amount, reference: paymentReference } }), 'Preview payment recorded',
+          () => save({ kind: refund ? 'refund' : 'payment', reference, payment: { amount, reference: paymentReference } }), refund ? 'Manual refund recorded' : 'Preview payment recorded',
         )} />
     );
   }
@@ -63,6 +64,6 @@ export function ReservationOperation({ action, reservation, reservations, proper
 
   return (
     <ReservationExceptionDialog reservation={reservation} action={action} onClose={onClose}
-      onConfirm={() => commit(() => save({ kind: action, reference }), exceptionNotices[action])} />
+      onConfirm={(cancellationReason) => commit(() => save({ kind: action, reference, cancellationReason }), exceptionNotices[action])} />
   );
 }

@@ -3,6 +3,7 @@ import { Tabs } from '@heroui/react/tabs';
 import { CommunicationHistory, useConfirmations } from '../../../features/guests/communication-history';
 import { GuestNotes } from '../../../features/guests/guest-notes';
 import tabs from '../staff-view-tabs.module.css';
+import { PriceBreakdown } from '../../../features/reservations/price-breakdown';
 import { Button } from '@heroui/react/button';
 import { Card } from '@heroui/react/card';
 import { CloseButton } from '@heroui/react/close-button';
@@ -11,11 +12,11 @@ import { Link } from '@heroui/react/link';
 import { StaffRecordLink } from '../staff-route';
 import type { Ref } from 'react';
 import {
-  amountReceived, depositSummary, exceptionLabels, formatArrivalTime, formatDate, formatMoney, formatStayEvent,
+  lateCancellation, refundableAmount, amountReceived, depositSummary, exceptionLabels, formatArrivalTime, formatDate, formatMoney, formatStayEvent,
   nextStayAction, scheduleLabel, nights, remainingBalance, reservationExceptions, stayStatusLabel, type Reservation, type ReservationException, type StayAction,
 } from '../../../features/reservations/preview-data';
 import { canPerformReservationAction } from '../../../features/reservations/reservation-permissions';
-import { useStaffPermissions } from '../../../lib/staff-permissions-context';
+import { useIsResortAdmin, useStaffPermissions } from '../../../lib/staff-permissions-context';
 import layout from '../staff-page.module.css';
 import { BookingStatusChip } from './booking-status-chip';
 import { ReservationActionButton } from './reservation-action-button';
@@ -73,10 +74,13 @@ function ReservationActionButtons({ reservation, propertyDate, onEdit, onStayAct
   const balance = remainingBalance(reservation);
   const canRecordPayment = balance !== null && balance > 0 && canPerformReservationAction(permissions, 'payment');
   const { due } = depositSummary(reservation);
-  const exceptions = reservationExceptions(reservation, propertyDate).filter((exception) => canPerformReservationAction(permissions, exception));
+  const admin = useIsResortAdmin();
+  const canRefund = admin && refundableAmount(reservation) > 0 && canPerformReservationAction(permissions, 'payment');
+  const exceptions = reservationExceptions(reservation, propertyDate).filter(exception =>
+    canPerformReservationAction(permissions, exception) && (exception !== 'cancel' || admin || !lateCancellation(reservation)));
   const { canSend, reason, resend, prepare, dialog } = useConfirmations({ reference: reservation.reference });
   const canPreview = canSend && !reason;
-  if (!canEdit && !canRecordPayment && !action && !exceptions.length && !canPreview) return null;
+  if (!canEdit && !canRecordPayment && !canRefund && !action && !exceptions.length && !canPreview) return null;
 
   return (
     <div className={styles.reservationActions} role="group" aria-label="Reservation actions">
@@ -90,6 +94,7 @@ function ReservationActionButtons({ reservation, propertyDate, onEdit, onStayAct
           Edit
         </Button>
       ) : null}
+      {canRefund && <Button size="sm" variant="outline" onPress={onPayment}>Record refund</Button>}
       {canRecordPayment ? (
         <ReservationActionButton action={due ? 'deposit' : 'payment'} primary={!action} compact onPress={onPayment} />
       ) : null}
@@ -148,6 +153,8 @@ function ReservationSummary({ reservation }: { reservation: Reservation }) {
 
   return (
     <Card.Content className={styles.detailsContent}>
+      {status !== 'cancelled' && (status === 'pending' || status === 'confirmed') && !reservation.checkedInAt && lateCancellation(reservation) &&
+        <p className={styles.detailsMuted}>Late cancellation requires a Resort Admin. Refunds are handled manually.</p>}
       <RoomAssignments key={reservation.reference} reservation={reservation} />
       <div className={`${styles.detailsGroup} ${styles.stayOverview}`}>
         <div className={styles.detailsGroupHeader}>
@@ -191,6 +198,7 @@ function ReservationSummary({ reservation }: { reservation: Reservation }) {
             {paymentStatusLabels[paymentStatus]}
           </p>
         </div>
+        <PriceBreakdown quote={reservation} collapsed />
         <dl className={styles.detailsTotals}>
           <div><dt>Stay total</dt><dd>{formatMoney(reservation.total)}</dd></div>
           <div><dt>Deposit received</dt><dd>{formatMoney(received)}</dd></div>

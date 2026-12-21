@@ -3,6 +3,7 @@
 import { Button } from '@heroui/react/button';
 import { assignmentLabel, assignLines, begins, ends, freeUnits, moveBooking, suggestMove, unitName, type Choices, type Move } from './preview-data';
 
+import { PriceBreakdown } from './price-breakdown';
 import { ReservationGuestFields } from './reservation-guest-fields';
 import { GuestPicker } from '../guests/guest-picker';
 import { TextField } from '@heroui/react/textfield';
@@ -18,7 +19,7 @@ import { StayDateRange, type DateRange } from '@fedenia/shared/stay-date-range';
 import { BookingDatePicker } from './booking-date-picker';
 import { ExpectedArrival, StayTimeField } from './stay-time-field';
 import { Choice } from './choice';
-import { defaultPolicy, type ResortPolicy, resortSchedule, nights, overnight, clockTime, duration, matchesRate, ratesFor, sameSchedule, scheduleLabel } from './preview-data';
+import { defaultTerms, bookingRestriction, defaultPolicy, type ResortPolicy, resortSchedule, nights, overnight, clockTime, duration, matchesRate, ratesFor, sameSchedule, scheduleLabel } from './preview-data';
 import { parseDate, Time } from '@internationalized/date';
 import { useState } from 'react';
 import { type AccommodationType, amountReceived, availableUnits, compactAccommodationName, formatDate, formatMoney, isStayLocked,
@@ -73,6 +74,8 @@ export function ReservationDialog({ profiles = [], policy = defaultPolicy, tempo
   const [customDeposit, setPackageDeposit] = useState<string | undefined>(() => reservation?.wholeResort ? (reservation.deposit / 100).toFixed(2) : undefined);
   const [holdUntil, setHoldUntil] = useState(() => reservation?.holdUntil
     ? new Date(Date.parse(reservation.holdUntil) + 8 * 60 * 60_000).toISOString().slice(0, 16) : '');
+  const [extras,setExtras]=useState(reservation?.selection?.extras ?? {});
+  const [code,setCode]=useState(reservation?.selection?.code ?? '');
   const [quantities, setQuantities] = useState<Quantities>(() => reservation && !reservation.wholeResort ? quantitiesForUnits(reservation.units) : {});
   const [arrivalTime, setArrivalTime] = useState<Time | null>(() => {
     const minutes = reservation?.expectedArrivalMinutes;
@@ -138,14 +141,14 @@ export function ReservationDialog({ profiles = [], policy = defaultPolicy, tempo
     ? { total: packageAmount, deposit: depositAmount, holdUntil: closed ? reservation.holdUntil : holdValue } : undefined;
   const conflict = isWholeResort && stay && !closed ? exclusiveProblem(stay, Number(guestCount), rooms, reservations, policy, reservation) : undefined;
   const quote = !closed && stay && (isWholeResort ? terms !== undefined : roomCount > 0)
-    ? quoteStay(stay, Number(guestCount), quantities, working, reservation, terms, rooms, policy) : null;
+    ? quoteStay(stay, Number(guestCount), quantities, working, reservation, terms, rooms, policy, propertyDate, {extras,code}) : null;
   const message = quote && 'error' in quote ? quote.error : undefined;
   const price = quote && 'total' in quote ? quote : null;
   const assigned = price && stay ? assignLines(price.units, stay, rooms, working, reservation, picks) : [];
   const received = reservation ? amountReceived(reservation) : 0;
   const hasSelection = isWholeResort || roomCount > 0;
   const details = JSON.stringify({ mode, dates, visitDate, key, time, hours, guestCount, arrivalTime, customTotal,
-    customDeposit, holdUntil, quantities: Object.entries(quantities).filter(([, count]) => count) });
+    customDeposit, holdUntil, extras, code, quantities: Object.entries(quantities).filter(([, count]) => count) });
   const [original] = useState(details);
 
   function resetAssignments() {
@@ -177,6 +180,8 @@ export function ReservationDialog({ profiles = [], policy = defaultPolicy, tempo
         ? 'Choose a valid visit date and time.' : 'Choose a check-in date and a later checkout date.';
       if (!Number.isSafeInteger(guests) || guests < 1) return 'Enter a whole number of guests greater than zero.';
       if (conflict) return conflict;
+      if (!reservation || stay.arrival !== reservation.arrival || stay.departure !== reservation.departure)
+        return bookingRestriction(stay, policy.terms ?? defaultTerms, reservation?.arrival === stay.arrival ? undefined : propertyDate);
     }
     if (index === 1 && !closed) {
       if (isWholeResort && !terms) return 'Enter a package total and deposit in pesos, with up to two decimal places.';
@@ -202,6 +207,7 @@ export function ReservationDialog({ profiles = [], policy = defaultPolicy, tempo
       guest, choices: picks, move: proposal?.move,
       guestId: d.guestId, separateGuest: d.separateGuest, note: d.note.trim() || undefined,
       partySize: Number(guestCount),
+      selection: isWholeResort ? undefined : {extras,code},
       quantities: isWholeResort ? {} : quantities,
       wholeResort: terms,
       expectedArrivalMinutes: closed && reservation ? reservation.expectedArrivalMinutes : timed ? stay.schedule?.start : arrivalTime ? arrivalTime.hour * 60 + arrivalTime.minute : undefined,
@@ -291,6 +297,15 @@ export function ReservationDialog({ profiles = [], policy = defaultPolicy, tempo
     </> : <ReservationAccommodationPicker categories={categoriesFor(policy)} options={options} stay={stay}
       selection={selection} onChangeQuantity={changeQuantity} />)}
     {!closed && steps.step === 1 && stay && !isWholeResort && <>
+      {policy.catalog?.addons.filter(a=>a.enabled && (!a.rooms.length || a.rooms.some(id=>quantities[id])) || extras[a.id]).map(a=>
+        <Field key={a.id} label={a.name+' · '+formatMoney(a.amount)+' per '+a.basis+' · max '+a.limit} inputMode="numeric"
+          value={String(extras[a.id] ?? '')} set={v=>{
+            const next={...extras};
+            if (v && v!=='0') next[a.id]=Number(v); else delete next[a.id];
+            setExtras(next);
+          }}/>)}
+      {(!!policy.catalog?.promotions.length || !!code) && <Field label="Promotion code" value={code} set={v=>setCode(v.toUpperCase())}/>}
+      {price?.adjustments?.map((a,i)=><p className={s.note} key={i}>{a.label} · {formatMoney(a.total)}</p>)}
       {!reservation && !proposal && permissions.includes('reservations.edit') && options.map(({ type, eligible, quantity, available }) => {
         if (!eligible || available !== quantity || quantity >= type.capacity) return null;
         const move = suggestMove(type, begins(stay), ends(stay) + (type.cleaning ?? 0), reservations);
@@ -342,6 +357,7 @@ export function ReservationDialog({ profiles = [], policy = defaultPolicy, tempo
     {steps.step === 3 && <Review edit={steps.edit} sections={[
       ['Stay details', staySummary, closed],
       ['Spaces', <>{spaces}
+        {price && <PriceBreakdown quote={price} />}
         {typeof assigned !== 'string' && <p>{assigned.map(l => assignmentLabel(l, rooms)).filter(Boolean).join(', ')}</p>}
         {proposal && <p>Reassign on save · {proposal.label}</p>}</>, closed],
       ['Guest details', <>{[guest.name, guest.email, guest.phone].filter(Boolean).join(' · ')}

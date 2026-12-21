@@ -54,7 +54,7 @@ export function ReservationAccommodationPicker({ categories, options, stay, sele
       {matchingOptions.map(({ type, rate, name, available, quantity }) => (
         <li key={type.id}>
           <div><strong>{name}</strong><p className={s.note}>
-            {rate ? formatMoney(rate.price) + ' / ' + rateSuffix(rate) : 'Original rate'} · {type.occupancy} guests · {available} available
+            {rate ? 'Base ' + formatMoney(rate.price) + ' / ' + rateSuffix(rate) : 'Original rate'} · {type.occupancy} guests · {available} available
             {rate?.kind === 'overnight' && (type.minimumNights ?? 1) > 1 && ' · ' + type.minimumNights + ' nights minimum'}
             {rate?.kind === 'hourly' && ' · ' + rate.hours + ' h minimum'}
           </p></div>
