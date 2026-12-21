@@ -1,6 +1,6 @@
 import type { Reservation } from './preview-data.ts';
 
-type ReservationNotificationKind = 'created' | 'changed' | 'deposit_received' | 'balance_paid' | 'cancelled' | 'no_show' | 'hold_expired';
+type ReservationNotificationKind = 'request' | 'created' | 'changed' | 'deposit_received' | 'balance_paid' | 'cancelled' | 'no_show' | 'hold_expired';
 export type ReservationNotificationEvent = { kind: ReservationNotificationKind; at: string };
 
 export type ReservationNotification = {
@@ -13,6 +13,7 @@ export type ReservationNotification = {
 };
 
 const titles: Record<ReservationNotificationKind, string> = {
+  request:'Guest request updated',
   created: 'New reservation',
   changed: 'Stay details changed',
   deposit_received: 'Deposit received',

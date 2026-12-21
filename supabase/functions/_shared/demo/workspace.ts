@@ -1,3 +1,4 @@
+import { retainRedemption, sameSelection, type Selection } from './commerce.ts';
 import { assignLines, checkInProblem, migrateInventory, type Choices, type Move } from './physical.ts';
 import { makeConfirmation, type Communication } from './communications.ts';
 import type { GuestNote, GuestProfile } from './preview-data.ts';
@@ -7,13 +8,13 @@ import {
   reservationNotification, sampleReservationNotifications, type ReservationNotification, type ReservationNotificationEvent,
 } from './reservation-notifications.ts';
 import {
-  addDays, defaultPolicy, type ResortPolicy, type AccommodationType, amountReceived, bookingStatusChange, depositSummary, formatArrivalTime, formatMoney, isStayLocked, nextStayAction,
+  addDays, defaultPolicy, type ResortPolicy, type AccommodationType, amountReceived, hasPaymentReference, bookingStatusChange, depositSummary, formatArrivalTime, formatMoney, isStayLocked, nextStayAction,
   offlineDepositMessage, offlinePaymentMessage, quoteStay, remainingBalance, reservationStayChanged,
   reservationExceptions, samplePastStays, sampleReservations, stayActivityChanges, stayStatusLabel,
   type Activity, type ActivityChange, type Guest, type Quantities, type Reservation, type ReservationException, type Stay, type StayAction, type WholeResortTerms,
 } from './preview-data.ts';
 
-export type ReservationDraft = Stay & { choices?: Choices; move?: Move; guest: Guest; guestId?: string; separateGuest?: boolean; note?: string; partySize: number; quantities: Quantities; expectedArrivalMinutes?: number; wholeResort?: WholeResortTerms };
+export type ReservationDraft = Stay & { selection?:Selection; choices?: Choices; move?: Move; guest: Guest; guestId?: string; separateGuest?: boolean; note?: string; partySize: number; quantities: Quantities; expectedArrivalMinutes?: number; wholeResort?: WholeResortTerms };
 export type CheckoutPayment = { amount: number; reference: string };
 export type WorkspaceState = {
   actor: string;
@@ -34,7 +35,7 @@ export type WorkspaceState = {
   recordDeposit(reference: string, amount: number, paymentReference: string): string | undefined;
   recordPayment(reference: string, amount: number, paymentReference: string): string | undefined;
   recordStayAction(reference: string, action: StayAction, payment?: CheckoutPayment): string | undefined;
-  recordException(reference: string, action: ReservationException): string | undefined;
+  recordException(reference: string, action: ReservationException, reason?: Reservation['cancellationReason']): string | undefined;
   cancelReservation(reference: string): string | undefined;
 };
 
@@ -75,7 +76,7 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
           reservation.emailScheduleStartedAt = reservation.activity[0].at;
         }
         return {
-          reservations: state.reservations.map((item) => item === existing ? reservation : item),
+          reservations: state.reservations.map((item) => item === existing ? retainRedemption(reservation) : item),
           notifications: event ? [reservationNotification(reservation, event), ...state.notifications] : state.notifications,
         };
       });
@@ -113,8 +114,8 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
 
       const receipt = paymentReference.trim();
       if (!receipt) return 'Enter the offline payment reference.';
-      if (reservation.deposits.some((payment) => payment.paymentReference.toLowerCase() === receipt.toLowerCase())) {
-        return 'This payment reference has already been recorded for the reservation.';
+      if (hasPaymentReference(get().reservations, receipt)) {
+        return 'This payment reference has already been recorded at this property.';
       }
 
       const status = reservation.status === 'confirmed' || amountReceived(reservation) + amount >= reservation.deposit
@@ -149,7 +150,7 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
       if (remainingBalance(updated) === 0) return { kind: 'balance_paid', at };
     }
 
-    function recordException(reference: string, action: ReservationException) {
+    function recordException(reference: string, action: ReservationException, reason?: Reservation['cancellationReason']) {
       expireHolds();
       const reservation = get().reservations.find((item) => item.reference === reference);
       if (!reservation || !reservationExceptions(reservation, startDate).includes(action)) {
@@ -167,7 +168,7 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
       const message = action === 'cancel' ? 'Reservation cancelled' : 'Guest marked as no-show';
       const activity = entry(message, [bookingStatusChange(reservation.status, status)]);
       update(reference, (item) => ({
-        ...item, status, activity: [activity, ...item.activity],
+        ...item, status, cancellationReason: action === 'cancel' ? reason : undefined, activity: [activity, ...item.activity],
       }), { kind: status, at: activity.at });
     }
 
@@ -214,12 +215,12 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
         }));
       },
       expireHolds,
-      createReservation({ choices, guest, guestId, note, arrival, departure, schedule, partySize, quantities, expectedArrivalMinutes, wholeResort }) {
+      createReservation({ selection, choices, guest, guestId, note, arrival, departure, schedule, partySize, quantities, expectedArrivalMinutes, wholeResort }) {
         expireHolds();
         const { reservations } = get();
         if (!guest.name) return { error: 'Enter the lead guest’s name.' };
         if (!validArrivalTime(expectedArrivalMinutes)) return { error: 'Enter a valid expected arrival time.' };
-        const quote = quoteStay({ arrival, departure, schedule }, partySize, quantities, reservations, undefined, wholeResort, get().rooms, get().policy);
+        const quote = quoteStay({ arrival, departure, schedule }, partySize, quantities, reservations, undefined, wholeResort, get().rooms, get().policy, startDate, selection);
         if ('error' in quote) return { error: quote.error };
 
         if (guestId && !get().guests.some(item => item.id === guestId)) return { error: 'Guest profile unavailable.' };
@@ -227,17 +228,17 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
         if (typeof units === 'string') return { error: units };
         const id = guestId ?? crypto.randomUUID();
         const reference = `SAMPLE-${String(reservations.length + 1).padStart(3, '0')}`;
-        const status = quote.wholeResort && quote.deposit === 0 ? 'confirmed' : 'pending';
+        const status = quote.deposit === 0 ? 'confirmed' : 'pending';
         const activity = entry('Reservation created');
         const reservation: Reservation = {
-          ...quote, units, reference, guest, guestId: id, emailScheduleStartedAt: activity.at, source: 'staff', arrival, departure, schedule, expectedArrivalMinutes, partySize, status,
+          ...quote, createdAt:activity.at, units, reference, guest, guestId: id, emailScheduleStartedAt: activity.at, source: 'staff', arrival, departure, schedule, expectedArrivalMinutes, partySize, status,
           holdUntil: status === 'pending' ? quote.holdUntil : undefined,
           deposits: [], activity: [activity],
         };
         set((state) => ({
           guests: guestId ? state.guests : [{ ...guest, id, actor, createdAt: activity.at, updatedAt: activity.at }, ...state.guests],
           notes: note ? [{ id: crypto.randomUUID(), reference, body: note, actor, at: activity.at }, ...state.notes] : state.notes,
-          reservations: [reservation, ...reservations],
+          reservations: [retainRedemption(reservation), ...reservations],
           notifications: [reservationNotification(reservation, { kind: 'created', at: activity.at }), ...state.notifications],
         }));
         return { reference };
@@ -251,7 +252,7 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
         if (!guest.name) return 'Enter the lead guest’s name.';
         if (!validArrivalTime(expectedArrivalMinutes)) return 'Enter a valid expected arrival time.';
 
-        const stayChanged = partySize !== reservation.partySize || reservationStayChanged(reservation, draft, quantities, wholeResort);
+        const stayChanged = (draft.selection !== undefined && !sameSelection(draft.selection, reservation.selection)) || partySize !== reservation.partySize || reservationStayChanged(reservation, draft, quantities, wholeResort);
         const arrivalChanged = reservation.expectedArrivalMinutes !== expectedArrivalMinutes;
         if (isStayLocked(reservation) && (stayChanged || arrivalChanged)) {
           return 'This reservation’s stay cannot be edited.';
@@ -266,7 +267,7 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
         let updated = reservation;
         let notification: ReservationNotificationEvent | undefined;
         if (stayChanged) {
-          const quote = quoteStay(draft, partySize, quantities, reservations, reservation, wholeResort, get().rooms, get().policy);
+          const quote = quoteStay(draft, partySize, quantities, reservations, reservation, wholeResort, get().rooms, get().policy, startDate, draft.selection);
           if ('error' in quote) return quote.error;
           const status = reservation.status === 'pending' && amountReceived(reservation) >= quote.deposit ? 'confirmed' : reservation.status;
           const units = assignLines(quote.units, draft, get().rooms, reservations, reservation, draft.choices, true);

@@ -9,7 +9,7 @@ export function staffSnapshot(state: WorkspaceState, version: number, permission
   const bookings = permissions.includes('reservations.view');
   const inventory = bookings || permissions.includes('calendar.view') || permissions.includes('accommodations.view');
   return {
-    startDate, version, policy: inventory ? policy : undefined, rooms: inventory ? rooms : [],
+    startDate, version, policy: inventory ? (bookings || permissions.includes('accommodations.view') ? policy : {...policy,catalog:undefined}) : undefined, rooms: inventory ? rooms : [],
     guests: profiles ? guests : [],
     notes: notes.filter(note => note.guestId
       ? profiles && permissions.includes('guests.notes.view')
