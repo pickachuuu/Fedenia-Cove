@@ -9,7 +9,7 @@ import { allowed, applyChange } from '../../../../../supabase/functions/operatio
 import { demoRequest, type DemoRequest, type DemoResponse } from '../../../../../supabase/functions/_shared/demo/commands';
 import { createRequestClient, getAuthConfig } from '../../lib/supabase';
 
-export async function requestDemo(body: DemoRequest, expectedPreview: string | null): Promise<DemoResponse> {
+export async function requestDemo(body: DemoRequest, expectedPreview: string | null, operationId?: string): Promise<DemoResponse & { denied?: boolean; service?: {paused:boolean;notice?:string} }> {
   const id = await previewId();
   if (id !== expectedPreview) return { error: 'Workspace changed. Reload before continuing.' };
   if (id) {
@@ -53,13 +53,16 @@ export async function requestDemo(body: DemoRequest, expectedPreview: string | n
   }
   const client = await createRequestClient(config);
   const { data: { session } } = await client.auth.getSession();
-  if (!session) return { error: 'Sign in again to access the shared demo.' };
+  if (!session) return { denied:true, error: 'Sign in again to access the shared demo.' };
   const { data, error } = await client.functions.invoke<DemoResponse>('operations-demo', {
     // Older handlers must reject new assignment fields rather than discard them.
-    body: 'change' in body ? { unitRequest: body } : { guestRequest: body },
+    body: 'change' in body ? { unitRequest: body, operationId } : { guestRequest: body },
     headers: { Authorization: `Bearer ${session.access_token}` },
   });
   if (error instanceof FunctionsHttpError) {
+    if (error.context.status>=500) throw new Error('Service unavailable');
+    if (error.context.status===401 || (error.context.status===403 && !('change' in body)))
+      return {denied:true,error:'Sign in again.'};
     const response = await error.context.json().catch(() => null);
     if (typeof response?.error === 'string') return { error: response.error };
   }

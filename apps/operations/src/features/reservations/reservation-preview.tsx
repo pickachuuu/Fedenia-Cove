@@ -8,12 +8,15 @@ import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-quer
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 import type { DemoChange, DemoSnapshot } from '../../../../../supabase/functions/_shared/demo/commands';
+import { control } from '../../app/continuity/action';
+import { useIsResortAdmin } from '../../lib/staff-permissions-context';
 import { requestDemo } from './demo-api';
 import { useStaffPermissions } from '../../lib/staff-permissions-context';
 import { ReservationDialog } from './reservation-dialog';
 import type { ReservationDraft } from './workspace';
 
 const bookingQuery = { queryKey: ['operations-demo'] } as const;
+const receiptKey = 'cove:pending-operation';
 const refreshInterval = 60_000;
 
 function createDemoStore(startDate: string) {
@@ -57,6 +60,13 @@ export function ReservationPreview({ children, enabled, previewId, propertyDate 
   const shared = enabled && (permissions.includes('guests.view') || permissions.includes('reservations.view') ||
     permissions.includes('calendar.view') || permissions.includes('accommodations.view'));
 
+  const admin=useIsResortAdmin();
+  const locked=useRef(true);
+  const generation=useRef(0);
+  const [connection,setConnection]=useState('Synchronizing');
+  const [notice,setNotice]=useState<string>();
+  const [outcome,setOutcome]=useState<string>();
+  const pendingId=useRef<string | null>(null);
   const ready = shared && version > 0;
   const load = useQuery({
     ...bookingQuery,
@@ -65,12 +75,74 @@ export function ReservationPreview({ children, enabled, previewId, propertyDate 
     staleTime: refreshInterval,
     refetchInterval: refreshInterval,
     queryFn: async () => {
+      const token=generation.current;
       const result = await requestDemo({ kind: 'load' }, previewId);
+      if (result.denied) {
+        locked.current=true;
+        workspace.setState(createDemoStore(propertyDate).getState(),true);
+        client.clear();
+        window.location.replace('/login');
+      }
       if ('error' in result) throw new Error(result.error);
+      if (token!==generation.current || !navigator.onLine) throw new Error('Reconnecting');
+      locked.current=!!result.service?.paused;
+      setNotice(result.service?.notice);
+      setConnection(old=>old==='Offline'||old==='Reconnecting'?'Restored':'Connected');
       const current = workspace.getState();
       return result.snapshot.version < current.version ? current : result.snapshot;
     },
   }, client);
+
+  useEffect(()=>{
+    if (!shared) return;
+    try { pendingId.current=sessionStorage.getItem(receiptKey); } catch { /* Memory only */ }
+    if (pendingId.current) setOutcome('Check the last save before continuing.');
+    function offline(){
+      generation.current++;
+      locked.current=true;
+      setConnection('Offline');
+    }
+    function online(){
+      locked.current=true;
+      setConnection('Reconnecting');
+      void client.invalidateQueries(bookingQuery);
+    }
+    if (!navigator.onLine) offline();
+    window.addEventListener('offline',offline);
+    window.addEventListener('online',online);
+    return ()=>{
+      window.removeEventListener('offline',offline);
+      window.removeEventListener('online',online);
+    };
+  },[client,shared]);
+  useEffect(()=>{
+    if (!load.isError) return;
+    locked.current=true;
+    if (navigator.onLine) setConnection('Reconnecting');
+    const timer=setTimeout(()=>void client.invalidateQueries(bookingQuery),15000);
+    return ()=>clearTimeout(timer);
+  },[load.isError,load.errorUpdatedAt,client]);
+
+  function remember(id:string|null) {
+    pendingId.current=id;
+    try {
+      if (id) sessionStorage.setItem(receiptKey,id);
+      else sessionStorage.removeItem(receiptKey);
+    } catch { /* Never cache guest details */ }
+  }
+  async function checkSave(){
+    const id=pendingId.current;
+    if (!id) return;
+    try {
+      const prior=await control({action:'lookup',id});
+      if (!prior.result || prior.result==='pending') return setOutcome('Awaiting verification. Ask an admin to check Needs review.');
+      if (!(await load.refetch()).isSuccess) throw Error();
+      if (prior.result!=='absent') await control({action:'ack',id});
+      remember(null);
+      setOutcome(prior.result==='saved' ? 'Saved • '+(prior.reference || prior.kind)+'. Close the draft without resubmitting.' :
+        'No confirmed save. Check the refreshed register before trying again.');
+    } catch { setOutcome('Verification unavailable. Check again before retrying.'); }
+  }
 
   // Query owns the snapshot. Zustand selectors subscribe to its structurally shared slices.
   useEffect(() => {
@@ -89,12 +161,20 @@ export function ReservationPreview({ children, enabled, previewId, propertyDate 
   }, [client, reservations]);
 
   const save = useCallback(async (change: DemoChange) => {
+    if (locked.current || !navigator.onLine) return 'Read-only until synchronization completes.';
+    if (pendingId.current) return 'Check the previous save before continuing.';
     if (saving.current) return 'A change is already being saved.';
     if (!shared || !version) return 'Booking data is unavailable.';
     saving.current = true;
     try {
       await client.cancelQueries(bookingQuery);
-      const result = await requestDemo({ version, change }, previewId);
+      const id=previewId ? undefined : crypto.randomUUID();
+      if (id) remember(id);
+      const result = await requestDemo({ version, change }, previewId,id);
+      if (result.denied) window.location.replace('/login');
+      remember(null);
+      if (id && !('error' in result)) void control({action:'ack',id}).catch(()=>{});
+      if ('error' in result && /permission|permitted/i.test(result.error)) void client.invalidateQueries(bookingQuery);
       if ('error' in result) {
         if (result.stale) void client.invalidateQueries(bookingQuery);
         return result.error;
@@ -105,6 +185,9 @@ export function ReservationPreview({ children, enabled, previewId, propertyDate 
         void client.invalidateQueries({ queryKey: ['activity'] });
       }
     } catch {
+      locked.current=true;
+      if (pendingId.current) setOutcome('Save outcome unknown. Check before resubmitting.');
+      setConnection(navigator.onLine?'Reconnecting':'Offline');
       void client.invalidateQueries(bookingQuery);
       return 'Could not confirm the save. Reload and check the record before retrying.';
     } finally {
@@ -155,6 +238,16 @@ export function ReservationPreview({ children, enabled, previewId, propertyDate 
   return (
     <QueryClientProvider client={client}>
       <ReservationPreviewContext.Provider value={preview}>
+        {shared && <div className="flex flex-wrap items-center gap-2 px-4 py-1 text-xs text-muted" role="status">
+          <span>{connection}{load.dataUpdatedAt ? ' · '+new Date(load.dataUpdatedAt).toLocaleTimeString('en-PH',{timeZone:'Asia/Manila'})+' PHT' : ''}</span>
+          {notice && <strong>{notice}</strong>}
+          {locked.current && <span>Read-only</span>}
+          {outcome && <strong>{outcome}</strong>}
+          {outcome && <Button size="sm" variant="outline" onPress={()=>pendingId.current?void checkSave():setOutcome(undefined)}>{pendingId.current?'Check save':'Dismiss'}</Button>}
+          {!previewId && pathname==='/reservations' && permissions.includes('guests.view') && permissions.includes('reservations.view') &&
+            <a className="ml-auto rounded-full border px-3 py-1" href="/continuity?manifest=1" target="_blank" rel="noopener">Daily list</a>}
+          {!previewId && admin && <a className="rounded-full border px-3 py-1" href="/continuity" target="_blank" rel="noopener">System health</a>}
+        </div>}
         {children}
         {ready && canCreate && isOpen ? (
           <NewReservationDialog

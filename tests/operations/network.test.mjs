@@ -29,6 +29,20 @@ test('Operations save interruption and concurrent editor scenarios', {timeout:90
     const saved=()=>state.store.getState().reservations.filter(r=>r.guest.name===name).length;
     return {page,dialog,submit,saved};
   };
+  await t.test('offline editor keeps draft and blocks writes through resynchronization',async()=>{
+    const {page,submit,dialog,saved}=await pageFor('Disconnected');
+    await page.context().setOffline(true);
+    await page.getByText('Read-only',{exact:true}).waitFor();
+    await submit.click();
+    await dialog.getByText(/Read-only until/).first().waitFor();
+    assert.equal(saved(),0);
+    await page.context().setOffline(false);
+    await page.getByText('Read-only',{exact:true}).waitFor({state:'hidden'});
+    await submit.click();
+    await dialog.waitFor({state:'hidden'});
+    assert.equal(saved(),1);
+    await page.close();
+  });
   await t.test('second browser receives stale save feedback without losing the first save',async()=>{
     const [a,b]=await Promise.all([pageFor('First'),pageFor('Second')]);
     await a.submit.click();

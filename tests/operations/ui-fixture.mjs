@@ -50,6 +50,7 @@ export async function startFixture(system) {
     if (path.endsWith('/team-list')) return { members: [], invitations: [] };
     if (path.endsWith('/activity-log')) return { rows: [], total: 0 };
     if (!path.endsWith('/operations-demo')) return {};
+    if (data.continuity?.action==='ack') return {ok:true};
     if (data.report && role==='resort_admin') {
       if (state.reportMode==='error') return {error:'Unavailable'};
       if (state.reportMode==='legacy') return {metrics:{Reservations:999}};
