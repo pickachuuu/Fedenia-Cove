@@ -1,0 +1,243 @@
+---
+import ResortLayout from '../../layouts/ResortLayout.astro';
+import SpaceGallery from '../../components/SpaceGallery.astro';
+import { guestCatalog } from '../../../../../supabase/functions/_shared/demo/guest-catalog';
+import '../../styles/room-transition.css';
+
+export function getStaticPaths() {
+  return [...guestCatalog.values(), 'stay'].map(slug => ({ params: { slug } }));
+}
+---
+<ResortLayout title="Accommodation | Fedenia Cove" description="Explore a stay at Fedenia Cove in Minglanilla, Cebu.">
+  <noscript>Enable JavaScript to see accommodation details.</noscript>
+  <p id="tour-status" role="status"></p>
+  <article class="room-tour" hidden data-space data-slug={Astro.params.slug}>
+    <header class="hero">
+      <a class="back" href="/accommodation">← All accommodation</a>
+      <div class="title">
+        <h1><span></span>{' '}<em></em></h1>
+        <a class="check" href="/book/">Check Availability</a>
+      </div>
+      <button class="stage" data-gallery aria-haspopup="dialog" aria-label="Enlarge photos">
+        <img data-photo alt="" />
+      </button>
+      <div class="filmstrip">
+        <div class="views" role="group" aria-label="Choose a view">
+          <button><img alt="" /></button>
+        </div>
+        <p class="caption" aria-live="polite"></p>
+      </div>
+    </header>
+    <section class="overview">
+      <div>
+        <p class="eyebrow"></p>
+        <h2></h2>
+        <p id="intro"></p>
+        <p id="story"></p>
+      </div>
+      <dl>
+        <div><dt>Capacity</dt><dd id="guests"></dd></div>
+        <div id="features"><dt>Features</dt><dd></dd></div>
+        <div hidden id="hours"><dt>Check-in / Checkout</dt><dd></dd></div>
+        <div hidden id="minimum"><dt>Minimum stay</dt><dd></dd></div>
+      </dl>
+    </section>
+    <SpaceGallery />
+    <script is:inline>
+      // Only the entrance uses a separate image layer. On return the
+      // room and its photo should fade together as one page.
+      window.addEventListener('pagereveal', event => {
+        if (!event.viewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const stage = document.querySelector('.stage');
+        if (!stage) return;
+        stage.style.viewTransitionName = 'room-photo';
+        event.viewTransition.finished.finally(() => { stage.style.viewTransitionName = ''; });
+      });
+    </script>
+  </article>
+  <span id="room-transition-ready" hidden></span>
+</ResortLayout>
+
+<script>
+  import { watchSpaces, setTitle } from '../../lib/spaces';
+  import { showPhoto } from '../../lib/space-galleries';
+  import { time, roomPath } from '../../lib/room-details';
+
+  const article = document.querySelector<HTMLElement>('.room-tour')!;
+  const status = document.getElementById('tour-status')!;
+  const slug = article.dataset.slug === 'stay' ? new URLSearchParams(location.search).get('room') : article.dataset.slug;
+  const hero = article.querySelector('.hero')!;
+  const initialHero = hero.cloneNode(true) as HTMLElement;
+  let displayed = '';
+  watchSpaces(spaces => {
+    const room = spaces.find(space => space.id === slug);
+    const signature = JSON.stringify(room ?? null);
+    if (signature === displayed) return;
+    if (displayed) hero.replaceChildren(...(initialHero.cloneNode(true) as HTMLElement).children);
+    displayed = signature;
+    if (!room) {
+      article.hidden = true;
+      document.title = 'Accommodation | Fedenia Cove';
+      status.textContent = 'This accommodation is no longer listed. ';
+      const link = document.createElement('a');
+      link.href = '/accommodation';
+      link.textContent = 'Browse stays';
+      status.append(link);
+      return;
+    }
+    const { listing, photos } = room;
+    document.title = room.name + ' | Fedenia Cove, Minglanilla, Cebu';
+    document.querySelector('meta[name="description"]')?.setAttribute('content', listing.description);
+    article.id = room.id;
+    article.querySelector<HTMLAnchorElement>('.back')!.href = '/accommodation#' + room.id;
+    article.querySelector<HTMLAnchorElement>('.check')!.href = roomPath('book', room.id);
+    setTitle(article.querySelector('h1')!, room);
+    function text(selector: string, value: string) {
+      const el = article.querySelector<HTMLElement>(selector)!;
+      el.hidden = !value;
+      el.textContent = value;
+    }
+    text('.eyebrow', listing.category);
+    text('h2', listing.heading);
+    text('#intro', listing.description);
+    text('#story', listing.story);
+    text('#guests', 'Up to ' + room.sleeps + (room.sleeps === 1 ? ' guest' : ' guests'));
+    text('#features dd', listing.features.join(' · '));
+    document.getElementById('features')!.hidden = !listing.features.length;
+    text('#hours dd', time(room.start) + ' / ' + time(room.end));
+    document.getElementById('hours')!.hidden = false;
+    text('#minimum dd', room.minimum + (room.minimum === 1 ? ' night' : ' nights'));
+    document.getElementById('minimum')!.hidden = false;
+
+    const stage = article.querySelector<HTMLButtonElement>('.stage')!;
+    const strip = article.querySelector<HTMLElement>('.filmstrip')!;
+    if (!photos.length) {
+      stage.remove();
+      strip.remove();
+    } else {
+      const image = stage.querySelector('img')!;
+      const thumb = strip.querySelector('button')!;
+      const views = photos.map((_, index) => {
+        const full = image.cloneNode() as HTMLImageElement;
+        full.hidden = index !== 0;
+        full.loading = index ? 'lazy' : 'eager';
+        // Reuse the card while the full-resolution cover decodes.
+        showPhoto(full, room, index, index === 0 ? 'card' : 'gallery');
+        if (index === 0) {
+          const large = new Image();
+          large.src = photos[0].gallery;
+          large.decode().then(() => { full.src = large.src; }).catch(() => {});
+        }
+        stage.append(full);
+        const button = thumb.cloneNode(true) as HTMLButtonElement;
+        showPhoto(button.querySelector('img')!, room, index, 'thumbnail');
+        button.setAttribute('aria-pressed', String(!index));
+        button.addEventListener('click', () => {
+          for (const view of views) {
+            view.full.hidden = view.full !== full;
+            view.button.setAttribute('aria-pressed', String(view.button === button));
+          }
+          text('.caption', full.alt);
+        });
+        thumb.before(button);
+        return { full, button };
+      });
+      image.remove();
+      thumb.remove();
+      text('.caption', views[0].full.alt);
+    }
+    status.textContent = '';
+    article.hidden = false;
+  }, () => { status.textContent = 'Accommodation could not be loaded. Please refresh to try again.'; }, slug);
+</script>
+
+<style>
+  #tour-status:empty:has(+ [hidden]) {
+    max-width: 68rem;
+    height: min(60vh, 44rem);
+    margin: 6rem auto;
+    border-radius: 1rem;
+    background: #1256a00a;
+  }
+  #tour-status:empty:not(:has(+ [hidden])) { display: none; }
+  #tour-status { padding: 4rem 1rem; text-align: center; }
+  article[hidden] { display: none; }
+  article { overflow-wrap: anywhere; }
+  #intro, #story { white-space: pre-line; }
+  .views { overflow: auto; max-height: 60vh; }
+  .views button { flex-shrink: 0; }
+  article { font: 400 clamp(1rem, 1.2vw, 1.2rem)/1.7 Manrope, system-ui, sans-serif; color: #233f56; }
+  .overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 10%;
+    align-items: center;
+    max-width: 78rem;
+    margin: auto;
+    padding-inline: var(--page-gutter);
+  }
+  .hero {
+    display: flex;
+    align-items: stretch;
+    flex-direction: column;
+    gap: 1.25rem;
+    margin: auto;
+    padding-inline: var(--page-gutter);
+    max-width: min(78rem, max(45rem, 96svh));
+    padding-block: 1.5rem clamp(3rem, 6vw, 6rem);
+  }
+  .title, .filmstrip { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+  button { padding: 0; background: transparent; border: 0; cursor: pointer; }
+  .stage {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    cursor: zoom-in;
+    background: transparent;
+    position: relative;
+  }
+  img:not([hidden]) { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .stage img { position: absolute; inset: 0; }
+  h1, h2 { color: var(--santorini-blue); font: 400 clamp(3rem, 6.8vw, 6.75rem)/0.97 'Instrument Serif', Georgia, serif; letter-spacing: -0.035em; margin: 1rem 0 1.5rem; }
+  h1 { font-size: clamp(2.75rem, min(5.6vw, 7svh), 5.5rem); margin: 0; text-wrap: balance; }
+  a { color: var(--santorini-blue); text-decoration: none; font-size: 0.9375rem; border-radius: 4rem; width: fit-content; }
+  .back { grid-column: 1 / -1; border: 1px solid #1256a060; padding: 0.5rem 1.1rem; }
+  .check { flex: none; display: inline-block; background: var(--santorini-blue); color: white; padding: 0.9rem 1.5rem; }
+  a:hover { background: #102c48; color: white; }
+  .views { display: flex; gap: 0.7rem; width: min(65%, 28rem); }
+  .views button { width: min(22%, 6rem); aspect-ratio: 1.5; min-height: 0; padding: 3px; border: 1px solid transparent; }
+  .views button[aria-pressed=true], .views button:hover { border-color: var(--santorini-blue); }
+  .caption { font: italic 400 1.45rem 'Instrument Serif', Georgia, serif; color: var(--santorini-blue); text-align: right; }
+  .overview p + p { margin-top: 1em; }
+  .overview { padding-bottom: clamp(4rem, 8vw, 8rem); }
+  h2 { font-size: clamp(3rem, 4.6vw, 4.75rem); }
+  .eyebrow { color: var(--santorini-blue); text-transform: uppercase; letter-spacing: 0.17em; font-size: 0.75rem; }
+  p, dl, dd { margin: 0; }
+  dl div:not([hidden]) { display: flex; gap: 1rem; justify-content: space-between; padding: 1rem 0; border-bottom: 1px solid #1256a029; font-size: 0.95rem; }
+  dd { text-align: right; color: var(--santorini-blue); }
+  @media (min-width: 60rem) {
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 15%;
+      max-width: min(78rem, max(50rem, 110svh));
+      column-gap: 2.5%;
+    }
+    .title { grid-column: 1 / -1; }
+    .stage { aspect-ratio: 1.45; }
+    .filmstrip { flex-direction: column; justify-content: center; }
+    .views { flex-direction: column; width: 100%; }
+    .views button { width: 100%; }
+    .caption { text-align: center; font-size: 1.25rem; }
+  }
+  @media (max-width: 48rem) {
+    .overview { grid-template-columns: 100%; row-gap: 1.5rem; }
+    .hero { padding-top: 1rem; gap: 1rem; max-width: none; }
+    .title { display: contents; }
+    h1 { font-size: clamp(2.55rem, 10vw, 4.5rem); }
+    .stage { margin-inline: calc(-1 * var(--page-gutter)); width: 100vw; }
+    .filmstrip { flex-direction: column; gap: 0.35rem; }
+    .views { width: 100%; justify-content: center; gap: 0.4rem; }
+    .check { order: 1; align-self: center; }
+  }
+</style>

@@ -1,0 +1,49 @@
+@view-transition { navigation: auto; }
+
+/* The artwork moves over the already-rendered page. Keep the listing
+   and the incoming gallery out of the browser's default crossfade. */
+::view-transition-old(root),
+::view-transition-old(room-photo):only-child { animation: none; display: none; }
+::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-group(room-photo) {
+    z-index: 1;
+    animation-duration: 650ms;
+    animation-timing-function: cubic-bezier(.4,0,.18,1);
+  }
+  ::view-transition-old(room-photo) {
+    animation: none;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    mix-blend-mode: normal;
+  }
+  ::view-transition-new(room-photo) { animation: none; mix-blend-mode: normal; }
+  ::view-transition-new(room-photo):not(:only-child) { visibility: hidden; }
+}
+
+/* Keep fast navigations free of placeholder flashes, including on cached returns. */
+@media (prefers-reduced-motion: no-preference) {
+  :is(#catalog-status, #tour-status):empty {
+    animation: reveal-placeholder 160ms ease-out 180ms backwards;
+  }
+  @keyframes reveal-placeholder { from { opacity: 0; } }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Keep the room still while the listing comes into view. */
+  :root:has(.collection)::view-transition-old(root) {
+    display: block;
+    animation: none;
+    mix-blend-mode: normal;
+  }
+  :root:has(.collection)::view-transition-new(root) {
+    animation: show-list 220ms ease-out both;
+  }
+  @keyframes show-list { from { opacity: 0; } }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none; }
+}
