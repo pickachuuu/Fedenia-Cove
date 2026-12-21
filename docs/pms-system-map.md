@@ -9,8 +9,8 @@ The **property management system (PMS)** is where staff run the property day to 
 ```mermaid
 flowchart LR
     staff["Resort admins and employees"] --> dashboard["Operations staff portal"]
-    dashboard <-->|Staff reservations, rates and availability| api["Supabase Edge Functions"]
-    api <--> db[("Property, staff access, inventory, rates and reservations")]
+    dashboard <-->|Staff reservations, extras, rates and availability| api["Supabase Edge Functions"]
+    api <--> db[("Property, staff access, inventory, rates, extras and reservations")]
     guest["Guest"] --> website["Resort website"]
     website -.->|Later website booking| api
     website -.->|Later hosted checkout| provider["Payment provider"]
@@ -32,7 +32,9 @@ flowchart TD
     search --> available{"Available for every night?"}
     available -->|No| alternatives["Offer other dates or room types"]
     alternatives --> search
-    available -->|Yes| quote["Select rooms or villas and review total and policy"]
+    available -->|Yes| rooms["Select rooms or villas"]
+    rooms --> extras["Choose optional activities and add-ons or skip"]
+    extras --> quote["Review itemized total, deposit and policy"]
     quote --> details["Enter guest details"]
     details -->|Staff booking| offline["Verify and record offline deposit under resort policy"]
     offline --> confirmed["Confirm reservation and issue booking reference"]
@@ -49,8 +51,9 @@ flowchart TD
 ```
 
 - **Inventory.** Sell inventory by accommodation type. Check availability across every occupied night and reserve all requested units in a single operation. Pending and confirmed reservations, cleaning and unit closures reduce availability. Both Operations workspaces use the [same assignment rules](physical-units.md). Add checkout holds with website booking.
+- **Extras and pricing.** Both channels request the same server quote. Room charges and optional extras share one reservation reference. Apply authorized discounts before calculating the deposit. Only publish extras that can be fulfilled without a schedule or capacity check.
 - **Payments.** Record the quoted total and the amount due to confirm. For online payments, use verified updates from the provider. Keep reservation status and payment status separate so a deposit can confirm a stay with a balance still due. Apply repeated provider updates once. If payment succeeds after the hold expires, flag the payment for review or refund without automatically restoring the expired reservation.
-- **Booking changes.** For date or room-type changes, recheck inventory and show any price or balance difference before saving. Record refunds against the original payment and track their status.
+- **Booking changes.** For date or room-type changes, recheck inventory and show any price or balance difference before saving. Show the revised balance when staff edit extras and preserve prior payments. Record refunds against the original payment and track their status.
 
 ## Future PMS module — Beverage orders and room charges
 
@@ -89,20 +92,21 @@ Both booking channels use the same reservation logic and inventory.
 
 | Role | What they can do |
 | --- | --- |
-| Resort Admin | Manage staff access, accommodation types, rates, inventory, booking policies, and refund approvals. Can also perform Reservations Staff actions. |
-| Reservations Staff | View the calendar, create manual bookings, update guest contact details, cancel reservations within policy, and record verified offline deposits. |
+| Resort Admin | Manage staff access, accommodation types, rates, inventory, activities, add-ons, discount approvals, booking policies, and refund approvals. Can also perform Reservations Staff actions. |
+| Reservations Staff | View the calendar, create manual bookings, edit reservation extras, update guest contact details, cancel reservations within policy, and record verified offline deposits. |
 
 Everyone signs in through the same Operations portal with an individual Supabase Auth account. The UI shows screens and actions based on the user’s permissions. Edge Functions independently check the caller’s active property membership and permissions, and record who made changes. Additional roles can be added as PMS modules are approved.
 
 ## First release
 
-The [MVP roadmap](pms-mvp-plan.md) starts with one manual reservation in Operations and the inventory checks to support it. It then adds guest self-service to the website.
+The [MVP roadmap](pms-mvp-plan.md) starts with one manual reservation in Operations and the inventory checks to support it. Staff then verify itemized quotes with optional extras before recording payments. The next phase adds guest self-service to the website.
 
 ## Decisions to confirm with the client
 
 | Question | What it changes |
 | --- | --- |
-| Can guests book a room type, a specific unit, the whole property, or a day-use or event package? | Determines the inventory and calendar model. |
+| Can guests book a room type, a specific unit, the whole property, or a day-use stay? | Determines the inventory and calendar model. |
+| What is the official name and price of the ride provisionally called “Sky Bike”? Does it require time slots or equipment limits? | Determines whether the ride can be offered as a simple extra or needs scheduling and capacity controls first. |
 | What deposit percentage, offline payment methods, and cancellation terms should the resort use? | Defines what staff verify in Phase 1 and the terms shown in later website checkout. |
 | Where do bookings come from today, and which channels must work on day one? | Determines how existing reservations are brought in, how staff enter bookings, and whether a channel manager is needed at launch. |
 | What are the rules for cancellations, date changes, refunds, and no-shows? | Determines when inventory returns to sale and how payments are adjusted. |
@@ -110,4 +114,4 @@ The [MVP roadmap](pms-mvp-plan.md) starts with one manual reservation in Operati
 | Who enters beverage orders and who may charge them to a room? | Determines whether the first release needs staff entry, guest self-service, or both, and how it authorizes room charges. |
 | Which other sales or workflows belong in scope? | Clarifies whether to include events, stock tracking, or accounting exports. |
 
-For the Phase 1 review, walk through a manual booking with a verified deposit and a cancellation. Review counter sales and room charges if the client approves the related modules.
+For the Phase 1 review, walk through a manual booking with an optional activity, a verified deposit, a change to the extras and a cancellation. Review counter sales and room charges if the client approves the related modules.
