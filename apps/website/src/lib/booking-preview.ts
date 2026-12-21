@@ -1,6 +1,8 @@
 export type NightPrice = { date: string; price: number; percent: number };
 export type Photo = { card: string; thumbnail: string; gallery: string };
+export type Listing = { category: string; description: string; heading: string; story: string; features: string[]; captions: string[] };
 export type Room = {
+  listing?: Listing;
   included?:number; prices?: NightPrice[]; id: string; name: string; photos: Photo[]; nightly: number; sleeps: number;
   start: number; end: number; minimum: number; available: number; stayPrice: number;
 };

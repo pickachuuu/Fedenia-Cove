@@ -1,3 +1,4 @@
+import { rememberSpaces } from '../lib/spaces';
 import type { Addon } from '../../../../supabase/functions/_shared/demo/commerce';
 import { useEffect, useState } from 'react';
 import type { Room } from '../lib/booking-preview';
@@ -14,7 +15,9 @@ export function useAvailability(arrival: string, departure: string, valid: boole
     if (!dates) return;
     let controller: AbortController | undefined;
     let timeout: number;
+    let reconnect: number;
     async function load() {
+      window.clearTimeout(reconnect);
       controller?.abort();
       window.clearTimeout(timeout);
       const request = controller = new AbortController();
@@ -28,13 +31,26 @@ export function useAvailability(arrival: string, departure: string, valid: boole
         if (!response.ok) throw Error('Unavailable');
         const { options, addons, fee, restriction, terms, version, depositPercent } = await response.json();
         if (!Array.isArray(options)) throw Error('Invalid availability');
-        if (controller === request) setResult(restriction ? { dates, error: restriction } : { dates, options, addons, fee, terms, version, depositPercent });
+        if (controller !== request) return;
+        rememberSpaces(options);
+        setResult(restriction ? { dates, error: restriction } : { dates, options, addons, fee, terms, version, depositPercent });
       } catch {
-        if (controller === request) setResult({ dates, error: 'We couldn’t check availability. Please try again.' });
+        if (controller === request) {
+          unavailable();
+          reconnect = window.setTimeout(refresh, 30000);
+        }
       } finally {
         if (controller === request) window.clearTimeout(timeout);
       }
     }
+    function unavailable() {
+      controller?.abort();
+      controller = undefined;
+      window.clearTimeout(timeout);
+      setResult({ dates, error: 'We couldn’t check availability. Please try again.' });
+    }
+    window.addEventListener('offline', unavailable);
+    window.addEventListener('online', refresh);
     function refresh() { if (document.visibilityState === 'visible') void load(); }
     function restore(event: PageTransitionEvent) { if (event.persisted) refresh(); }
     void load();
@@ -42,6 +58,9 @@ export function useAvailability(arrival: string, departure: string, valid: boole
     document.addEventListener('visibilitychange', refresh);
     window.addEventListener('pageshow', restore);
     return () => {
+      window.removeEventListener('offline', unavailable);
+      window.removeEventListener('online', refresh);
+      window.clearTimeout(reconnect);
       window.clearInterval(timer);
       window.clearTimeout(timeout);
       controller?.abort();
