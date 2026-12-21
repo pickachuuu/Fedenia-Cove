@@ -1,3 +1,4 @@
+import { continuity, notice } from '../_shared/demo/continuity.ts';
 import { management, manage, digest } from './manage.ts';
 import { sendTestConfirmation, configuredMailbox } from '../_shared/demo/resend.ts';
 import { emailMedia } from '../_shared/demo/email-media.ts';
@@ -26,6 +27,8 @@ Deno.serve(async req => {
     if (!property || !secret) return unavailable();
     const admin = createClient(Deno.env.get('SUPABASE_URL')!,secret,{auth:{persistSession:false,autoRefreshToken:false}});
     const ids = {p_property_id:property,p_actor_id:'00000000-0000-4000-8000-000000000001'};
+    const service = await continuity(admin,property,null)({action:'status'});
+    if (service.paused) return reply({error:notice(service)},503);
     const action=guest.data;
     if (action?.action==='lookup' || action?.action==='redeem') {
       const session=crypto.randomUUID();

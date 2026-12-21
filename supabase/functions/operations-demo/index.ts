@@ -1,3 +1,6 @@
+import { validateCommand } from './continuity.ts';
+import { manifest } from '../_shared/demo/manifest.ts';
+import { continuity, notice } from '../_shared/demo/continuity.ts';
 import { report, validFilters, reportBases } from '../_shared/demo/reports.ts';
 import { emailMedia } from '../_shared/demo/email-media.ts';
 import { sweepPhotos } from '../_shared/demo/photo-storage.ts';
@@ -22,6 +25,21 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
     throw new TeamError(403, 'You don’t have access to booking data.');
   }
   const body = await request.json().catch(() => null);
+  const service = continuity(admin, propertyId, actorId);
+  if (body?.continuity) {
+    const command = validateCommand(body.continuity,role==='resort_admin',canView && permissions.includes('guests.view'),permissions.includes('communications.send'));
+    if (command.action==='manifest') {
+      const {data,error}=await admin.rpc('read_operations_demo',{p_property_id:propertyId,p_actor_id:actorId});
+      if (error || !data) throw new TeamError(503,'Manifest unavailable.');
+      const sheet=manifest(today('Asia/Manila').toString(),data.rooms,data.reservations);
+      await service({...command,day:sheet.day,rows:sheet.rows.length});
+      return sheet;
+    }
+    if (command.action==='health') return {...await service(command),status:await service({action:'status'})};
+    return service(command);
+  }
+  const status=await service({action:'status'});
+  if (status.paused && body?.emailSettings && body.emailSettings.action!=='settings') return {error:notice(status)};
   if (body?.report) {
     if (role!=='resort_admin' || !canView) throw new TeamError(403,'Admin access required.');
     const parsed=z.object({from:z.string(),to:z.string(),room:z.string(),source:z.string(),status:z.string(),basis:z.enum(reportBases).optional()}).safeParse(body.report);
@@ -65,9 +83,22 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
     return data as Omit<DemoSnapshot, 'startDate'> | null;
   }
 
+  const attempt=body?.operationId;
+  if (attempt!==undefined && !z.uuid().safeParse(attempt).success) throw new TeamError(400,'Invalid operation.');
+  const digest=attempt && change ? Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',
+    new TextEncoder().encode(JSON.stringify(input)))),b=>b.toString(16).padStart(2,'0')).join('') : undefined;
   const savingPhotos = change?.kind === 'room' && change.photoIds !== undefined;
   async function save(version: number, action: string, changes: DemoData | { id?: string }) {
-    const { data, error } = await admin.rpc(savingPhotos && action !== 'expire' && action !== 'seed' ? 'save_demo_space' : 'save_operations_demo', {
+    const rpc = savingPhotos && action !== 'expire' && action !== 'seed' ? 'save_demo_space' : 'save_operations_demo';
+    const track=attempt && change && action!=='seed' && action!=='expire';
+    if (track) {
+      const reference='reference' in change ? change.reference :
+        ('reservations' in changes ? changes.reservations[0]?.reference : undefined);
+      const record=await service({action:'begin',id:attempt,digest,kind:change.kind,reference});
+      if (record.result!=='pending') return false;
+    }
+    const { data, error } = await admin.rpc(track?'commit_demo_attempt':rpc, {
+      ...(track?{p_id:attempt,p_digest:digest,p_target:rpc}:{}),
       ...ids, p_version: version, p_action: action, p_changes: changes,
     });
     if (error?.code === '22023' && savingPhotos) throw new TeamError(400, 'Photo selection expired. Reopen the space and upload again.');
@@ -85,6 +116,16 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
   }
   if (!saved.guests || !saved.notes || !saved.communications) return { error: 'Install the guest records migration before using the demo.' };
   if (change && ['category', 'room', 'policy'].includes(change.kind) && !saved.policy) return { error: 'Install the resort settings migration before saving.' };
+  if (change && attempt) {
+    const prior=await service({action:'lookup',id:attempt,digest});
+    if (prior.result==='saved') {
+      const current=createWorkspace(startDate,actor,false);
+      current.setState(saved);
+      return {snapshot:staffSnapshot(current.getState(),saved.version,permissions),reference:prior.reference};
+    }
+    if (prior.result!=='absent') return {error:'Review the earlier operation before trying again.'};
+  }
+  if (change && status.paused) return {error:notice(status)};
   if ('version' in input && input.version !== saved.version) return stale;
 
   if (change && saved.rooms.some(room => !room.physical)) return { error: 'Physical inventory setup is in progress. Refresh shortly.' };
@@ -138,7 +179,7 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
 
   const snapshot = staffSnapshot(store.getState(), saved.version, permissions);
   if (bookingKey && permissions.includes('communications.view')) snapshot.testRecipient = testMailbox;
-  return { snapshot };
+  return { snapshot, service: { paused:status.paused, notice:notice(status) } };
 });
 
 Deno.serve(handler);

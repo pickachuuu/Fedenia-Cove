@@ -1,0 +1,44 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {systemFixture} from './fixture.mjs';
+
+test('continuity permissions, maintenance, private manifest and operation recovery',async t=>{
+  const {origin,pool}=await systemFixture(t);
+  const base=origin+'/functions/v1/';
+  async function post(body,admin=false,status=200){
+    const response=await fetch(base+'operations-demo',{method:'POST',headers:{Authorization:'Bearer qa-'+(admin?'admin':'session'),
+      'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const data=await response.json();
+    assert.equal(response.status,status,JSON.stringify(data.error));
+    return data;
+  }
+  const {snapshot}=await post({kind:'load'});
+  const cmd=(action,fields={},admin=true,status=200)=>post({continuity:{action,...fields}},admin,status);
+  await cmd('health',{},false,403);
+  const sheet=await cmd('manifest',{},false);
+  assert.ok(sheet.generated);
+  assert.doesNotMatch(JSON.stringify(sheet),/email|phone|payment|total|notes|@/i);
+  assert.equal((await cmd('health')).events[0].event.action,'manifest');
+  const operationId=crypto.randomUUID();
+  const unitRequest={version:snapshot.version,change:{kind:'cancel',reference:snapshot.reservations.find(x=>x.status==='confirmed'&&!x.checkedInAt).reference}};
+  const request={operationId,unitRequest};
+  const pair=await Promise.all([post(request),post(request)]);
+  assert.ok(pair.some(x=>x.snapshot));
+  assert.equal((await post(request)).snapshot.version,snapshot.version+1);
+  assert.equal((await cmd('lookup',{id:operationId},false)).result,'saved');
+  assert.equal((await cmd('lookup',{id:operationId})).result,'absent');
+  assert.ok((await post({...request,unitRequest:{...unitRequest,version:999}})).error);
+  await pool.query("update operations_demo.attempts set started=now()-interval '1 minute'");
+  const [entry]= (await cmd('health')).review;
+  assert.equal(entry.reference,unitRequest.change.reference);
+  await cmd('resolve',{id:entry.id,actor:entry.actor_id,result:entry.result,note:'Checked record'});
+  assert.equal((await cmd('health')).review.length,0);
+  const window={start:new Date(Date.now()-5000).toISOString(),end:new Date(Date.now()+60000).toISOString()};
+  await cmd('schedule',window,false,403);
+  await cmd('schedule',window);
+  const status=async()=> (await fetch(base+'guest-availability?health=1')).json();
+  assert.equal((await status()).paused,true);
+  assert.match((await post(unitRequest)).error,/maintenance/);
+  await cmd('cancel');
+  assert.equal((await status()).paused,false);
+});
