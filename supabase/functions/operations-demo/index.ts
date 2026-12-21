@@ -1,7 +1,7 @@
 import { validateCommand } from './continuity.ts';
-import { validateCommand } from './continuity.ts';
 import { manifest } from '../_shared/demo/manifest.ts';
 import { continuity, notice } from '../_shared/demo/continuity.ts';
+import { demoCatalog } from '../_shared/demo/commerce.ts';
 import { report, validFilters, reportBases } from '../_shared/demo/reports.ts';
 import { emailMedia } from '../_shared/demo/email-media.ts';
 import { sweepPhotos } from '../_shared/demo/photo-storage.ts';
@@ -71,7 +71,7 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
     if (error || !data) throw new TeamError(503, 'Email settings are unavailable.');
     return data;
   }
-  const parsed = demoRequest.safeParse(body?.unitRequest ?? body?.spaceRequest ?? body?.guestRequest ?? body?.inventoryRequest ?? body?.ratedRequest ?? body);
+  const parsed = demoRequest.safeParse(body?.activityPhotoRequest ?? body?.unitRequest ?? body?.spaceRequest ?? body?.guestRequest ?? body?.inventoryRequest ?? body?.ratedRequest ?? body);
   if (!parsed.success) throw new TeamError(400, 'Check the details and try again.');
   const input = parsed.data;
   const change = 'change' in input ? input.change : undefined;
@@ -88,9 +88,11 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
   if (attempt!==undefined && !z.uuid().safeParse(attempt).success) throw new TeamError(400,'Invalid operation.');
   const digest=attempt && change ? Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',
     new TextEncoder().encode(JSON.stringify(input)))),b=>b.toString(16).padStart(2,'0')).join('') : undefined;
+  let activityPhotos = false;
   const savingPhotos = change?.kind === 'room' && change.photoIds !== undefined;
   async function save(version: number, action: string, changes: DemoData | { id?: string }) {
-    const rpc = savingPhotos && action !== 'expire' && action !== 'seed' ? 'save_demo_space' : 'save_operations_demo';
+    const rpc = activityPhotos && action === 'policy' ? 'save_demo_activity_photos'
+      : savingPhotos && action !== 'expire' && action !== 'seed' ? 'save_demo_space' : 'save_operations_demo';
     const track=attempt && change && action!=='seed' && action!=='expire';
     if (track) {
       const reference='reference' in change ? change.reference :
@@ -102,6 +104,7 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
       ...(track?{p_id:attempt,p_digest:digest,p_target:rpc}:{}),
       ...ids, p_version: version, p_action: action, p_changes: changes,
     });
+    if (error?.code === '22023' && activityPhotos) throw new TeamError(400, 'Photo unavailable. Reopen the activity and upload again.');
     if (error?.code === '22023' && savingPhotos) throw new TeamError(400, 'Photo selection expired. Reopen the space and upload again.');
     if (error) throw error;
     return data === true;
@@ -132,6 +135,8 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
   if (change && saved.rooms.some(room => !room.physical)) return { error: 'Physical inventory setup is in progress. Refresh shortly.' };
   const store = createWorkspace(startDate, actor, false);
   if (saved.policy) saved.policy = { ...saved.policy, catalog: demoCatalog(saved.policy.catalog) };
+  activityPhotos = change?.kind === 'policy' && !!(change.policy.catalog?.addons.some(a => a.photoId)
+    || saved.policy?.catalog?.addons.some(a => a.photoId));
   store.setState(saved);
   store.getState().expireHolds();
   if (saved.reservations !== store.getState().reservations) {
@@ -174,7 +179,7 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
         p_property_id: propertyId, p_id: id, p_result: outcome,
       }), fetch, emailMedia(admin, propertyId, rooms));
     if (!committed) return stale;
-    if (savingPhotos) await sweepPhotos(admin, propertyId);
+    if (savingPhotos || activityPhotos) await sweepPhotos(admin, propertyId);
     if (change.kind !== 'read-notifications') saved.version++;
     if (resultSaved) saved.version++;
   }

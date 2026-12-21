@@ -188,7 +188,7 @@ export function publicAddons(policy: ResortPolicy | undefined, rooms: Accommodat
   return (
     policy?.catalog?.addons
       .filter((a) => a.enabled)
-      .map((a) => ({ ...a, rooms: a.rooms.map((id) => listed.get(id) ?? 'unlisted') })) ?? []
+      .map(({ photoId: _privatePhoto, ...a }) => ({ ...a, rooms: a.rooms.map((id) => listed.get(id) ?? 'unlisted') })) ?? []
   );
 }
 

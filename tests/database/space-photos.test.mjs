@@ -55,3 +55,32 @@ test('space photo claims, stale saves and cleanup are isolated', async t => {
   assert.equal(await scalar('demo_photo_cleanup($1)',[property]),abandoned);
   assert.equal(await scalar("has_function_privilege('authenticated','public.demo_space_photo(uuid,uuid,text,uuid)','execute')"),false);
 });
+
+test('activity images are claimed by the uploader, remain private and retire on replacement or removal', async t => {
+  const { pool } = await cluster(t);
+  const scalar = async (sql, params) => (await pool.query('select ' + sql + ' as value', params)).rows[0]?.value;
+  const property = await scalar('(select id from properties limit 1)');
+  const actor = crypto.randomUUID(), other = crypto.randomUUID(), activity = crypto.randomUUID();
+  const photo = (action, id) => scalar('demo_space_photo($1,$2,$3,$4)', [property,actor,action,id]);
+  const save = (version, photoId, owner = actor, id = activity) => scalar('save_demo_activity_photos($1,$2,$3,$4,$5)',
+    [property,owner,version,'policy',{policy:{catalog:{addons:[{id, category:'activity',photoId}]}}}]);
+  await scalar("save_operations_demo($1,$2,0,'seed',$3)", [property,actor,{rooms:[]}]);
+  const first = await photo('begin');
+  await assert.rejects(save(1,first),/Invalid activity photo/);
+  await photo('ready',first);
+  await assert.rejects(save(1,first,other),/Invalid activity photo/);
+  assert.equal(await save(1,first),true);
+  assert.equal(await photo('read',first),first);
+  assert.equal(await scalar('demo_guest_photo_room($1,$2)',[property,first]),null);
+  assert.equal(await photo('discard',first),null);
+  await assert.rejects(save(2,first,actor,crypto.randomUUID()),/Invalid activity photo/);
+  const next = await photo('begin');
+  await photo('ready',next);
+  assert.equal(await save(1,next),false);
+  assert.equal(await save(2,next),true);
+  assert.equal(await photo('read',first),null);
+  assert.equal(await photo('read',next),next);
+  assert.equal(await save(3,undefined,other),true);
+  assert.equal(await photo('read',next),null);
+  assert.equal(await scalar("has_function_privilege('authenticated','public.save_demo_activity_photos(uuid,uuid,bigint,text,jsonb)','execute')"),false);
+});

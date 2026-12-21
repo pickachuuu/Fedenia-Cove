@@ -4,6 +4,7 @@ import type { Charge } from './rates.ts';
 export type Selection = { code?: string; extras?: Record<string, number> };
 export type Addon = {
   category?: 'activity' | 'addon';
+  photoId?: string;
   id: string;
   name: string;
   description: string;
@@ -65,6 +66,9 @@ export const sameSelection = (a?: Selection, b?: Selection) =>
   JSON.stringify(normalize(a)) === JSON.stringify(normalize(b));
 
 export function catalogProblem(c: Catalog, rooms: AccommodationType[]) {
+  const photos = c.addons.filter(a => a.photoId);
+  if (photos.some(a => a.category !== 'activity') || new Set(photos.map(a => a.photoId)).size !== photos.length)
+    return 'Choose a separate photo for each activity.';
   if (Object.entries(c.included).some(([id, n]) => !rooms.some((r) => r.id === id && n <= r.occupancy)))
     return 'Included guests must fit each space.';
   if (
