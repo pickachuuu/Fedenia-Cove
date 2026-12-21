@@ -1,6 +1,7 @@
 ---
 interface Props { overlay?: boolean }
 const { overlay = false } = Astro.props;
+const currentPage = Astro.url.pathname.replace(/\/$/, '');
 const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
 ---
 <header class:list={["site-header", { overlay }]} data-scrolled={!overlay || undefined} data-past-hero={!overlay || undefined}>
@@ -20,8 +21,8 @@ const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
     </button>
     <div class="site-menu" id="site-menu" data-lenis-prevent>
       <a href="/" aria-current={overlay ? 'location' : undefined}>Home</a>
-      <a href="/#stay">About Us</a>
-      <a href="/book" data-section="accommodation" aria-current={!overlay ? 'location' : undefined}>Accommodation</a>
+      <a href="/about" data-section="stay" aria-current={currentPage === '/about' ? 'page' : undefined}>About Us</a>
+      <a href="/accommodation" data-section="accommodation" aria-current={currentPage === '/accommodation' ? 'page' : currentPage.startsWith('/accommodation/') ? 'location' : undefined}>Accommodation</a>
       <details>
         <summary>Our Services</summary>
         <div class="services">
@@ -31,7 +32,7 @@ const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
         </div>
       </details>
       <a href="/#contact">Contact Us</a>
-      <a class="booking-cta" href={bookingUrl}>Book Now</a>
+      <a class="booking-cta" href={bookingUrl} aria-current={currentPage === '/book' ? 'page' : undefined}>Book Now</a>
     </div>
   </nav>
 </header>

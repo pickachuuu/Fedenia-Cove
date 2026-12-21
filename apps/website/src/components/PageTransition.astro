@@ -1,0 +1,177 @@
+---
+// The outer passes leave a thin, uneven wash along the edge of the brush.
+const strokes = {
+  draw: 'M-120 204 C145 -64 421 100 682 22 C954 -59 1118 156 966 384 C823 600 589 488 314 604 C110 690 -96 532 61 330 C230 111 459 301 684 177 C879 70 976 346 701 381 C491 408 253 550 216 411 C182 283 436 368 578 290',
+  clear: 'M-156 213 C48 -140 402 128 731 8 C993 -88 1152 278 990 474 C764 746 471 470 221 616 C-10 751 -146 377 145 224 C382 99 567 247 769 153 C991 50 897 417 652 454 C411 490 338 592 219 457 C93 314 419 257 615 274 C866 296 1046 433 1130 796',
+};
+// Shorter, stacked turns keep the brush round on tall screens.
+const portrait = {
+  draw: 'M-85 152 C90 -15 480 -50 480 94 C480 226 8 146 8 313 C8 465 502 292 502 496 C502 694 0 514 0 702 C0 865 475 696 475 874 C475 986 182 940 -76 1030',
+  clear: 'M-85 128 C86 -42 482 -30 482 99 C482 254 14 139 14 306 C14 479 496 302 496 503 C496 681 5 516 5 704 C5 878 486 677 486 855 C486 1016 50 859 50 986 C50 1070 346 906 565 1000',
+};
+const layouts = [
+  { viewBox: '0 0 1000 625', paths: strokes, name: 'landscape' },
+  { viewBox: '0 0 500 1000', paths: portrait, name: 'portrait' },
+];
+const passes = [
+  { spread: 15, opacity: 0.13, offset: 'translate(-3 1)' },
+  { spread: 9, opacity: 0.3, offset: 'translate(2 -2)' },
+  { spread: 4, opacity: 0.55, offset: 'translate(-1 1)' },
+  { spread: 0, opacity: 1, offset: '' },
+];
+---
+<div class="page-ink" aria-hidden="true">
+  {layouts.map(({ viewBox, paths, name }) => (
+    <svg viewBox={viewBox} preserveAspectRatio="none" class={name}>
+      {Object.entries(paths).map(([phase, d]) => (
+        <g class={phase}>
+          {passes.map(({ spread, opacity, offset }) => (
+            <path d={d} pathLength="100" transform={offset} opacity={opacity} style={`--spread: ${spread}px`} />
+          ))}
+        </g>
+      ))}
+    </svg>
+  ))}
+  <img src="/brand/working-logo/emblem.svg" alt="" width="972" height="962" />
+</div>
+
+<script is:inline>
+  (() => {
+    const ink = document.querySelector('.page-ink');
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    const key = 'fedenia-scribble';
+    const pathOf = url => url.pathname.replace(/\/$/, '');
+    const isRoom = path => path.startsWith('/accommodation/');
+    const nativeOptOut = document.createElement('style');
+    nativeOptOut.textContent = '@view-transition { navigation: none; }';
+    const reset = () => {
+      delete ink.dataset.phase;
+      nativeOptOut.remove();
+    };
+
+    function reveal() {
+      reset();
+      try {
+        const entry = JSON.parse(sessionStorage.getItem(key) || 'null');
+        sessionStorage.removeItem(key);
+        if (entry?.path === pathOf(location) && Date.now() - entry.time < 15000 && !motion.matches) {
+          ink.dataset.phase = 'in';
+        }
+      } catch { /* Keep normal navigation when storage is unavailable. */ }
+    }
+
+    reveal();
+    window.addEventListener('pageshow', event => {
+      if (event.persisted) reveal();
+    });
+    ink.addEventListener('animationend', event => {
+      if (event.animationName === 'clear-ink') reset();
+    });
+
+    document.addEventListener('click', event => {
+      if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey ||
+          event.shiftKey || event.altKey) return;
+      const link = event.target.closest('a[href]');
+      if (!link || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
+      const url = new URL(link.href, location.href);
+      const from = pathOf(location);
+      const to = pathOf(url);
+      if (url.origin !== location.origin || from === to ||
+          (from === '/accommodation' && isRoom(to)) ||
+          (isRoom(from) && to === '/accommodation')) return;
+
+      // Only listing ↔ room links use the browser's shared photo transition.
+      if (from === '/accommodation' || isRoom(from)) document.head.append(nativeOptOut);
+      if (motion.matches || /^\/(?:book|manage-booking)(?:\/|$)/.test(to)) return;
+
+      if (ink.dataset.phase === 'out') { event.preventDefault(); return; }
+      try {
+        sessionStorage.setItem(key, JSON.stringify({ path: to, time: Date.now() }));
+      } catch { return; }
+      event.preventDefault();
+      ink.dataset.phase = 'out';
+      const animation = ink.getAnimations({ subtree: true }).find(a => a.animationName === 'draw-ink');
+      const navigate = () => {
+        // Restore interaction if navigation is cancelled by the browser.
+        window.setTimeout(reset, 5000);
+        location.assign(url.href);
+      };
+      if (animation) animation.finished.then(navigate, navigate);
+      else navigate();
+    });
+  })();
+</script>
+
+<style is:global>
+  .page-ink {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+    pointer-events: none;
+    /* Keep the emblem centered while the new page settles its layout height. */
+    grid-template-rows: 100svh;
+    color: var(--santorini-blue, #1256a0);
+  }
+  .page-ink svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 100 101;
+  }
+  .page-ink svg.portrait { display: none; }
+  @media (max-aspect-ratio: 4/5) {
+    .page-ink svg.landscape { display: none; }
+    .page-ink svg.portrait { display: block; }
+  }
+  .page-ink img {
+    position: relative;
+    width: min(38vmin, 24rem);
+    aspect-ratio: 972 / 962;
+    height: auto;
+    filter: brightness(0) invert(1);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .page-ink[data-phase] { display: grid; place-items: center; }
+    .page-ink[data-phase="out"] { pointer-events: auto; }
+    .page-ink[data-phase="out"] .clear,
+    .page-ink[data-phase="in"] .draw { display: none; }
+    .page-ink[data-phase="out"] .draw path {
+      animation: draw-ink 820ms linear both;
+    }
+    .page-ink[data-phase="in"] .clear path {
+      animation: clear-ink 840ms linear both;
+    }
+    .page-ink[data-phase="out"] img {
+      animation: reveal-emblem 175ms 645ms ease-out both;
+    }
+    .page-ink[data-phase="in"] img {
+      animation: reveal-emblem 155ms 35ms ease-in reverse both;
+    }
+    @keyframes reveal-emblem {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes draw-ink {
+      0% { stroke-dashoffset: 100; stroke-width: calc(18px + var(--spread)); }
+      18% { stroke-dashoffset: 89; stroke-width: calc(42px + var(--spread)); }
+      38% { stroke-dashoffset: 61; stroke-width: calc(95px + var(--spread)); }
+      60% { stroke-dashoffset: 26; stroke-width: calc(186px + var(--spread)); }
+      76% { stroke-dashoffset: 5; stroke-width: calc(330px + var(--spread)); }
+      84%, 100% { stroke-dashoffset: 0; stroke-width: calc(490px + var(--spread)); }
+    }
+    @keyframes clear-ink {
+      0%, 12% { stroke-dashoffset: 0; stroke-width: calc(490px + var(--spread)); }
+      28% { stroke-dashoffset: -14; stroke-width: calc(350px + var(--spread)); }
+      52% { stroke-dashoffset: -57; stroke-width: calc(200px + var(--spread)); }
+      72% { stroke-dashoffset: -85; stroke-width: calc(108px + var(--spread)); }
+      88% { stroke-dashoffset: -97; stroke-width: calc(50px + var(--spread)); }
+      100% { stroke-dashoffset: -101; stroke-width: calc(22px + var(--spread)); }
+    }
+  }
+</style>
