@@ -29,6 +29,17 @@ export type Promotion = {
 };
 export type Catalog = { included: Record<string, number>; fee: number; addons: Addon[]; promotions: Promotion[] };
 export const emptyCatalog: Catalog = { included: {}, fee: 0, addons: [], promotions: [] };
+// Use a stable ID across demo reads so renaming or disabling the ride survives reloads.
+const skyBikeId = 'c33489a2-4553-4f35-9ef3-80158e022df0';
+export function demoCatalog(catalog: Catalog = emptyCatalog): Catalog {
+  if (catalog.addons.some(a => a.id === skyBikeId || a.name.trim().toLowerCase() === 'sky bike')) return catalog;
+  const ride: Addon = {
+    id: skyBikeId, category: 'activity', name: 'Sky Bike', description: '',
+    basis: 'ride', amount: 50000, limit: 4, rooms: [], enabled: true,
+  };
+  return { ...catalog, addons: [...catalog.addons, ride] };
+}
+
 export type Adjustment = {
   addonId?: string;
   category?: Addon['category'];

@@ -1,4 +1,5 @@
 import { continuity, notice } from '../_shared/demo/continuity.ts';
+import { demoCatalog } from '../_shared/demo/commerce.ts';
 import { management, manage, digest } from './manage.ts';
 import { sendTestConfirmation, configuredMailbox } from '../_shared/demo/resend.ts';
 import { emailMedia } from '../_shared/demo/email-media.ts';
@@ -58,6 +59,7 @@ Deno.serve(async req => {
       const access=action && 'token' in action ? await admin.rpc('demo_guest_access',{
         p_property_id:property,p_action:'read',p_digest:await digest(action.token)}) : undefined;
       if (access?.error) return unavailable();
+      if (data.policy) data.policy.catalog = demoCatalog(data.policy.catalog);
       const change=action ? manage(action,data,day,access?.data) : await checkout(input.data!,data,day);
 
       if ('error' in change) return reply(change,409);

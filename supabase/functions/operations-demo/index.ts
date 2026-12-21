@@ -1,4 +1,5 @@
 import { validateCommand } from './continuity.ts';
+import { validateCommand } from './continuity.ts';
 import { manifest } from '../_shared/demo/manifest.ts';
 import { continuity, notice } from '../_shared/demo/continuity.ts';
 import { report, validFilters, reportBases } from '../_shared/demo/reports.ts';
@@ -130,6 +131,7 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
 
   if (change && saved.rooms.some(room => !room.physical)) return { error: 'Physical inventory setup is in progress. Refresh shortly.' };
   const store = createWorkspace(startDate, actor, false);
+  if (saved.policy) saved.policy = { ...saved.policy, catalog: demoCatalog(saved.policy.catalog) };
   store.setState(saved);
   store.getState().expireHolds();
   if (saved.reservations !== store.getState().reservations) {

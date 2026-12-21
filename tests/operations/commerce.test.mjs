@@ -28,7 +28,7 @@ test('admin manages extras, reviews requests and exports a filtered report', { t
   await page.getByLabel('Amount (PHP)', { exact: true }).fill('550');
   await press('Save item');
   await page.getByText(/Extra bed · Per booking/).waitFor();
-  assert.equal(state.store.getState().policy.catalog.addons[0].amount, 55000);
+  assert.equal(state.store.getState().policy.catalog.addons.find(a => a.name === 'Extra bed').amount, 55000);
   assert.equal(await page.getByRole('button', { name: 'Create promotion' }).count(), 0);
   await page.getByRole('tab', { name: 'Promotions' }).click();
   await press('Create promotion');
@@ -42,7 +42,7 @@ test('admin manages extras, reviews requests and exports a filtered report', { t
   await page.getByText('Disabled', { exact: true }).waitFor();
   await press('Enable');
   await page.getByText('Active', { exact: true }).waitFor();
-  assert.equal(state.store.getState().policy.catalog.addons[0].amount, 55000);
+  assert.equal(state.store.getState().policy.catalog.addons.find(a => a.name === 'Extra bed').amount, 55000);
   await overflow();
   await page.goto(base + '/reservations');
   const register = page.getByRole('tab', { name: 'Register', exact: true });

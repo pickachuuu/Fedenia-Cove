@@ -1,4 +1,5 @@
 import { continuity, notice } from '../_shared/demo/continuity.ts';
+import { demoCatalog } from '../_shared/demo/commerce.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import { today } from '@internationalized/date';
 import { guestAvailability, searchDates } from './catalog.ts';
@@ -27,6 +28,7 @@ Deno.serve(async request => {
     if (!dates) return fail(400);
     const { data, error } = await admin.rpc('read_operations_demo', { p_property_id: property, p_actor_id: null });
     if (error || !data) return fail(503);
+    if (data.policy) data.policy.catalog = demoCatalog(data.policy.catalog);
     const result = guestAvailability(data, dates, Deno.env.get('SUPABASE_URL')!);
     return Response.json({ ...result, maintenance: notice(service), ...(service.paused ? { restriction: notice(service) } : {}) }, { headers });
   } catch {

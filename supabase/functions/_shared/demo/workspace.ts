@@ -1,4 +1,4 @@
-import { retainRedemption, sameSelection, type Selection } from './commerce.ts';
+import { demoCatalog, retainRedemption, sameSelection, type Selection } from './commerce.ts';
 import { assignLines, checkInProblem, migrateInventory, type Choices, type Move } from './physical.ts';
 import { makeConfirmation, type Communication } from './communications.ts';
 import type { GuestNote, GuestProfile } from './preview-data.ts';
@@ -206,7 +206,7 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
     return {
       actor, guests, notes, communications,
       startDate,
-      policy: defaultPolicy,
+      policy: preview ? { ...defaultPolicy, catalog: demoCatalog() } : defaultPolicy,
       ...inventory,
       notifications: preview ? sampleReservationNotifications(examples) : [],
       markNotificationsRead(id) {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { quoteStay, defaultPolicy, retainRedemption, addDays, lateCancellation } from '../_shared/demo/preview-data.ts';
+import { demoCatalog, quoteStay, defaultPolicy, retainRedemption, addDays, lateCancellation } from '../_shared/demo/preview-data.ts';
 import { report, csv } from '../_shared/demo/reports.ts';
 import { manage } from '../guest-checkout/manage.ts';
 
@@ -235,4 +235,16 @@ test('a receipt or refund cannot be credited to another booking at the same prop
   assert.equal(refund('QA-Refund').error, undefined);
   assert.match(pay(second, ' qa-refund '), /already been recorded/);
   assert.equal(pay(second, 'QA-Other'), undefined);
+});
+
+test('demo catalog keeps custom pricing, renamed rides and disabled legacy samples', () => {
+  const seeded = demoCatalog(catalog);
+  assert.equal(seeded.addons.length, catalog.addons.length + 1);
+  const sample = seeded.addons.at(-1);
+  assert.equal(sample.name, 'Sky Bike');
+  assert.equal(sample.enabled, true);
+  for (const patch of [{ name: 'Rail Bike' }, { id: crypto.randomUUID() }]) {
+    const edited = { ...seeded, addons: [{ ...sample, ...patch, amount: 65000, enabled: false }] };
+    assert.equal(demoCatalog(edited), edited);
+  }
 });
