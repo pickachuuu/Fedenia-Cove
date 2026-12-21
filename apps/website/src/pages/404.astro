@@ -1,0 +1,54 @@
+---
+import ResortLayout from '../layouts/ResortLayout.astro';
+import lostAtSea from '../assets/lost-at-sea.svg';
+---
+<ResortLayout title="404 · Page not found | Fedenia Cove" description="Return to Fedenia Cove to explore the resort.">
+  <meta slot="head" name="robots" content="noindex" />
+  <section aria-labelledby="lost-heading">
+    <img src={lostAtSea.src} width="900" height="400" alt="404" fetchpriority="high" />
+    <h1 id="lost-heading">A little <em>off course</em></h1>
+    <p>We couldn’t find this page. Let’s get you back to the cove.</p>
+    <a href="/">
+      <svg aria-hidden="true" width="21" height="20" viewBox="0 0 21 20" fill="none">
+        <path d="M20 10H2m7-7-7 7 7 7" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+      </svg>
+      Back to home
+    </a>
+  </section>
+</ResortLayout>
+
+<style>
+  section {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(100svh - 3.75rem);
+    padding: 2.5rem 1.25rem clamp(4rem, 10svh, 8rem);
+    text-align: center;
+    color: var(--santorini-blue);
+    font: 400 clamp(1rem, 1.2vw, 1.125rem)/1.6 Manrope, system-ui, sans-serif;
+  }
+  img { width: min(100%, 54rem, 98svh); height: auto; }
+  h1 {
+    margin: clamp(1.25rem, 3svh, 2.25rem) 0 0;
+    font: 400 clamp(2.85rem, 6vw, 5.75rem)/1.06 'Instrument Serif', Georgia, serif;
+    letter-spacing: -0.035em;
+  }
+  em { margin-inline-start: 0.05em; }
+  p { margin: 1rem 0 2rem; max-width: 34em; color: #41566b; text-wrap: balance; }
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.95rem 1.65rem;
+    border-radius: 99rem;
+    color: #fff;
+    background: var(--santorini-blue);
+    text-decoration: none;
+    font-size: 1rem;
+  }
+  a:hover { background: #103b72; }
+  a:focus-visible { outline: 2px solid var(--santorini-blue); outline-offset: 5px; }
+</style>

@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" fill="none" stroke="#1256a0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <path id="four" fill="#1256a0" stroke="none" fill-rule="evenodd" d="M0 242 135 57h19v179h32l-4 15h-28v49q0 24 30 25v6H77v-6q33-1 33-25v-49H0Zm14-6h96V103Z"/>
+    <clipPath id="port"><ellipse cx="450" cy="195" rx="75" ry="131"/></clipPath>
+    <pattern id="shade" width="5" height="5" patternUnits="userSpaceOnUse">
+      <path d="m0 5 5-5" stroke-width=".85"/>
+    </pattern>
+    <g id="bird" stroke-width="2.8">
+      <path d="M0 0Q10-3 18 5Q22-4 34-6"/>
+    </g>
+    <g id="wave">
+      <path d="M0 0q12 6 24 0t24 0 24 0 24 0 24 0 24 0 24 0 24 0"/>
+    </g>
+    <g id="tree">
+      <path d="M0 2v-16M0-6C-11-14-5-47 0-64 5-44 12-14 0-6Z" fill="#1256a0"/>
+      <path d="M-1-15v-25m0 13 3-5m-3 10-2-4" stroke="#fcfaf5" stroke-width="1.1"/>
+    </g>
+    <g id="house" fill="#fcfaf5">
+      <path d="M0 0v-44l42-5 19 7V0Z"/>
+      <path d="M42-48v48h19v-42Z" fill="url(#shade)"/>
+      <path d="M-2-44v-5l44-5 21 8v5l-21-8Z"/>
+      <path d="M8 0v-22a7 7 0 0 1 14 0V0m8-33h6v10h-6Z" fill="#1256a0"/>
+      <path d="M12-2v-19" stroke="white" stroke-width="1"/>
+    </g>
+    <g id="leaf">
+      <path d="M0 0Q-2-23 24-28 23-9 0 0Z" fill="#1256a0"/>
+      <path d="M3-5 17-21" stroke="#fcfaf5" stroke-width="1.2"/>
+    </g>
+    <g id="flower" stroke="#c95563" stroke-width="1.2">
+      <path d="M0 0Q-20-1-13-17-2-17 0 0Z" fill="#ec8391"/>
+      <path d="M0 0Q-5-18 12-18 17-5 0 0Z" fill="#e96179"/>
+      <path d="M0 0Q11-9 17 3 8 14 0 0Z" fill="#f3a1a0"/>
+      <circle r="3.4" fill="#ffcf68" stroke="#fff6df" stroke-width="2"/>
+    </g>
+  </defs>
+
+  <!-- The middle numeral frames a view out to sea. -->
+  <use href="#four" x="150"/>
+  <use href="#four" x="562"/>
+  <ellipse cx="450" cy="195" rx="105" ry="141" fill="#1256a0"/>
+  <g clip-path="url(#port)">
+    <path fill="#fcfaf5" stroke="none" d="M370 55h160v275H370Z"/>
+    <circle cx="468" cy="146" r="29" fill="#f4bc56" stroke="none"/>
+    <path d="M468 107V91m-14 18-5-13m-7 21-10-11m-1 26-13-6m-1 19h9m56-35 5-14m6 23 12-12m0 25 15-6m-10 20h8" stroke="#e4a436" stroke-width="2.4"/>
+    <path d="M370 178q22 3 46 22l12 6 29-6q18-9 39-11l36-20v71H370Z" fill="#d3e3ed"/>
+    <path d="M367 190q29 2 53 24h48q21-15 64-22v26H367Z" fill="url(#shade)"/>
+    <path d="M363 217h180v118H363Z" fill="#dcebf0"/>
+    <path d="M371 227h29m80-3h44m-24 8h29m-148 5h27m-32 19h30m74-8h52m-37-7h-8m-94 28h30m75-6h22" stroke-width="1.3"/>
+    <use href="#wave" x="354" y="274"/>
+    <use href="#wave" x="366" y="285"/>
+    <use href="#wave" x="354" y="296"/>
+    <use href="#wave" x="378" y="307"/>
+    <use href="#wave" x="362" y="318"/>
+    <g transform="rotate(-5 448 256)" fill="#fcfaf5">
+      <path d="M452 255v-92m-2 9-16 4 16 4" stroke-width="2.5"/>
+      <path d="M447 184q-7 30-38 61 20-5 38 1Zm10 10q14 33 30 55l-30-4Z"/>
+      <path d="M442 204q-7 18-23 35m42-26 17 29" stroke-width="1.2"/>
+      <path d="M403 251q45 9 92 3l-14 12-65-1Z" fill="#1256a0"/>
+      <path d="m416 257 58 4" stroke="white" stroke-width="1.4"/>
+    </g>
+  </g>
+  <use href="#bird" transform="translate(274 38) rotate(10) scale(.8)"/>
+  <use href="#bird" transform="translate(313 73) rotate(-8)"/>
+  <use href="#bird" transform="translate(359 30) scale(.58)"/>
+  <use href="#bird" transform="translate(539 69) rotate(15) scale(.75)"/>
+
+  <!-- Whitewashed houses and steps down to the water. -->
+  <use href="#tree" transform="translate(111 297) scale(1.45 1.55)"/>
+  <use href="#tree" transform="translate(91 302) scale(1.1)"/>
+  <path d="M120 319v-84a31 31 0 0 1 62 0v84Z" fill="#fcfaf5"/>
+  <path d="M120 235a31 31 0 0 1 62 0Zm31-31v-8" fill="#1256a0"/>
+  <path d="M127 229q4-15 18-20m-9 20q4-14 13-21" stroke="#fcfaf5" stroke-width="1.6"/>
+  <path d="M116 235h70v6h-70Z" fill="#fcfaf5"/>
+  <path d="M160 241h22v71h-22Z" fill="url(#shade)"/>
+  <path d="M132 264v-9a4 4 0 0 1 8 0v9Zm15 0v-9a4 4 0 0 1 8 0v9Z" fill="#1256a0"/>
+  <use href="#house" transform="translate(74 330) scale(1.05)"/>
+  <use href="#house" transform="translate(154 326) scale(.94)"/>
+  <use href="#house" transform="translate(42 334) scale(.64)"/>
+  <path d="M100 337v-7h9v-7h10v-7h9v-7h9v-7h9v-7h17v42" fill="#fcfaf5"/>
+  <path d="M109 330h46m-36-7h36m-27-7h27m-18-7h18m-9-7h9M25 337h199m-179 7h90m24 1h38m-120 7h42m16 4h39"/>
+  <use href="#bird" transform="translate(36 210) rotate(16) scale(.65)"/>
+  <use href="#bird" transform="translate(69 186) rotate(-9) scale(.84)"/>
+
+  <!-- Bougainvillea climbs the last four. -->
+  <path d="M843 333q-80-32-86-95t-40-85m64 145q-20-40-70-43m46-20q1-61 50-98m-47 83q-7-13-21-19m48 95q4-53 55-87m-37 105q21-14 55-9m-37-81q19-18 23-42" stroke-width="3.4"/>
+  <use href="#leaf" transform="translate(764 185) rotate(-77)"/>
+  <use href="#leaf" transform="translate(778 165) rotate(-51) scale(.8)"/>
+  <use href="#leaf" transform="translate(773 175) rotate(51)"/>
+  <use href="#leaf" transform="translate(792 151) rotate(48) scale(.65)"/>
+  <use href="#leaf" transform="translate(755 232) rotate(-94) scale(.88)"/>
+  <use href="#leaf" transform="translate(762 249) rotate(-11) scale(1.15)"/>
+  <use href="#leaf" transform="translate(770 270) rotate(-112)"/>
+  <use href="#leaf" transform="translate(786 303) rotate(-75) scale(.88)"/>
+  <use href="#leaf" transform="translate(791 275) rotate(-32) scale(.9)"/>
+  <use href="#leaf" transform="translate(799 251) rotate(65) scale(.9)"/>
+  <use href="#leaf" transform="translate(818 231) rotate(-48)"/>
+  <use href="#leaf" transform="translate(835 214) rotate(74) scale(.72)"/>
+  <use href="#leaf" transform="translate(840 204) rotate(36)"/>
+  <use href="#leaf" transform="translate(796 305) rotate(10) scale(1.1)"/>
+  <use href="#leaf" transform="translate(820 317) rotate(28)"/>
+  <use href="#leaf" transform="translate(843 305) rotate(38) scale(.75)"/>
+  <use href="#flower" transform="translate(745 192) rotate(-42)"/>
+  <use href="#flower" transform="translate(729 174) rotate(-78) scale(.72)"/>
+  <use href="#flower" transform="translate(747 165) rotate(20) scale(.85)"/>
+  <use href="#flower" transform="translate(800 141) rotate(20) scale(.8)"/>
+  <use href="#flower" transform="translate(764 217) rotate(18) scale(.68)"/>
+  <use href="#flower" transform="translate(730 265) rotate(98)"/>
+  <use href="#flower" transform="translate(748 281) rotate(123) scale(.76)"/>
+  <use href="#flower" transform="translate(821 251) rotate(45) scale(.91)"/>
+  <use href="#flower" transform="translate(842 231) rotate(54) scale(.7)"/>
+  <use href="#flower" transform="translate(851 295) rotate(9)"/>
+  <use href="#flower" transform="translate(830 284) rotate(-36) scale(.74)"/>
+  <path d="M746 336h124m-155 10h76m30-1h24m-76 9h37m-426 1q17-5 34 0t34 0 34 0 34 0m-99 12q17-5 34 0t34 0" stroke-width="1.6"/>
+</svg>
