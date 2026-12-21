@@ -19,7 +19,7 @@ export async function servePhoto(request: Request, store: Store) {
 
   try {
     const room = await store.roomFor(id);
-    if (!room || !guestCatalog.has(room)) return fail(404);
+    if (!room || (!guestCatalog.has(room) && !room.startsWith('published:'))) return fail(404);
     const tag = photoTag(id, size);
     const headers = {
       'Cache-Control': 'public, max-age=1800, must-revalidate',

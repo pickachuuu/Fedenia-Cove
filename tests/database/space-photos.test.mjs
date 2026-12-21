@@ -33,6 +33,10 @@ test('space photo claims, stale saves and cleanup are isolated', async t => {
   assert.equal(await published(id),null);
   await update({rates:[{kind:'overnight'}]});
   assert.equal(await published(id),'suite');
+  await update({website:{published:true}});
+  assert.equal(await published(id),'published:suite');
+  await update({website:{published:false}});
+  assert.equal(await published(id),null);
   for (const role of ['anon','authenticated','service_role']) {
     assert.equal(await scalar("has_function_privilege($1,'public.demo_guest_photo_room(uuid,uuid)','execute')",[role]),role==='service_role');
   }
