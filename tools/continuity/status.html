@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fedenia Cove service updates</title>
+<style>body{font:1.1rem/1.6 system-ui;background:#f8fafc;color:#183454;margin:12vh auto;padding:1rem;max-width:36rem}h1{color:#1256a0}small{color:#546782}</style>
+<main><b>Fedenia Cove</b><h1 role="status">Live status unavailable</h1>
+<p>If your booking or payment was interrupted, keep your reference and contact the resort through its published contact details. Please wait for confirmation before trying again.</p>
+<small></small></main>
+<script>
+async function refresh(){
+  try{
+    const data=await (await fetch('./status.json',{cache:'no-store',signal:AbortSignal.timeout(6000)})).json();
+    if(!(Math.abs(Date.now()-data.at)<150000)) throw Error();
+    document.querySelector('h1').textContent=data.status;
+    document.querySelector('small').textContent='Updated '+new Date(data.at).toLocaleString('en-PH',{timeZone:'Asia/Manila'})+' Manila';
+  }catch{document.querySelector('h1').textContent='Live status unavailable'}
+}
+refresh();setInterval(refresh,60000);
+</script></html>
