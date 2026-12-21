@@ -7,6 +7,7 @@ import { useReservationPreview } from '../../features/reservations/reservation-p
 import { useStaffPermissions } from '../../lib/staff-permissions-context';
 import { ActivityScreen } from './activity/activity-log';
 import { RoomsBoard } from './accommodations/rooms-board';
+import HealthLoading from './continuity/loading';
 import { DashboardLayout } from './dashboard-layout';
 import { GuestDirectory } from './guests/guest-directory';
 import { ReservationsBoard } from './reservations/reservations-board';
@@ -88,6 +89,7 @@ function WorkspaceScreen({ isAdmin, previewEnabled }: ScreenProps) {
 
 export function StaffContent({ children, ...props }: ScreenProps & { children: ReactNode }) {
   const { path, changing } = useStaffRoute();
+  if (path === '/continuity') return changing ? <HealthLoading /> : children;
   if (path === '/team') return changing ? <StaffLoading /> : children;
   return (
     <>

@@ -51,7 +51,7 @@ for (const engine of (process.env.UI_BROWSERS || 'chromium').split(',')) {
       await page.getByRole('button',{name:'Profile',exact:true}).click();
       await sync.waitFor();
       assert.equal(await health.getAttribute('href'), '/continuity');
-      assert.equal(await page.getByRole('link',{name:'Daily list'}).getAttribute('href'), '/continuity?manifest=1');
+      assert.equal(await page.getByRole('link',{name:'Daily list'}).getAttribute('href'), '/daily-list');
       await page.keyboard.press('Escape');
       await health.waitFor({state:'hidden'});
     });

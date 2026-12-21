@@ -169,10 +169,10 @@ function StaffProfile({ firstName }: { firstName: string | null }) {
             <p className={styles.profileName}>{firstName ?? 'Profile'}</p>
             {syncStatus && <p className="mb-3 text-xs text-muted">{syncStatus}</p>}
             {syncStatus && permissions.includes('reservations.view') && permissions.includes('guests.view') && (
-              <a href="/continuity?manifest=1" target="_blank" rel="noopener" className={profileAction}>Daily list</a>
+              <a href="/daily-list" target="_blank" rel="noopener" className={profileAction}>Daily list</a>
             )}
             {syncStatus && admin && (
-              <a href="/continuity" target="_blank" rel="noopener" className={profileAction}>System health</a>
+              <Link href="/continuity" prefetch={false} onClick={() => setProfileOpen(false)} className={profileAction}>System health</Link>
             )}
             {permissions.includes('activity.view_own') && (
               <Link href="/activity?scope=mine" onClick={() => setProfileOpen(false)}

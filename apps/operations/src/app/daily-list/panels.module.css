@@ -3,10 +3,7 @@
 .surface h1 {font-size:1.75rem}
 .surface section {border-top:1px solid #cad8e6; margin-top:1.5rem; padding:1rem 0}
 .surface p {margin:.5rem 0}
-.surface form {display:flex;flex-wrap:wrap;gap:1rem;align-items:end}
-.surface :is(input,select) {display:block;max-width:100%; padding:.4rem; border:1px solid #91a3bb;border-radius:.4rem}
 .surface button {margin:.25rem}
-.surface summary {cursor:pointer;padding:.5rem 0}
 .surface table {width:100%;border-collapse:collapse;margin:1rem 0}
 .surface :is(td,th) {border:1px solid #91a3bb;padding:.35rem;text-align:left}
 .surface td:empty {min-width:5rem;height:2.3rem}
