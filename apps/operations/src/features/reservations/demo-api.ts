@@ -36,7 +36,7 @@ export async function requestDemo(body: DemoRequest, expectedPreview: string | n
           (!existing.includes(photo) && before.rooms.some(room => room.photoIds?.includes(photo))))) {
         return { error: 'Photo unavailable. Reopen the space and try again.' };
       }
-      const { error } = applyChange(store, input.change, session.permissions.includes('guests.view'));
+      const { error } = applyChange(store, input.change, session.permissions.includes('guests.view'), session.role === 'resort_admin');
       if (error) return { error };
       if (space?.photoIds) {
         for (const photo of existing) if (!space.photoIds.includes(photo)) preview.photos.delete(photo);

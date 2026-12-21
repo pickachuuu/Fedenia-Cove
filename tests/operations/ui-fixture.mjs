@@ -59,7 +59,7 @@ export async function startFixture(system) {
     if (input.change) {
       if (!allowed(input.change, role, permissions)) return {error:'Action not permitted.'};
       if (input.version !== version) return {stale:true,error:'Demo data changed. Reload before saving.'};
-      const result = applyChange(store, input.change, permissions.includes('guests.view'));
+      const result = applyChange(store, input.change, permissions.includes('guests.view'), role === 'resort_admin');
       if (result.error) return result;
       state.changes.push(input.change.kind);
       version++;

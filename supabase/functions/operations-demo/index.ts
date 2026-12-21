@@ -100,7 +100,7 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
       if (current) change.category = categoryId(current);
     }
     const before = store.getState();
-    const result = applyChange(store, change, permissions.includes('guests.view'));
+    const result = applyChange(store, change, permissions.includes('guests.view'), role === 'resort_admin');
     if (result.error) return { error: result.error };
     const { rooms, reservations, notifications, guests, notes, communications } = store.getState();
     // Only attempt a newly generated email. Loading a workspace never sends its history.

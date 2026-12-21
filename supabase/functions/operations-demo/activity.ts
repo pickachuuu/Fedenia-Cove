@@ -22,6 +22,10 @@ function rates(space?: AccommodationType) {
 // Only keep operational fields. Guest contacts and receipt references stay on the reservation.
 export function describeChange(change: DemoChange, before: WorkspaceState, after: WorkspaceState): ActivityEvent[] {
   switch (change.kind) {
+    case 'review': {
+      const item = after.reservations.find(r => r.reference === change.reference)?.requests?.find(q => q.id === change.id);
+      return [{module:'reservations', action:'Guest request · ' + item?.status, target:change.reference, details:[change.requestType, change.reason].filter(Boolean)}];
+    }
     case 'guest-edit': return [{ module: 'reservations', action: 'Updated guest profile', target: change.id, details: [] }];
     case 'note': return [{ module: 'reservations', action: 'Added internal note',
       target: 'guestId' in change.target ? change.target.guestId : change.target.reference, details: [] }];
@@ -39,6 +43,10 @@ export function describeChange(change: DemoChange, before: WorkspaceState, after
       const price = (amount?: number) => amount ? formatMoney(amount) : undefined;
       return [{ module: 'settings', target: 'Resort settings', action: 'Updated booking defaults', details: [
         ...difference('Check-in', time(a.start), time(b.start)), ...difference('Checkout', time(a.end), time(b.end)),
+        ...difference('Policy version', a.terms?.version ?? 1, b.terms?.version),
+        ...difference('Deposit %', a.terms?.depositPercent ?? 50, b.terms?.depositPercent),
+        ...difference('Cancellation hours', a.terms?.cutoffHours ?? 48, b.terms?.cutoffHours),
+        ...difference('Active pricing rules', a.rules?.filter(r => r.enabled).length ?? 0, b.rules?.filter(r => r.enabled).length ?? 0),
         ...difference('Cleaning minutes', a.cleaning, b.cleaning),
         ...difference('Exclusive overnight', price(a.exclusive?.nightly), price(b.exclusive?.nightly)),
         ...difference('Exclusive day use', price(a.exclusive?.day?.price), price(b.exclusive?.day?.price)),
@@ -92,7 +100,7 @@ export function describeChange(change: DemoChange, before: WorkspaceState, after
       if (old === booking) return [];
       const events: ActivityEvent[] = change.kind === 'create' && change.draft.move ?
         describeChange({ kind:'assign', move:change.draft.move }, before, after) : [];
-      if (change.kind !== 'payment') {
+      if (change.kind !== 'payment' && change.kind !== 'refund') {
         const details = [
           ...difference('Arrival', old?.arrival, booking.arrival), ...difference('Departure', old?.departure, booking.departure),
           ...difference('Spaces', old && accommodationSummary(old), accommodationSummary(booking)),
@@ -107,7 +115,7 @@ export function describeChange(change: DemoChange, before: WorkspaceState, after
         events.push({ module: 'reservations', action: actions[change.kind], target, details });
       }
       if ('payment' in change && change.payment) {
-        events.push({ module: 'payments', action: 'Recorded payment', target, details: [formatMoney(change.payment.amount)] });
+        events.push({ module: 'payments', action: change.kind === 'refund' ? 'Recorded manual refund' : 'Recorded payment', target, details: [formatMoney(change.payment.amount)] });
       }
       if (old && (old.total !== booking.total || old.deposit !== booking.deposit)) {
         events.push({ module: 'payments', action: 'Updated booking charges', target,

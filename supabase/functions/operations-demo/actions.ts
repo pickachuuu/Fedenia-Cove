@@ -1,6 +1,7 @@
-import { activeUnits, activeBooking, blockStart, blockEnd, commitments, freeUnits, inventoryNames, localMinute, moveBooking, suggestMove, begins, ends } from '../_shared/demo/preview-data.ts';
+import { activeRequest, eligible, recordRequest, reviewRequest } from '../_shared/demo/requests.ts';
+import { catalogProblem, lateCancellation, defaultTerms, validatePricing, activeUnits, activeBooking, blockStart, blockEnd, commitments, freeUnits, inventoryNames, localMinute, moveBooking, suggestMove, begins, ends } from '../_shared/demo/preview-data.ts';
 import { bookingCancellation, bookingUpdate, makeConfirmation, confirmationError } from '../_shared/demo/communications.ts';
-import { sameContact } from '../_shared/demo/preview-data.ts';
+import { sameContact, hasPaymentReference, refundableAmount, formatMoney } from '../_shared/demo/preview-data.ts';
 import type { DemoChange } from '../_shared/demo/commands.ts';
 import { categoriesFor, changeCategory, applyPolicy } from '../_shared/demo/preview-data.ts';
 import { validateRoom } from '../_shared/demo/room-inventory.ts';
@@ -14,6 +15,8 @@ type Workspace = ReturnType<typeof createWorkspace>;
 export function allowed(change: DemoChange, role: string, permissions: readonly StaffPermission[]) {
   const has = (key: StaffPermission) => permissions.includes(key);
   switch (change.kind) {
+    case 'refund': return role === 'resort_admin' && canPerformReservationAction(permissions, 'payment');
+    case 'review': return canPerformReservationAction(permissions, change.requestType === 'cancel' ? 'cancel' : 'edit');
     case 'guest-edit': return has('guests.view') && has('guests.edit');
     case 'note': return 'guestId' in change.target
       ? has('guests.view') && has('guests.notes.view') && has('guests.notes.manage')
@@ -105,8 +108,41 @@ function editRoom(store: Workspace, change: RoomChange) {
   store.setState({ rooms: rooms.map((item) => item === room ? { ...room, blocks } : item) });
 }
 
-export function applyChange(store: Workspace, change: DemoChange, canSearch = true) {
+export function applyChange(store: Workspace, change: DemoChange, canSearch = true, admin = false) {
   const before = store.getState();
+  if (change.kind === 'refund') {
+    if (!admin) return { error: 'Resort Admin access required.' };
+    const booking = before.reservations.find(r => r.reference === change.reference);
+    const { amount } = change.payment;
+    const reference = change.payment.reference.trim();
+    if (!booking || !Number.isSafeInteger(amount) || amount <= 0 || amount > refundableAmount(booking))
+      return { error: 'Check the refundable amount.' };
+    if (!reference) return { error: 'Enter the refund reference.' };
+    if (hasPaymentReference(before.reservations, reference))
+      return { error: 'This reference is already recorded.' };
+    const at = new Date().toISOString();
+    const activity = { message: 'Manual refund recorded · ' + formatMoney(amount), actor: before.actor, at };
+    store.setState({ reservations: before.reservations.map(r => r === booking ? {
+      ...r, deposits: [{ amount: -amount, paymentReference: reference, at }, ...r.deposits],
+      activity: [activity, ...r.activity],
+    } : r) });
+    return {};
+  }
+  if (change.kind === 'review') {
+    const result=reviewRequest(before,change,admin);
+    if (!result.decision) return {error:result.error};
+    const state=store.getState();
+    const r=state.reservations.find(item=>item.reference===change.reference)!;
+    const {booking,communication,notification}=recordRequest(r,result.decision,state.actor);
+    store.setState({reservations:state.reservations.map(item=>item===r?booking:item),
+      communications:[communication,...state.communications],notifications:[notification,...state.notifications]});
+    return {};
+  }
+  if (!admin && change.kind === 'cancel') {
+    const booking = before.reservations.find(r => r.reference === change.reference);
+    if (booking && lateCancellation(booking))
+      return { error: 'Late cancellation requires a Resort Admin. Refunds are handled manually.' };
+  }
   if (canSearch && change.kind === 'create' && !change.draft.guestId && !change.draft.separateGuest
     && before.guests.some(item => sameContact(item, change.draft.guest))) {
     return { error: 'Select the matching guest or create a separate profile.' };
@@ -134,6 +170,15 @@ export function applyChange(store: Workspace, change: DemoChange, canSearch = tr
     if (change.kind === 'assign') return {};
   }
   const result = applyCommand(store, change);
+  if (!result.error && 'reference' in change) {
+    const state=store.getState();
+    const r=state.reservations.find(v=>v.reference===change.reference);
+    const q=r?.requests?.find(activeRequest);
+    if (r && q && (!eligible(r) || change.kind==='edit' && before.reservations.find(v=>v.reference===r.reference)?.guest.email!==r.guest.email)) {
+      const {booking}=recordRequest(r,{...q,status:'closed',reviewedBy:state.actor},state.actor);
+      store.setState({reservations:state.reservations.map(v=>v===r?booking:v)});
+    }
+  }
   if (result.error && change.kind === 'create' && change.draft.move) store.setState(before);
   if (result.error || !['create', 'edit', 'payment', 'cancel'].includes(change.kind)) return result;
   const reference = result.reference ?? ('reference' in change ? change.reference : undefined);
@@ -157,9 +202,10 @@ export function applyChange(store: Workspace, change: DemoChange, canSearch = tr
   return result;
 }
 
-function applyCommand(store: Workspace, change: DemoChange): { error?: string; reference?: string } {
+function applyCommand(store: Workspace, change: Exclude<DemoChange, { kind: 'refund' }>): { error?: string; reference?: string } {
   const state = store.getState();
   switch (change.kind) {
+    case 'review': return {error:'Use request review.'};
     case 'assign': return { error: 'Review this assignment.' };
     case 'guest-edit': {
       const profile = state.guests.find(item => item.id === change.id);
@@ -196,12 +242,18 @@ function applyCommand(store: Workspace, change: DemoChange): { error?: string; r
       store.setState({ policy: { ...state.policy, categories } });
       return {};
     }
-    case 'policy':
+    case 'policy': {
+      const previous = state.policy.terms ?? defaultTerms;
+      const terms = { ...(change.policy.terms ?? previous), version: previous.version + 1 };
+      const rules = change.policy.rules ?? state.policy.rules ?? [];
+      const problem = (change.policy.catalog && catalogProblem(change.policy.catalog,state.rooms)) || validatePricing(rules, state.rooms, terms);
+      if (problem) return { error: problem };
       if (change.policy.exclusive?.day && change.policy.exclusive.day.end <= change.policy.exclusive.day.start) {
         return { error: 'Day use must end later on the same day.' };
       }
-      store.setState({ policy: { ...state.policy, ...change.policy }, rooms: state.rooms.map(room => applyPolicy(room, change.policy)) });
+      store.setState({ policy: { ...state.policy, ...change.policy, terms, rules }, rooms: state.rooms.map(room => applyPolicy(room, change.policy)) });
       return {};
+    }
     case 'create':
       if (change.draft.arrival < state.startDate) return { error: 'Choose an arrival today or later.' };
       return state.createReservation(change.draft);
@@ -215,7 +267,7 @@ function applyCommand(store: Workspace, change: DemoChange): { error?: string; r
     case 'cancel':
     case 'no-show':
     case 'undo-check-in':
-      return { error: state.recordException(change.reference, change.kind) };
+      return { error: state.recordException(change.reference, change.kind, change.cancellationReason) };
     case 'read-notifications':
       state.markNotificationsRead(change.id);
       return {};
