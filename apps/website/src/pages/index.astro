@@ -533,12 +533,7 @@ const heroSrcSet = [
         opacity: 0, duration: 0.8, stagger: 0.18, ease: 'sine.out',
         scrollTrigger: { trigger: dining.querySelector('.photographs'), start: 'top 95%', once: true },
       });
-      const details = dining.querySelector('details')!;
-      const refreshDining = () => ScrollTrigger.refresh();
-      details.addEventListener('toggle', refreshDining);
-
       return () => {
-        details.removeEventListener('toggle', refreshDining);
         gsap.ticker.remove(tick);
         lenis.destroy();
       };

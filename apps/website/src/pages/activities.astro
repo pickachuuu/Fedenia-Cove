@@ -1,0 +1,145 @@
+---
+import { Image } from 'astro:assets';
+import ResortLayout from '../layouts/ResortLayout.astro';
+import pool from '../assets/santorini-pool-at-night.webp';
+import lounge from '../assets/evening-lounge.webp';
+---
+<ResortLayout
+  title="Swimming Pool & Private Events in Minglanilla, Cebu | Fedenia Cove"
+  description="Preview the swimming pool and function hall planned for Fedenia Cove in Minglanilla, Cebu, and find out what to ask when planning a private celebration."
+>
+  <div class="activities">
+    <header>
+      <Image src={pool} alt="Pool concept with a white arch and lamplight reflected in the water" widths={[640, 960, 1280, 1600]} sizes="100vw" fetchpriority="high" />
+      <div class="intro">
+        <p class="label">Fedenia Cove · Cebu</p>
+        <h1>Activities</h1>
+        <nav aria-label="Explore activities">
+          <a href="#pool">Swimming pool</a>
+          <a href="#private-events">Private events</a>
+        </nav>
+      </div>
+    </header>
+
+    <section id="pool">
+      <div>
+        <svg viewBox="0 0 72 32" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          {[7,16,25].map(y => <path d={`M3 ${y} q5.5 -5 11 0t11 0t11 0t11 0t11 0t11 0`} />)}
+        </svg>
+        <h2>By the <em>pool</em></h2>
+      </div>
+      <div class="copy">
+        <p>At dusk, the first lights in the archways cast long reflections across the water. That’s the hour we had in mind when we imagined an evening swim at Fedenia Cove.</p>
+        <p>We’ll share swimming hours and day access details as the resort gets closer to opening.</p>
+        <a href="/dining">Explore dining &amp; bar</a>
+      </div>
+    </section>
+
+    <section id="private-events">
+      <div class="venue">
+        <Image src={lounge} alt="Design inspiration for an evening gathering in a softly lit lounge" widths={[480, 800, 1200]} sizes="(max-width: 48rem) 100vw, 48vw" loading="lazy" />
+      </div>
+      <div class="copy">
+        <p class="label">The function hall</p>
+        <h2>Private <em>events</em></h2>
+        <p>We’re planning a space in Minglanilla where the whole family can sit down together. Here’s what to include when you get in touch.</p>
+        <details>
+          <summary>Birthdays &amp; reunions</summary>
+          <p>Tell us your preferred date, how many guests you expect and whether you’d like a seated meal or space for a program.</p>
+        </details>
+        <details>
+          <summary>Wedding celebrations</summary>
+          <p>Share your date and guest count, and let us know if you’re considering the hall for your ceremony, reception or both.</p>
+        </details>
+        <a href="/contact">Contact us</a>
+      </div>
+    </section>
+  </div>
+</ResortLayout>
+
+<style>
+  .activities {
+    font: 400 clamp(1rem, 1.17vw, 1.2rem)/1.65 Manrope, system-ui, sans-serif;
+    color: #233f56;
+  }
+  header, .venue { position: relative; isolation: isolate; }
+  img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+  header {
+    display: grid;
+    align-items: center;
+    min-height: clamp(24rem, 38vw, 42rem);
+    background: #123451;
+    color: white;
+  }
+  header img { object-position: center 86%; }
+  header::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 15%, #061d382b 35%, #071d39b8 82%);
+    z-index: -1;
+  }
+  .intro { justify-self: end; margin: 3rem max(9vw, (100vw - 84rem)/2); }
+  .label { font-size: .74rem; letter-spacing: .2em; text-transform: uppercase; }
+  h1, h2 { font: 400 min(12vw, 13rem)/1 'Instrument Serif', Georgia, serif; letter-spacing: -.035em; margin: .5rem 0 1.75rem; }
+  nav { display: flex; flex-wrap: wrap; gap: .625rem; }
+  a {
+    display: inline-flex;
+    align-items: center;
+    padding: .7rem 1.3rem;
+    border-radius: 99px;
+    font-size: .9rem;
+    text-decoration: none;
+    color: white;
+  }
+  nav a { border: 1px solid #ffffffb3; background: #071d394d; }
+  nav a:is(:hover,:focus-visible) { background: white; color: #102c48; }
+  section {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 8%;
+    max-width: 80rem;
+    margin-inline: auto;
+    padding: clamp(3.5rem, 7vw, 8rem) var(--page-gutter);
+    scroll-margin-top: var(--header-scroll-offset);
+  }
+  #pool > div:first-child { text-align: center; }
+  svg { width: 4.5rem; }
+  h2, svg, .copy .label { color: var(--santorini-blue); }
+  h2 { font-size: clamp(3.4rem, 6.6vw, 7rem); }
+  #pool h2 { margin-bottom: 0; }
+  .copy { max-width: 45ch; }
+  p { margin: 0; text-wrap: pretty; }
+  p + p { margin-top: 1em; }
+  .copy a { background: var(--santorini-blue); margin-top: 1.5rem; }
+  .copy a:is(:hover,:focus-visible) { background: #102c48; }
+  #private-events { padding-top: 1rem; }
+  .venue { aspect-ratio: 1; }
+  details { border-bottom: 1px solid #1256a035; }
+  details:first-of-type { margin-top: 1rem; }
+  summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-block: 1rem;
+    color: var(--santorini-blue);
+    cursor: pointer;
+    font: 400 1.85rem/1.2 'Instrument Serif', Georgia, serif;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: '+' / ''; font: 400 1.25rem system-ui; }
+  details[open] summary::after { content: '−' / ''; }
+  details p { margin-bottom: 1.25rem; }
+  @media (max-width: 48rem) {
+    header { align-items: end; min-height: clamp(24rem, 106vw, 31rem); }
+    header::before { background: linear-gradient(transparent, #061c37ce); }
+    .intro { margin: 2rem var(--page-gutter); justify-self: start; }
+    h1 { font-size: min(23vw, 7rem); margin-bottom: 1.25rem; }
+    nav a { font-size: .82rem; padding-inline: .85rem; }
+    section { grid-template-columns: 1fr; gap: 1.75rem; }
+    .copy { justify-self: center; }
+    .venue { aspect-ratio: 4/3; }
+    h2 { font-size: min(15vw, 5rem); }
+  }
+</style>

@@ -1,0 +1,93 @@
+---
+import { Image } from 'astro:assets';
+import ResortLayout from '../layouts/ResortLayout.astro';
+import terrace from '../assets/santorini-dining-terrace.webp';
+import spritz from '../assets/citrus-spritz.webp';
+---
+<ResortLayout
+  title="Terrace Dining & Bar in Minglanilla, Cebu | Fedenia Cove"
+  description="Discover the Mediterranean inspiration behind the planned terrace restaurant and sunset bar at Fedenia Cove in Minglanilla, Cebu."
+>
+  <div class="dining">
+    <header>
+      <svg viewBox="0 0 126 78" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 73Q55 50 91 22M26 62Q42 47 44 30M59 44Q72 40 88 41M70 37Q77 26 78 15"/>
+        <path d="M87 25Q100 6 122 6Q110 23 87 25ZM44 32Q41 12 57 3Q57 19 44 32ZM78 20Q69 9 73 2Q82 9 78 20ZM82 41Q102 30 117 45Q96 49 82 41ZM34 58Q53 55 67 68Q48 69 34 58ZM29 57Q12 43 17 24Q32 40 29 57Z"/>
+        <path d="M50 49L56 33M77 41L84 53M90 24L113 10M44 32L53 11M82 41L107 43M29 57L20 34"/>
+        <ellipse cx="59" cy="28" rx="4.6" ry="7.6" transform="rotate(28 59 28)"/>
+        <ellipse cx="86" cy="57" rx="5" ry="8" transform="rotate(-32 86 57)"/>
+      </svg>
+      <h1>Dining <em>&amp; Bar</em></h1>
+    </header>
+    <div class="terrace">
+      <Image src={terrace} alt="A whitewashed dining terrace overlooking the sea in Santorini" widths={[480, 800, 1200]} sizes="(max-width: 48rem) 52vw, 30vw" loading="eager" />
+    </div>
+    <div class="drink">
+      <Image src={spritz} alt="A citrus spritz with rosemary in the late afternoon sun" widths={[320, 640, 960]} sizes="(max-width: 48rem) 40vw, 26vw" loading="eager" />
+    </div>
+    <div class="menu">
+      <section id="restaurant">
+        <h2>The terrace</h2>
+        <p>In Santorini, lunch in the shade can last all afternoon. That easy pace inspired the open-air terrace we’re planning for our restaurant in Minglanilla.</p>
+      </section>
+      <svg class="star" aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor">
+        <path d="M16 1Q16 16 1 16Q16 16 16 31Q16 16 31 16Q16 16 16 1Z"/>
+      </svg>
+      <section id="bar">
+        <h2>The bar</h2>
+        <p>Come in from the pool, order a round for the table and catch the last light of the day. We’re saving a spot for friends to meet before dinner.</p>
+      </section>
+      <p class="note">We’ll publish menus, prices and hours here before the resort opens.</p>
+      <a href="/activities#private-events">Explore private events</a>
+    </div>
+  </div>
+</ResortLayout>
+
+<style>
+  .dining {
+    display: grid;
+    grid-template-columns: 1fr minmax(21rem, 1.2fr) 1fr;
+    grid-template-areas: 'terrace title drink' 'terrace menu drink';
+    column-gap: clamp(2rem, 5vw, 6rem);
+    max-width: 102rem;
+    margin: auto;
+    padding: clamp(3rem, 5vw, 6rem) 3.5vw clamp(5rem, 8vw, 10rem);
+    color: #233f56;
+    text-align: center;
+    font: 400 clamp(1rem, 1.13vw, 1.2rem)/1.65 Manrope, system-ui, sans-serif;
+  }
+  header { grid-area: title; align-self: end; }
+  svg { display: block; width: 5rem; margin: auto; color: #687949; }
+  h1 { margin: .85rem 0 2.5rem; color: var(--santorini-blue); font: 400 clamp(4.75rem, 7vw, 8rem)/.98 'Instrument Serif', Georgia, serif; letter-spacing: -.045em; }
+  .terrace, .drink { position: relative; aspect-ratio: 3/4; }
+  .terrace { grid-area: terrace; align-self: start; margin-top: 4rem; }
+  .drink { grid-area: drink; align-self: end; margin: 0 0 4rem 8%; }
+  img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center bottom; }
+  .menu { grid-area: menu; max-width: 39ch; justify-self: center; }
+  section { scroll-margin-top: var(--header-scroll-offset); }
+  h2 { margin: 0 0 .75rem; font: 600 .78rem/1.5 Manrope, system-ui, sans-serif; color: var(--santorini-blue); text-transform: uppercase; letter-spacing: .22em; }
+  p { margin: 0; text-wrap: balance; }
+  .star { width: 1.4rem; margin: 1.5rem auto; }
+  .note { margin: 2rem auto 1.5rem; font-size: .88em; color: #526340; }
+  a {
+    display: inline-flex;
+    border: 1px solid;
+    border-radius: 99px;
+    padding: .75rem 1.5rem;
+    color: var(--santorini-blue);
+    font-size: .925rem;
+    text-decoration: none;
+  }
+  a:is(:hover,:focus-visible) { background: var(--santorini-blue); color: white; }
+  @media (max-width: 48rem) {
+    .dining {
+      grid-template-areas: 'title title' 'terrace drink' 'menu menu';
+      grid-template-columns: 1.15fr 1fr;
+      gap: 2rem .8rem;
+      padding: 2.5rem var(--page-gutter) 4rem;
+    }
+    h1 { font-size: min(17vw, 6rem); margin-bottom: 0; }
+    .terrace { margin: 0 0 2rem; }
+    .drink { margin: 2rem 0 0; }
+  }
+</style>

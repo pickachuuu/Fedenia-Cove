@@ -31,8 +31,8 @@ const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
         <summary>Our Services</summary>
         <div class="services">
           <a href="/manage-booking/" aria-current={currentPage === '/manage-booking' ? 'page' : undefined}>Manage Booking</a>
-          <a href="/#activities">Activities</a>
-          <a href="/#dining">Dining &amp; Bar</a>
+          <a href="/activities" aria-current={currentRoute('/activities')}>Activities</a>
+          <a href="/dining" aria-current={currentRoute('/dining')}>Dining &amp; Bar</a>
         </div>
       </details>
       <a href="/contact" aria-current={currentRoute('/contact')}>Contact Us</a>

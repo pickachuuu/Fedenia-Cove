@@ -50,16 +50,6 @@ const passes = [
     return animation?.finished.catch(() => {});
   }
 
-  // Astro handles same-page fragments without a document swap.
-  document.addEventListener('click', async event => {
-    if (reduced.matches || location.pathname !== '/' || event.button !== 0 ||
-        event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    const link = event.target instanceof Element && event.target.closest('a[href="/#activities"], a[href="/#dining"]');
-    if (!link) return;
-    await play('out');
-    reveal();
-  });
-
   document.addEventListener('astro:before-preparation', event => {
     delete ink.dataset.phase;
     if (reduced.matches || event.navigationType === 'traverse' ||
