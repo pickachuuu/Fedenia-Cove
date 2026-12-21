@@ -48,7 +48,7 @@ for (const engine of (process.env.UI_BROWSERS || 'chromium').split(',')) {
       for (const path of Object.keys(pages)) {
         await go(path);
         if (path === '/calendar') assert.equal(new URL(page.url()).searchParams.get('view'),'calendar');
-        if (path === '/settings') await button(page,'Preview email').waitFor();
+        if (path === '/settings') await button(page,'Save settings').waitFor();
         for (const width of [320,375,768,1440]) {
           await page.setViewportSize({width,height:850});
           await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -250,6 +250,7 @@ for (const engine of (process.env.UI_BROWSERS || 'chromium').split(',')) {
     await t.test('Mobile email preview, pause reminder and submit a test to the mock',async () => {
       await page.setViewportSize(phone);
       await go('/settings');
+      await page.getByRole('tab',{name:'Email'}).click();
       await page.getByText('Booking confirmation',{exact:true}).first().click();
       await page.getByRole('option',{name:'Payment reminder'}).click();
       await page.getByText('Schedule enabled',{exact:true}).click();

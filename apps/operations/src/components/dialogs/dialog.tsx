@@ -142,7 +142,8 @@ export function StaffDialog({ icon, title, subtitle, form, close, save, action, 
     tabNavigation.current = false;
     previous.current = steps?.step;
   }, [steps?.step]);
-  const final = !steps || steps.step === 3;
+  const lastStep = steps ? steps.labels.length - 1 : 0;
+  const final = !steps || steps.step === lastStep;
   function dismiss() {
     if (form.pending || form.discard) return;
     if (form.dirty) form.setDiscard(true);
@@ -168,7 +169,7 @@ export function StaffDialog({ icon, title, subtitle, form, close, save, action, 
   function advance() {
     if (form.pending || disabled) return;
     if (steps) {
-      const check = final || steps.reviewing ? [0, 1, 2] : [steps.step];
+      const check = final || steps.reviewing ? Array.from({ length: lastStep }, (_, i) => i) : [steps.step];
       for (const index of check) {
         const problem = steps.validate(index);
         if (problem) {
@@ -177,7 +178,7 @@ export function StaffDialog({ icon, title, subtitle, form, close, save, action, 
           return;
         }
       }
-      if (!final) return navigate(steps.reviewing ? 3 : steps.step + 1);
+      if (!final) return navigate(steps.reviewing ? lastStep : steps.step + 1);
     }
     void form.submit(save);
   }

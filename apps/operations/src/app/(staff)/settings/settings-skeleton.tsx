@@ -12,47 +12,22 @@ function Field() {
   );
 }
 
-function FieldPair() {
-  return <div className={styles.pair}><Field /><Field /></div>;
-}
-
 export function SettingsSkeleton() {
   return (
     <div className={loading.body} role="status">
       <span className="sr-only">Loading resort settings</span>
-      <div className={styles.settingsGrid} aria-hidden="true">
-        <div className={`${page.tile} ${styles.policy}`}>
-          <div>
+      <div className={styles.settings} data-orientation="vertical" aria-hidden="true">
+        <Skeleton className="h-16 w-full rounded-xl md:h-80" />
+        <div className={styles.panel}>
+          <div className={`${page.tile} ${styles.policy}`}>
             <h2>Booking defaults</h2>
-            <Skeleton className="mt-1 h-3 w-4/5 rounded" />
-          </div>
-          <FieldPair />
-          <Field />
-          <Skeleton className="h-3 w-full rounded" />
-          <h2>Entire resort</h2>
-          <Skeleton className="h-3 w-4/5 rounded" />
-          <Field />
-          <Skeleton className="h-3 w-full rounded" />
-          <FieldPair />
-          <FieldPair />
-          <Skeleton className="h-9 w-32 rounded-full" />
-        </div>
-        <div className={`${page.tile} ${styles.policy}`}>
-          <div className={styles.categoryHeader}>
-            <h2>Space categories</h2>
-            <Skeleton className="h-8 w-32 rounded-full" />
-          </div>
-          <div>
-            {Array.from({ length: 4 }, (_, index) => (
-              <div key={index} className={styles.row}>
-                <div>
-                  <Skeleton className="mb-2 h-4 w-1/3 rounded" />
-                  <Skeleton className="h-3 w-1/2 rounded" />
-                </div>
-                <Skeleton className="h-3 w-14 rounded" />
-                <Skeleton className="size-8 rounded-full" />
-              </div>
-            ))}
+            <Skeleton className="h-3 w-4/5 rounded" />
+            <div className={styles.fields}><Field /><Field /><Field /></div>
+            <Skeleton className="h-3 w-3/4 rounded" />
+            <h2>Entire resort</h2>
+            <Skeleton className="h-3 w-full rounded" />
+            <div className={styles.fields}><Field /><Field /><Field /></div>
+            <Skeleton className="h-9 w-32 justify-self-end rounded-full" />
           </div>
         </div>
       </div>

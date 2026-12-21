@@ -1,0 +1,34 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { startFixture, signIn, base } from './ui-fixture.mjs';
+
+test('admin previews, saves and disables a weekend adjustment', {timeout:45000}, async t => {
+  const { close, state } = await startFixture();
+  t.after(close);
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ ignoreHTTPSErrors:true, reducedMotion:'reduce' });
+  page.setDefaultTimeout(6000);
+  const press = name => page.getByRole('button',{ name, exact:true }).click();
+  await signIn(page);
+  await page.goto(base + '/settings');
+  await page.getByRole('tab',{name:'Rates'}).click();
+  await page.getByLabel('Deposit (%)', {exact:true}).fill('35');
+  await press('Add pricing rule');
+  await page.getByLabel('Rule name',{exact:true}).fill('Weekend');
+  await press('Continue');
+  await press('Continue');
+  await press('Apply to preview');
+  await press('Save rates and policies');
+  await page.getByText(/Version 2 ·/).waitFor();
+  assert.equal(state.store.getState().policy.terms.depositPercent, 35);
+  await page.setViewportSize({ width:375, height:812 });
+  await page.reload();
+  await page.getByText('Weekend · +15%').waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  await press('Disable');
+  await press('Save rates and policies');
+  await page.getByText(/Version 3 ·/).waitFor();
+  assert.equal(state.store.getState().policy.rules[0].enabled, false);
+});
