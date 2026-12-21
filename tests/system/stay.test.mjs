@@ -36,13 +36,12 @@ test('Operations → Edge → PostgreSQL persists one paid stay across two staff
   await button(deposit,'Record deposit').click();
   await button(first,'Check in').waitFor();
   assert.equal((await booking()).status,'confirmed');
-  const list=await first.context().newPage();
+  const list=first;
   await list.goto(base+'/continuity?manifest=1');
   await list.getByText(name,{exact:true}).first().waitFor({timeout:5000});
   assert.doesNotMatch(await list.locator('main').innerText(),/@|SYSTEM-DEPOSIT/);
   await list.emulateMedia({media:'print'});
   assert.ok((await list.pdf({preferCSSPageSize:true})).length>5000);
-  await list.close();
   await first.close();
 
   const second=await session();

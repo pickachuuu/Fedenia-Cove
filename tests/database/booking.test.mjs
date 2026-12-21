@@ -1,3 +1,7 @@
+import {restore,snapshot} from '../../tools/continuity/backup.mjs';
+import {randomBytes} from 'node:crypto';
+import {readFileSync,writeFileSync} from 'node:fs';
+import {join} from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cluster } from './cluster.mjs';
@@ -292,7 +296,21 @@ test('isolated PostgreSQL booking lifecycle', async t => {
   });
   await t.test('cold copy restored to a fresh data directory preserves bookings and communication history',async()=>{
     const before=await read();
-    const restored=await restoreCopy();
+    const restored=await restoreCopy((source,target,dir)=>{
+      const key=randomBytes(32), vault=join(dir,'vault');
+      const file=snapshot(vault,key,'database',source);
+      assert.throws(()=>restore(file,randomBytes(32),target));
+      restore(file,key,target);
+      const media=snapshot(vault,key,'media','apps/website/public/booking-concepts');
+      restore(media,key,join(dir,'photos'));
+      assert.deepEqual(readFileSync(join(dir,'photos/room-1.webp')),readFileSync('apps/website/public/booking-concepts/room-1.webp'));
+      const config=snapshot(vault,key,'config','supabase/migrations');
+      restore(config,key,join(dir,'migrations'));
+      const migration='20261221000500_demo_continuity.sql';
+      assert.deepEqual(readFileSync(join(dir,'migrations',migration)),readFileSync('supabase/migrations/'+migration));
+      writeFileSync(media,Buffer.alloc(60));
+      assert.throws(()=>restore(media,key,join(dir,'tampered')));
+    });
     const after=await scalar('read_operations_demo($1,$2)',[prop,staff[0]],restored);
     assert.deepEqual(after,before);
   });

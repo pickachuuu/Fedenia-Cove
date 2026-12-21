@@ -41,12 +41,14 @@ export async function cluster(t) {
     try { await pool.query(readFileSync(join('supabase/migrations',file),'utf8')); }
     catch (error) { throw new Error(file + ': ' + error.message + ' at ' + error.position); }
   }
-  async function restoreCopy() {
+  async function restoreCopy(recover) {
     await pool.end();
     run('pg_ctl','stop','-m','fast','-w');
     started = false;
     renameSync(join(dir,'data'),join(dir,'cold-backup'));
-    cpSync(join(dir,'cold-backup'),join(dir,'data'),{recursive:true});
+    const source=join(dir,'cold-backup'), target=join(dir,'data');
+    if (recover) recover(source,target,dir);
+    else cpSync(source,target,{recursive:true});
     start();
     started = true;
     pool = connect();
