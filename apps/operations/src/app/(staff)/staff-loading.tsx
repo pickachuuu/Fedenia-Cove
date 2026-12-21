@@ -3,6 +3,7 @@
 import { Skeleton } from '@heroui/react/skeleton';
 import { useStaffRoute } from './staff-route';
 import { useStaffPermissions } from '../../lib/staff-permissions-context';
+import { ReportsSkeleton } from './reports/reports-skeleton';
 import { SettingsSkeleton } from './settings/settings-skeleton';
 import { StaffMetrics } from './staff-metrics';
 import metrics from './staff-metrics.module.css';
@@ -69,6 +70,7 @@ export function ActivitySkeleton() {
 export default function StaffLoading() {
   const { path, params } = useStaffRoute();
   const permissions = useStaffPermissions();
+  if (path === '/reports') return <ReportsSkeleton />;
   if (path === '/settings') {
     return (
       <section className={page.page}>

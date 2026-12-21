@@ -18,6 +18,7 @@ const routes = [
   { label: 'Reservations', href: '/reservations', icon: moduleIcons.reservations },
   { label: 'Guests', href: '/guests', icon: 'M6 3h13a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM3 8h3m-3 8h3m9-7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0ZM8 17a4.5 4 0 0 1 9 0' },
   { label: 'Spaces', href: '/accommodations', icon: moduleIcons.spaces },
+  { label:'Reports',href:'/reports',icon:'M3 3v18h18M8 16v-5m5 5V5m5 11V8' },
   { label: 'Team', href: '/team', icon: moduleIcons.team },
   { label: 'Settings', href: '/settings', icon: moduleIcons.settings },
   { label: 'Activity log', href: '/activity', icon: 'M3 12a9 9 0 1 0 2.6-6.4L3 8m0-5v5h5m4 0v4l3 2' },
@@ -32,7 +33,7 @@ export function StaffNavigation({ isAdmin, empty }: { isAdmin: boolean; empty: b
   const canViewCalendar = permissions.includes('calendar.view');
   const canViewLog = activityAccess(permissions).length > 0;
   const availableRoutes = routes.filter(({ href }) => {
-    if (href === '/settings' && !isAdmin) return false;
+    if ((href === '/settings' || href === '/reports') && !isAdmin) return false;
     if (href === '/activity' && !canViewLog) return false;
     if (href === '/reservations') return canViewRegister || canViewCalendar;
     return permissions.includes(staffPagePermissions[href]);
