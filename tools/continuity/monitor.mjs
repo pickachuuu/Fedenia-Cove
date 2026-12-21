@@ -61,7 +61,7 @@ export async function tick(config,dir,now=Date.now(),watchdog=false){
   save(path,state);
   if(!watchdog){
     const broken=names.filter(n=>state[n].id);
-    const status=broken.length===0?'Operational':broken.every(n=>state[n].good)?'Recovering':
+    const status=broken.length===0?(names.some(n=>state[n].bad)?'Checking service':'Operational'):broken.every(n=>state[n].good)?'Recovering':
       broken.includes('database')||broken.includes('website')&&broken.includes('portal')?'Major outage':
       broken.some(n=>['availability','auth','checkout','website','portal'].includes(n))?'Partial outage':'Degraded';
     save(join(dir,'status.json'),{at:now,status});

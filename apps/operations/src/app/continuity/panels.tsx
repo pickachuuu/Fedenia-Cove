@@ -31,6 +31,7 @@ export function Daily({sheet}:{sheet:ReturnType<typeof manifest>}) {
 type EventData={action:string;id?:string;phase?:string;state?:string;impact?:string;note?:string;verified?:boolean};
 type HealthData={
   status:{state:string;paused:boolean;start?:string;end?:string};
+  incidents:{id:string;detected:string;acknowledged?:string;resolved?:string;seconds:number;latest:EventData}[];
   incident?:EventData;backup?:EventData;
   events:{event:EventData;at:string;actor_id:string}[];
   review:{id:string;reference?:string;started:string;result:string;actor_id:string;action:string}[];
@@ -105,6 +106,12 @@ export function Health({initial}:{initial:HealthData}){
       {[true,false].map(verified=><Button key={String(verified)} isDisabled={busy} variant="outline" onPress={()=>record('backup',{verified})}>
         Log {verified?'successful':'failed'} drill</Button>)}
     </section>
+    <section><h2>Incident history</h2>
+      {data.incidents.map(row=><details key={row.id}>
+        <summary>{local(row.detected)} · {row.latest.state} · {Math.ceil(row.seconds/60)} min</summary>
+        <p>{row.id} · Acknowledged {row.acknowledged?local(row.acknowledged):'—'} · Resolved {row.resolved?local(row.resolved):'—'}</p>
+        {Object.entries(row.latest).map(([k,v])=><p key={k}>{k} · {String(v)}</p>)}
+      </details>)}</section>
     <section><h2>Recent history</h2>{data.events.map(({event,actor_id,at},i)=>
       <details key={i}><summary>{local(at)} · {event.action} {event.phase} {event.state}</summary>
         <p>Staff {actor_id}</p>{Object.entries(event).map(([k,v])=><p key={k}>{k} · {String(v)}</p>)}</details>)}</section>

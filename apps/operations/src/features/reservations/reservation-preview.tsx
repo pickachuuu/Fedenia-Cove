@@ -64,6 +64,7 @@ export function ReservationPreview({ children, enabled, previewId, propertyDate 
   const locked=useRef(true);
   const generation=useRef(0);
   const [connection,setConnection]=useState('Synchronizing');
+  const [expires,setExpires]=useState<number>();
   const [notice,setNotice]=useState<string>();
   const [outcome,setOutcome]=useState<string>();
   const pendingId=useRef<string | null>(null);
@@ -86,6 +87,7 @@ export function ReservationPreview({ children, enabled, previewId, propertyDate 
       if ('error' in result) throw new Error(result.error);
       if (token!==generation.current || !navigator.onLine) throw new Error('Reconnecting');
       locked.current=!!result.service?.paused;
+      setExpires(result.expires);
       setNotice(result.service?.notice);
       setConnection(old=>old==='Offline'||old==='Reconnecting'?'Restored':'Connected');
       const current = workspace.getState();
@@ -123,6 +125,19 @@ export function ReservationPreview({ children, enabled, previewId, propertyDate 
     return ()=>clearTimeout(timer);
   },[load.isError,load.errorUpdatedAt,client]);
 
+  useEffect(()=>{
+    if (!expires || !shared) return;
+    const timer=setTimeout(()=>{
+      locked.current=true;
+      generation.current++;
+      setOpen(false);
+      workspace.setState(createDemoStore(propertyDate).getState(),true);
+      client.clear();
+      window.location.replace('/login');
+    },Math.max(0,Math.min(2147483647,expires*1000-Date.now())));
+    return ()=>clearTimeout(timer);
+  },[client,expires,propertyDate,shared,workspace]);
+
   function remember(id:string|null) {
     pendingId.current=id;
     try {
@@ -134,12 +149,13 @@ export function ReservationPreview({ children, enabled, previewId, propertyDate 
     const id=pendingId.current;
     if (!id) return;
     try {
-      const prior=await control({action:'lookup',id});
+      const prior=await control({action:'reconcile',id});
       if (!prior.result || prior.result==='pending') return setOutcome('Awaiting verification. Ask an admin to check Needs review.');
       if (!(await load.refetch()).isSuccess) throw Error();
       if (prior.result!=='absent') await control({action:'ack',id});
       remember(null);
-      setOutcome(prior.result==='saved' ? 'Saved • '+(prior.reference || prior.kind)+'. Close the draft without resubmitting.' :
+      if (prior.result==='saved') setOpen(false);
+      setOutcome(prior.result==='saved' ? 'Saved • '+(prior.reference || prior.kind)+'. Do not submit it again.' :
         'No confirmed save. Check the refreshed register before trying again.');
     } catch { setOutcome('Verification unavailable. Check again before retrying.'); }
   }
@@ -168,6 +184,7 @@ export function ReservationPreview({ children, enabled, previewId, propertyDate 
     saving.current = true;
     try {
       await client.cancelQueries(bookingQuery);
+      if (locked.current || !navigator.onLine) return 'Read-only until synchronization completes.';
       const id=previewId ? undefined : crypto.randomUUID();
       if (id) remember(id);
       const result = await requestDemo({ version, change }, previewId,id);

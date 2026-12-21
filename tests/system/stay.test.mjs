@@ -73,5 +73,12 @@ test('Operations → Edge → PostgreSQL persists one paid stay across two staff
     where property_id=$1 and action <> 'seed' order by version`,[system.property]);
   assert.deepEqual(rows.map(r=>r.action),['create','payment','check-in','check-out']);
   assert.ok(rows.every(r=>r.actor_id===system.user));
+  await system.pool.query("update staff_memberships set role='resort_admin' where user_id=$1",[system.user]);
+  await second.goto(base+'/continuity');
+  await second.getByRole('heading',{name:'System health'}).waitFor();
+  await second.getByLabel('Impact').fill('Email delayed');
+  await second.getByLabel('Response').fill('Investigating');
+  await button(second,'Record event').click();
+  await second.getByRole('heading',{name:'Update incident'}).waitFor();
   assert.deepEqual(errors,[]);
 });

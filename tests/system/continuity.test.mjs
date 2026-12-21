@@ -39,6 +39,21 @@ test('continuity permissions, maintenance, private manifest and operation recove
   const status=async()=> (await fetch(base+'guest-availability?health=1')).json();
   assert.equal((await status()).paused,true);
   assert.match((await post(unitRequest)).error,/maintenance/);
+  const checkout=await fetch(base+'guest-checkout',{method:'POST',headers:{'X-Demo-Key':'test-checkout'},
+    body:JSON.stringify({action:'pay',token:crypto.randomUUID(),amount:100,currency:'PHP',plan:'deposit',outcome:'success'})});
+  assert.equal(checkout.status,503);
+  assert.match((await checkout.json()).error,/maintenance/);
   await cmd('cancel');
   assert.equal((await status()).paused,false);
+  const missed=crypto.randomUUID();
+  assert.equal((await cmd('reconcile',{id:missed},false)).result,'abandoned');
+  assert.ok((await post({operationId:missed,unitRequest})).error);
+  const incident={id:crypto.randomUUID(),impact:'Email delayed',state:'Degraded',step:'Checking provider'};
+  await cmd('incident',{...incident,phase:'Detected'});
+  await cmd('incident',{...incident,phase:'Acknowledged'});
+  assert.equal((await status()).state,'Degraded');
+  await cmd('incident',{...incident,phase:'Resolved',state:'Operational',cause:'Test outage',prevention:'Test alerts'});
+  const [history]=(await cmd('health')).incidents;
+  assert.ok(history.acknowledged && history.resolved);
+  assert.equal((await status()).state,'Operational');
 });

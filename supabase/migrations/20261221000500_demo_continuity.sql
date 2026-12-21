@@ -32,7 +32,13 @@ begin
      'state',coalesce(incident->>'state','Operational'));
  end if;
  if p_actor_id is null then raise exception 'Actor required'; end if;
- if cmd in ('lookup','begin','ack') then
+ if cmd in ('lookup','begin','ack','reconcile') then
+   if cmd='reconcile' then
+     -- Seal an absent ID so a delayed first submission cannot land after a negative check.
+     insert into operations_demo.attempts(property_id,actor_id,id,digest,action,result,finished,acknowledged)
+       values(p_property_id,p_actor_id,(p_input->>'id')::uuid,'','unreceived','abandoned',now(),now())
+       on conflict do nothing;
+   end if;
    if cmd='begin' then
      insert into operations_demo.attempts(property_id,actor_id,id,digest,action,reference)
        values(p_property_id,p_actor_id,(p_input->>'id')::uuid,p_input->>'digest',p_input->>'kind',p_input->>'reference')
@@ -58,9 +64,24 @@ begin
        record->>'at' as at from operations_demo.communications where property_id=p_property_id and
        record->>'status' in ('failed','unknown','bounced','complained') order by claimed_at desc) m),
     'backup',(select event from operations_demo.continuity_events where property_id=p_property_id and event->>'action'='backup' order by seq desc limit 1),
+    'incidents',(select coalesce(jsonb_agg(i),'[]') from (
+      select event->>'id' as id,min(at) as detected,min(at) filter(where event->>'phase'='Acknowledged') as acknowledged,
+        max(at) filter(where event->>'phase'='Resolved') as resolved,
+        extract(epoch from coalesce(max(at) filter(where event->>'phase'='Resolved'),now())-min(at))::int as seconds,
+        (array_agg(event order by seq desc))[1] as latest
+      from operations_demo.continuity_events where property_id=p_property_id and event->>'action'='incident'
+      group by event->>'id' order by min(at) desc limit 50) i),
     'incident',incident);
  end if;
- if cmd='resolve' then
+ if cmd='incident' then
+   perform pg_advisory_xact_lock(hashtextextended(p_property_id::text,1));
+   select event into incident from operations_demo.continuity_events
+    where property_id=p_property_id and event->>'action'='incident' order by seq desc limit 1;
+   if (p_input->>'phase'='Detected' and incident is not null and incident->>'phase'<>'Resolved')
+     or (p_input->>'phase'<>'Detected' and (incident is null or incident->>'phase'='Resolved' or incident->>'id'<>p_input->>'id')) then
+     return '{"error":"Reload the active incident."}';
+   end if;
+ elsif cmd='resolve' then
    update operations_demo.attempts set acknowledged=now(),finished=coalesce(finished,now()),
      result=case when result='pending' then 'abandoned' else result end
     where property_id=p_property_id and actor_id=(p_input->>'actor')::uuid and id=(p_input->>'id')::uuid
