@@ -35,7 +35,9 @@ test('only listed overnight spaces and attached photos reach guests', () => {
     [stay]);
   assert.match(response.terms, /48 hours/);
   assert.equal(response.depositPercent, 50);
-  assert.deepEqual(response.options, [{id:slug,name:'Cottage',sleeps:2,included:2,nightly:500000,minimum:1,
+  const {listing} = response.options[0];
+  assert.ok(listing.description);
+  assert.deepEqual(response.options, [{listing,id:slug,name:'Cottage',sleeps:2,included:2,nightly:500000,minimum:1,
     start:840,end:720,available:1,stayPrice:1000000,photos:[image],
     prices:['2027-06-12','2027-06-13'].map(date => ({date,price:500000,percent:0}))}]);
 });

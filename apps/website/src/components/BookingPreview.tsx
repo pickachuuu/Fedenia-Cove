@@ -8,7 +8,7 @@ import { ResultsSkeleton, RoomSkeleton } from './BookingSkeleton';
 import StaySearch from './StaySearch';
 import RoomGallery, { RoomPhoto } from './RoomGallery';
 import { useAvailability } from './useAvailability';
-import { time, money } from '../lib/room-details';
+import { time, money, roomPath } from '../lib/room-details';
 import { addDays, validateSearch, manilaToday, quote, type Search, type Selection } from '../lib/booking-preview';
 
 const checkoutEnabled = import.meta.env.DEV && import.meta.env.DEV_CHECKOUT &&
@@ -39,7 +39,8 @@ function initialStay(today: string): { search: Search; selection: Selection } {
 export default function BookingPreview({ roomId }: { roomId?: string }) {
   const [trip, setTrip] = useState<Trip | null>(() => checkoutEnabled ? resumeCheckout() : null);
   if (trip) return <Checkout trip={trip} close={() => setTrip(null)} />;
-  return <ChooseStay roomId={roomId} proceed={setTrip} />;
+  const id = roomId === 'stay' ? new URLSearchParams(location.search).get('room') || 'missing' : roomId;
+  return <ChooseStay roomId={id} proceed={setTrip} />;
 }
 
 function ChooseStay({ roomId, proceed }: { roomId?: string; proceed(trip: Trip): void }) {
@@ -219,16 +220,17 @@ function ChooseStay({ roomId, proceed }: { roomId?: string; proceed(trip: Trip):
         <h2>Rooms &amp; villas</h2>
         {options.map((room, index) => {
           const { id, name, sleeps, available } = room;
-          const href = `/book/${id}/`;
+          const href = roomPath('book', id);
           return <article key={id}>
             <div className="room-media">
               <a href={href} aria-label={`View ${name}`}>
-                {room.photos[0] ? <RoomPhoto src={room.photos[0].card} alt="" lazy={index > 0} /> : <span>Photo unavailable</span>}
+                {room.photos[0] ? <RoomPhoto src={room.photos[0].card} alt={room.listing?.captions[0] || ''} lazy={index > 0} /> : <span>Photo unavailable</span>}
               </a>
               <RoomGallery room={room} />
             </div>
             <div className="details">
               <h3><a href={href}>{name}</a></h3>
+              {room.listing?.description && <p className="room-description">{room.listing.description}</p>}
               <p className="room-description">Check-in {time(room.start)} · Checkout {time(room.end)}
                 {room.minimum > 1 && ' · ' + room.minimum + ' nights minimum'}</p>
               <p>Up to {sleeps} guests · {available} available</p>
@@ -254,7 +256,7 @@ function ChooseStay({ roomId, proceed }: { roomId?: string; proceed(trip: Trip):
           {!lines.length && <p>Select rooms or villas to see your quote.</p>}
           {lines.map(line => (
             <div className="stay-item" key={line.id}>
-              <a href={`/book/${line.id}/`}>
+              <a href={roomPath('book', line.id)}>
                 {line.photos[0] && <img key={line.photos[0].thumbnail} loading="lazy" src={line.photos[0].thumbnail} alt="" onError={event => { event.currentTarget.hidden = true; }} />}
                 <span>{line.name}{line.prices?.map(night => <small key={night.date}>{shortDate(night.date)} · {money(night.price)}{night.percent !== 0 && ' (' + (night.percent > 0 ? '+' : '') + night.percent + '%)'}</small>)}</span>
               </a>
@@ -296,9 +298,15 @@ function ChooseStay({ roomId, proceed }: { roomId?: string; proceed(trip: Trip):
     <div>
       {loading && <RoomSkeleton />}
       {currentRoom && <>
-        {currentRoom.photos[0] && <RoomPhoto src={currentRoom.photos[0].gallery} alt={currentRoom.name} />}
+        {currentRoom.photos[0] && <RoomPhoto src={currentRoom.photos[0].gallery} alt={currentRoom.listing?.captions[0] || currentRoom.name} />}
         <RoomGallery room={currentRoom} />
-        <h2>About your stay</h2>
+        {currentRoom.listing?.category && <p>{currentRoom.listing.category}</p>}
+        <h2>{currentRoom.listing?.heading || 'About your stay'}</h2>
+        {currentRoom.listing && <>
+          <p style={{ whiteSpace: 'pre-line' }}>{currentRoom.listing.description}</p>
+          {currentRoom.listing.story && <p style={{ whiteSpace: 'pre-line' }}>{currentRoom.listing.story}</p>}
+          {!!currentRoom.listing.features.length && <p>{currentRoom.listing.features.join(' · ')}</p>}
+        </>}
         <p>Check-in {time(currentRoom.start)} · Checkout {time(currentRoom.end)}</p>
         {currentRoom.minimum > 1 && <p>Minimum stay of {currentRoom.minimum} nights</p>}
       </>}
@@ -309,7 +317,7 @@ function ChooseStay({ roomId, proceed }: { roomId?: string; proceed(trip: Trip):
       {booking}
       {options.length > 1 && <h3>Other stays</h3>}
       {options.filter(other => other.id !== roomId).map(other => (
-        <a key={other.id} className="other-stay row" href={`/book/${other.id}/`}>{other.name}</a>
+        <a key={other.id} className="other-stay row" href={roomPath('book', other.id)}>{other.name}</a>
       ))}
     </section>
   </div>;

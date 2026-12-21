@@ -13,7 +13,7 @@ export default function RoomGallery({ room }: { room: Room }) {
   const [selected, setSelected] = useState(0);
   const views = room.photos.slice(1);
   if (!views.length) return null;
-  const label = (index: number) => room.name + ' · Photo ' + (index + 2);
+  const label = (index: number) => room.listing?.captions[index + 1] || room.name + ' · Photo ' + (index + 2);
   return <div className="room-gallery">
     {views.map((photo, index) => (
       <button type="button" key={photo.thumbnail} aria-haspopup="dialog" onClick={() => {
@@ -26,7 +26,7 @@ export default function RoomGallery({ room }: { room: Room }) {
     <dialog ref={dialog} aria-label="Photo gallery" onClose={() => setSelected(0)}>
       {views[selected - 1] && <RoomPhoto src={views[selected - 1].gallery} alt={label(selected - 1)} />}
       <div className="row">
-        <span>{selected} / {views.length}</span>
+        <span>{room.listing?.captions[selected] && room.listing.captions[selected] + ' · '}{selected} / {views.length}</span>
         <button type="button" onClick={() => dialog.current?.close()}>Close</button>
       </div>
     </dialog>

@@ -1,14 +1,15 @@
 ---
+import '../../styles/book.css';
 import BookingSkeleton from '../../components/BookingSkeleton';
 import BookingPreview from '../../components/BookingPreview';
-import BookingLayout from '../../layouts/BookingLayout.astro';
+import ResortLayout from '../../layouts/ResortLayout.astro';
 import { guestCatalog } from '../../../../../supabase/functions/_shared/demo/guest-catalog';
 
 export function getStaticPaths() {
-  return Array.from(guestCatalog.values(), slug => ({ params: { slug } }));
+  return [...guestCatalog.values(), 'stay'].map(slug => ({ params: { slug } }));
 }
 ---
-<BookingLayout title="Plan your stay">
+<ResortLayout variant="checkout" title="Plan your stay">
   <a slot="back" href="/book/">← Rooms &amp; villas</a>
   <BookingPreview roomId={Astro.params.slug} client:only="react">
     <div slot="fallback">
@@ -16,4 +17,4 @@ export function getStaticPaths() {
       <noscript>Enable JavaScript to explore stays and rates.</noscript>
     </div>
   </BookingPreview>
-</BookingLayout>
+</ResortLayout>

@@ -1,7 +1,8 @@
 ---
-import BookingLayout from '../layouts/BookingLayout.astro';
+import '../styles/book.css';
+import ResortLayout from '../layouts/ResortLayout.astro';
 import ManageBooking from '../components/ManageBooking';
 ---
-<BookingLayout title="Manage Booking">
+<ResortLayout variant="manage" title="Manage Booking">
   <ManageBooking client:only="react" />
-</BookingLayout>
+</ResortLayout>
