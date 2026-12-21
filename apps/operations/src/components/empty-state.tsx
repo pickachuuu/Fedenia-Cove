@@ -61,6 +61,15 @@ const artwork = {
       </g>
     </>
   ),
+  requests: (
+    <>
+      <rect x="28" y="34" width="88" height="55" rx="7" />
+      <path d="m30 86 33-28h18l33 28" fill="#edf6ff" />
+      <path d="M29 40 66 66q6 4 12 0l37-26" fill="#d2e7fc" />
+      <path d="M85 17h38q9 0 9 9v17q0 9-9 9h-18L90 63V52h-5q-9 0-9-9V26q0-9 9-9Z" fill="#97c9fb" />
+      <path d="M91 35h.1m13 0h.1m13 0h.1" strokeWidth="5" />
+    </>
+  ),
   calendar: (
     <>
       <rect x="25" y="22" width="83" height="66" rx="8" />

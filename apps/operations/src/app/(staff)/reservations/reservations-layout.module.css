@@ -57,6 +57,12 @@
   padding: 0;
 }
 
+/* Match the action's responsive height without rendering a control on Requests. */
+.moduleAction .actionSpace {
+  display: block;
+  visibility: hidden;
+}
+
 .moduleAction {
   flex: none;
   margin-inline-start: auto;
@@ -643,8 +649,13 @@
   .related .actionGuest { overflow-wrap: anywhere; }
   .related .reservationPanel { gap: 0; }
   .moduleAction, .moduleAction button { width: 100%; }
+  .moduleAction .actionSpace { min-block-size: 44px; }
   .moduleToolbar { flex-direction: column; align-items: stretch; }
   .moduleToolbar .moduleAction { order: -1; padding-bottom: 0; }
   .moduleTabList[data-orientation="horizontal"] { align-self: stretch; padding-inline: 0; }
   .moduleTabList .moduleTab { flex: 1; }
+}
+
+@media (max-width: 540px) {
+  .moduleTab { padding-inline: .4rem; font-size: .8125rem; }
 }

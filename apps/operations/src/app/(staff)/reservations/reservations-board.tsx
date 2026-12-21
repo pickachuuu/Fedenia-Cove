@@ -1,7 +1,9 @@
 'use client';
 
+import { RequestQueue } from './request-queue';
 import { useMobile } from '../use-mobile';
 import { useRecordNavigation, RecordView } from '../mobile-records';
+import { buttonVariants } from '@heroui/react/button';
 import { Tabs } from '@heroui/react/tabs';
 import { useStaffRoute } from '../staff-route';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -31,7 +33,7 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
   const canViewRegister = permissions.includes('reservations.view');
   const canViewCalendar = permissions.includes('calendar.view');
   const showCalendar = canViewCalendar && (!canViewRegister || searchParams.get('view') === 'calendar');
-  const activeTab = showCalendar ? 'calendar' : 'register';
+  const activeTab = canViewRegister && searchParams.get('view')==='requests' ? 'requests' : showCalendar ? 'calendar' : 'register';
   const { enabled, canCreate, workspace, dismissSaveNotice, showSaveNotice } = useReservationPreview();
   const reservations = useStore(workspace, (state) => state.reservations);
   const policy = useStore(workspace, state => state.policy);
@@ -90,7 +92,7 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
     if (focus) setCalendarTarget({ reference });
   }
 
-  function changeTab(tab: 'register' | 'calendar', showStayOnly = false) {
+  function changeTab(tab: 'register' | 'calendar' | 'requests', showStayOnly = false) {
     if (tab === activeTab) return;
 
     if (tab === 'calendar' && selectedReservation && !isClosedBooking(selectedReservation.status)) {
@@ -105,7 +107,7 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
     if (tab === 'register' && selectedReservation) setCurrentPage(undefined);
 
     const next = new URLSearchParams(searchParams);
-    if (tab === 'calendar') next.set('view', 'calendar');
+    if (tab !== 'register') next.set('view', tab);
     else next.delete('view');
     next.delete('reference');
     update(next, 'push');
@@ -282,10 +284,12 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
     </div>
   );
 
-  const showCreate = canCreate && (showCalendar ? !enabled || hasRooms : !emptyRegister);
+  const calendarCreate = canViewCalendar && (!enabled || hasRooms);
+  const reserveAction = canCreate && (calendarCreate || !emptyRegister);
+  const showCreate = canCreate && activeTab !== 'requests' && (showCalendar ? calendarCreate : !emptyRegister);
   const createAction = showCreate ? <NewReservationButton className={styles.moduleAction} /> : null;
 
-  if (!canViewRegister || !canViewCalendar) {
+  if (!canViewRegister) {
     if (!createAction) return board;
     return (
       <div>
@@ -297,16 +301,21 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
 
   return (
     <Tabs className={styles.moduleTabs} variant="secondary" selectedKey={activeTab} onSelectionChange={(key) => {
-      if (key === 'register' || key === 'calendar') changeTab(key);
+      if (key === 'register' || key === 'calendar' || key === 'requests') changeTab(key);
     }}>
       <div className={styles.moduleToolbar}>
         <Tabs.List aria-label="Reservations views" className={styles.moduleTabList}>
           <Tabs.Tab id="register" className={styles.moduleTab}>Register</Tabs.Tab>
-          <Tabs.Tab id="calendar" className={styles.moduleTab}>Calendar</Tabs.Tab>
+          {canViewCalendar && <Tabs.Tab id="calendar" className={styles.moduleTab}>Calendar</Tabs.Tab>}
+          <Tabs.Tab id="requests" className={styles.moduleTab}>Requests ({reservations.reduce((n,r)=>n+(r.requests?.filter(q=>q.status==='pending').length ?? 0),0)})</Tabs.Tab>
         </Tabs.List>
-        {createAction}
+        {createAction ?? (reserveAction && (
+          <div className={styles.moduleAction} aria-hidden="true">
+            <span className={buttonVariants({ className: styles.actionSpace })} />
+          </div>
+        ))}
       </div>
-      <Tabs.Panel id={activeTab} className={styles.moduleTabPanel}>{board}</Tabs.Panel>
+      <Tabs.Panel id={activeTab} className={styles.moduleTabPanel}>{activeTab==='requests'?<RequestQueue/>:board}</Tabs.Panel>
     </Tabs>
   );
 }
