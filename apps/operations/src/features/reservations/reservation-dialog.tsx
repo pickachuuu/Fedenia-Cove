@@ -230,6 +230,7 @@ export function ReservationDialog({ profiles = [], policy = defaultPolicy, tempo
       <span>Stay total <strong>{formatMoney(price?.total ?? reservation!.total)}</strong></span>
       {received > 0 && <span>Received <strong>{formatMoney(received)}</strong></span>}
       {price && (received > price.total ? <span>Overpayment <strong>{formatMoney(received - price.total)}</strong></span>
+        : reservation?.status === 'confirmed' ? <span>Balance due <strong>{formatMoney(price.total - received)}</strong></span>
         : <span>Deposit due <strong>{formatMoney(Math.max(0, price.deposit - received))}</strong></span>)}
     </div> : null}>
     {closed && <p className={s.note}>Stay details are read-only for this reservation.</p>}
@@ -297,13 +298,34 @@ export function ReservationDialog({ profiles = [], policy = defaultPolicy, tempo
     </> : <ReservationAccommodationPicker categories={categoriesFor(policy)} options={options} stay={stay}
       selection={selection} onChangeQuantity={changeQuantity} />)}
     {!closed && steps.step === 1 && stay && !isWholeResort && <>
-      {policy.catalog?.addons.filter(a=>a.enabled && (!a.rooms.length || a.rooms.some(id=>quantities[id])) || extras[a.id]).map(a=>
-        <Field key={a.id} label={a.name+' · '+formatMoney(a.amount)+' per '+a.basis+' · max '+a.limit} inputMode="numeric"
-          value={String(extras[a.id] ?? '')} set={v=>{
-            const next={...extras};
-            if (v && v!=='0') next[a.id]=Number(v); else delete next[a.id];
-            setExtras(next);
-          }}/>)}
+      {(['activity', 'addon'] as const).map(category => {
+        const items = (policy.catalog?.addons ?? []).filter(a =>
+          (a.category ?? 'addon') === category &&
+          ((a.enabled && (!a.rooms.length || a.rooms.some(id => quantities[id]))) || extras[a.id]));
+        if (!items.length) return null;
+        return <fieldset key={category} className="grid gap-3">
+          <legend className="mb-2 font-medium">{category === 'activity' ? 'Activities' : 'Add-ons'} · Optional</legend>
+          {items.map(a => {
+            const saved = reservation?.adjustments?.find(line => line.addonId === a.id);
+            const basis = saved?.basis ?? a.basis;
+            const unit = basis.replace('-', ' per ');
+            const limit = a.enabled ? a.limit : reservation?.selection?.extras?.[a.id];
+            return <div key={a.id}>
+              <Field label={(saved?.label ?? a.name) + ' · ' + formatMoney(saved?.amount ?? a.amount) + ' per ' + unit + ' · max ' + limit}
+                inputMode="numeric" value={String(extras[a.id] ?? '')} set={v => {
+                  if (!/^\d{0,3}$/.test(v)) return;
+                  const next = { ...extras };
+                  if (Number(v)) next[a.id] = Number(v);
+                  else delete next[a.id];
+                  setExtras(next);
+                  setError('');
+                }} />
+              {a.description && <p className={s.note}>{a.description}</p>}
+              {!a.enabled && <p className={s.note}>Retired item. Reduce the quantity or clear it to remove.</p>}
+            </div>;
+          })}
+        </fieldset>;
+      })}
       {(!!policy.catalog?.promotions.length || !!code) && <Field label="Promotion code" value={code} set={v=>setCode(v.toUpperCase())}/>}
       {price?.adjustments?.map((a,i)=><p className={s.note} key={i}>{a.label} · {formatMoney(a.total)}</p>)}
       {!reservation && !proposal && permissions.includes('reservations.edit') && options.map(({ type, eligible, quantity, available }) => {

@@ -165,3 +165,38 @@ test('admin records an external refund and exports the corresponding payment and
   ]);
   assert.doesNotMatch(await readFile(await overview.path(),'utf8'), /Cancellation rate/);
 });
+
+test('staff can book and edit Sky Bike rides without catalog setup', { timeout: 40000 }, async t => {
+  const { state, close } = await startFixture();
+  t.after(close);
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ ignoreHTTPSErrors: true, reducedMotion: 'reduce' });
+  page.setDefaultTimeout(6000);
+  const press = name => page.getByRole('button', { name, exact: true }).first().click();
+  await signIn(page);
+  await press('New reservation');
+  await press('Continue');
+  await press('Add Guest Room');
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel(/Sky Bike/).fill('2');
+  await press('Continue');
+  await dialog.getByLabel('Lead guest').fill('Sample Rider');
+  await press('Review');
+  await dialog.getByText(/Sky Bike · 2 ×/).waitFor();
+  await press('Create reservation');
+  await page.waitForURL(url => url.pathname === '/reservations');
+  const booking = state.store.getState().reservations.find(r => r.guest.name === 'Sample Rider');
+  assert.equal(booking.adjustments[0].total, 100000);
+  await page.goto(base + '/reservations?reference=' + booking.reference);
+  await press('Edit reservation');
+  await press('Edit Spaces');
+  await dialog.getByLabel(/Sky Bike/).fill('1');
+  await press('Review');
+  await dialog.getByText(/Sky Bike · 1 ×/).waitFor();
+  await press('Save changes');
+  await dialog.waitFor({ state: 'hidden' });
+  const updated = state.store.getState().reservations.find(r => r.reference === booking.reference);
+  assert.equal(updated.total, booking.total - 50000);
+  assert.equal(updated.deposit, booking.deposit - 25000);
+});
