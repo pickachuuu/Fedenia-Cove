@@ -71,4 +71,6 @@ UI_BROWSERS=chromium,webkit npm run test:browser
 npm run test:performance
 ```
 
+Run `npm run test:operations` to check runtime-only staff configuration. The test build clears SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and OPERATIONS_PROPERTY_ID for that build alone. The local fixture supplies them at startup. Confirm a signed-out visit redirects to sign-in and an authenticated dashboard reload returns HTTP 200 directly.
+
 The Deno check warms the dependency cache for the network-restricted database integration test. Browser suites use shared fixture ports and run serially. Use UI_BROWSERS=firefox for the cross-engine cases on a compatible machine. Stay and interrupted-save scenarios always use Chromium.

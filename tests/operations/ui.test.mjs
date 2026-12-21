@@ -36,6 +36,13 @@ for (const engine of (process.env.UI_BROWSERS || 'chromium').split(',')) {
       await signIn(page);
       await page.getByRole('heading',{name:'Dashboard'}).waitFor();
     });
+    await t.test('Authenticated dashboard reload succeeds without a sign-in redirect', async () => {
+      const response = await page.reload();
+      assert.equal(response.status(), 200);
+      assert.equal(response.request().redirectedFrom(), null);
+      assert.equal(new URL(page.url()).pathname, '/');
+      await page.getByRole('heading', { name: 'Dashboard' }).waitFor();
+    });
     await t.test('Admin pages load without document overflow',async () => {
       const problems = [];
       for (const path of Object.keys(pages)) {

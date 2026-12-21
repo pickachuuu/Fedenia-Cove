@@ -16,6 +16,9 @@ import styles from './staff-layout.module.css';
 
 export const viewport = { viewportFit: 'cover' };
 
+// Runtime-only Supabase settings must never leave a prerendered sign-in redirect.
+export const dynamic = 'force-dynamic';
+
 export default async function StaffLayout({ children }: { children: ReactNode }) {
   const session = await requireStaffSession();
   const previewEnabled = process.env.NODE_ENV === 'development' || process.env.OPERATIONS_PREVIEW_RESERVATIONS === 'true';
