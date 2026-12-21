@@ -1,4 +1,5 @@
 ---
+import { bookingClosed } from '../lib/booking-access';
 import SpaceCard from '../components/SpaceCard.astro';
 import StayFilter from '../components/StayFilter.astro';
 import ResortLayout from '../layouts/ResortLayout.astro';
@@ -32,6 +33,7 @@ import '../styles/room-transition.css';
     </form>
     <p id="filter-status" role="status"></p>
     <p class="note" id="catalog-status" role="status"></p>
+    {bookingClosed && <p class="note">Images and room details are concepts while the resort takes shape.</p>}
     <SpaceCard />
   </div>
   <SpaceGallery />

@@ -1,3 +1,6 @@
+---
+import { bookingClosed } from '../lib/booking-access';
+---
 
 <section id="accommodation" aria-labelledby="stay-heading">
   <div class="spread">
@@ -19,7 +22,7 @@
         </a>
       </template>
     </div>
-    <a class="explore" href="/accommodation">View all accommodations</a>
+    <a class="explore" href="/accommodation">{bookingClosed ? 'View all room concepts' : 'View all accommodations'}</a>
   </div>
 </section>
 

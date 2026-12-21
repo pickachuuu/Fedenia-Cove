@@ -1,6 +1,8 @@
+import { bookingClosed } from './booking-access';
+import { conceptSpaces } from './concept-spaces';
 import { addDays, manilaToday, type Room, type Listing } from './booking-preview';
 
-export type Space = Pick<Room, 'id' | 'name' | 'photos' | 'sleeps' | 'minimum' | 'start' | 'end'> & { listing: Listing };
+export type Space = Pick<Room, 'id' | 'name' | 'photos' | 'sleeps'> & Partial<Pick<Room, 'minimum' | 'start' | 'end'>> & { listing: Listing };
 
 const url = import.meta.env.PUBLIC_SUPABASE_URL;
 const cacheKey = 'cove:spaces:v1:' + url;
@@ -35,6 +37,10 @@ async function fetchSpaces(signal: AbortSignal) {
 }
 
 export function watchSpaces(lifetime: AbortSignal, render: (spaces: Space[]) => void, failed: () => void, requestedId?: string | null) {
+  if (bookingClosed) {
+    render(conceptSpaces);
+    return;
+  }
   let previous: string | undefined;
   function display(spaces: Space[]) {
     const next = JSON.stringify(spaces);

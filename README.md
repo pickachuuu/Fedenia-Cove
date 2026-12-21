@@ -122,7 +122,7 @@ npm run preview
 Use `npm run build:website` or `npm run build:operations` to build an individual app.
 The website builds to root `dist/` for the existing hosting configuration.
 
-Set `env=prod` in the website environment before building to close new bookings during construction. Vercel production deployments also close automatically. This omits all `/book` pages, disables Book Now even with an external destination, replaces Check Availability with disabled Coming soon buttons and disables the local checkout proxy. Accommodation browsing and Manage Booking remain available. Restart Astro or rebuild and redeploy after changes.
+Set `env=prod` in the website environment before building to close new bookings during construction. Vercel production deployments also close automatically. This omits all `/book` pages, disables Book Now even with an external destination, replaces Check Availability with disabled Coming soon buttons and disables the local checkout proxy. The homepage and accommodation pages show six bundled room concepts without querying availability. Manage Booking remains available. Restart Astro or rebuild and redeploy after changes.
 
 Outside production, homepage booking links default to `/book`, a preview with shared demo availability and prices. Set `PUBLIC_BOOKING_URL` to override the destination. The hosted preview does not reserve inventory or take payments.
 

@@ -33,6 +33,7 @@ export function getStaticPaths() {
     </header>
     <section class="overview">
       <div>
+        {bookingClosed && <p>Concept preview · Final designs and amenities may change.</p>}
         <p class="eyebrow"></p>
         <h2></h2>
         <p id="intro"></p>
@@ -98,10 +99,14 @@ export function getStaticPaths() {
       text('#guests', 'Up to ' + room.sleeps + (room.sleeps === 1 ? ' guest' : ' guests'));
       text('#features dd', listing.features.join(' · '));
       document.getElementById('features')!.hidden = !listing.features.length;
-      text('#hours dd', time(room.start) + ' / ' + time(room.end));
-      document.getElementById('hours')!.hidden = false;
-      text('#minimum dd', room.minimum + (room.minimum === 1 ? ' night' : ' nights'));
-      document.getElementById('minimum')!.hidden = false;
+      if (room.start != null && room.end != null) {
+        text('#hours dd', time(room.start) + ' / ' + time(room.end));
+        document.getElementById('hours')!.hidden = false;
+      }
+      if (room.minimum != null) {
+        text('#minimum dd', room.minimum + (room.minimum === 1 ? ' night' : ' nights'));
+        document.getElementById('minimum')!.hidden = false;
+      }
 
       const stage = article.querySelector<HTMLButtonElement>('.stage')!;
       const strip = article.querySelector<HTMLElement>('.filmstrip')!;
