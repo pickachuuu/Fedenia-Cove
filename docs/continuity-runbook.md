@@ -1,0 +1,23 @@
+# Phase 3.5 | Resort continuity runbook
+
+Local demo. All times are Manila time. Print this guide separately and keep it accessible when the network is down. See the [client handoff and proposed terms](continuity-client.md) and [technical drill](continuity-drill.md).
+
+## Front desk
+
+1. At shift start and before the arrival rush, open **Reservations → Daily list**. Check the date, generation time and all page numbers. Refresh after significant changes. Generation is audited. Printing requires an admin or someone with reservation and guest viewing access.
+2. Hand the current copy directly to the shift lead. Restrict access, collect abandoned print jobs and shred superseded lists after reconciliation. No photographs, personal devices, public display or unsecured PDFs. The list shows confirmed movements, current in-house guests, blocks and missing assignments. A guest can appear in multiple sections. Pending holds are excluded. An empty line never means a room is available.
+3. If the portal fails, note the time and alert the duty manager. Leave open forms in place. Use the latest copy to support identity checks under resort procedures. Confirm current room occupancy with the duty manager. Only the authorized manager may direct manual arrival, departure or key handover. Record each exception on the log. Escalate discrepancies, missing records, blocked or unassigned rooms. Do not infer a cancellation from a missing entry.
+4. Start a numbered log sheet. Give extra sheets a unique number. Record time, existing reference or minimum necessary name, requested dates and change, and staff initials. Use the approved contact channel for follow-up. Never record card data, PINs, passwords or ID scans. No new confirmations, payment retries, offline room promises, refunds or price overrides. For a guest waiting on site, offer a manager callback under resort policy.
+5. After recovery, one reservations lead reconciles in time order. Check live history, website bookings, payments and pending requests first. For interrupted saves use **Check save**. If saved, close the draft. For uncertain outcomes escalate to **System health → Needs review**. Verify before closing a pending attempt, which prevents it from committing later. Recheck availability and price, obtain guest agreement and enter each authorized change once. Match each log row to a record and verifier. Hand unresolved items to the next shift. Securely destroy completed sheets under the approved retention policy.
+
+## Technical response and handoff
+
+- The developer and duty manager share alerts during agreed hours. The first responder records detection time, service impact, severity and incident ID. The developer owns diagnosis and provider escalation. The manager owns the paper process and guest communication. Keep an independent incident log if Operations is down. Backfill the original time in the response notes.
+- Check another device and network, independent probes, recent deployments, authentication, availability, checkout, storage and delivery status. Separate a local connectivity problem from a provider outage. Start the client notice, escalate after 15 minutes and update every 30 minutes during impact. No external messages are sent by the rehearsal.
+- For maintenance, announce the window, refresh paper copies, verify backups, set one window in **System health** and verify both booking channels. Times use Manila. The window expires automatically. Extend before expiry if needed. A manually recorded incident describes impact and does not itself freeze booking. Avoid simultaneous deployment and recovery work.
+- On service return, mark Recovering. Verify two successful checks, fresh staff access and public inventory. Test writes and retries with isolated test data. Review duplicate references, disputed payments and room assignments before releasing operations. Inspect failed and unknown deliveries. Advance only eligible scheduled retries. Verify uncertain results against provider events and record the decision. Never replay a restored email queue.
+- The manager signs off the log and guest follow-up. Record resolution, cause, prevention and owner. Announce recovery only after verification. Retain timestamps and a redacted incident summary. Schedule follow-up for any unresolved data, privacy or provider issue.
+
+## When the entire hosting platform fails
+
+The normal site cannot display an outage notice when its host is unreachable. Use an independently hosted status URL, printed phone details and the resort's official channels. If the database is unreachable, use the manual process even if a cached screen appears normal. If a security incident is suspected, restrict access and escalate to the designated privacy lead immediately.
