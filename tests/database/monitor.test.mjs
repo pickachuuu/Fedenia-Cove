@@ -29,3 +29,20 @@ test('loopback monitor thresholds, deduplication, escalation, recovery and dead 
   assert.equal(alerts.at(-1).service,'heartbeat');
   assert.equal(alerts[0].id,alerts[3].id);
 });
+
+test('independent emergency page rejects stale status and works without the app',async t=>{
+  const {chromium}=await import('playwright');
+  const browser=await chromium.launch();
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  page.setDefaultTimeout(3000);
+  let at=Date.now();
+  await page.route('**/*',route=>route.request().url().endsWith('status.json')
+    ? route.fulfill({json:{status:'Operational',at}})
+    : route.fulfill({path:'tools/continuity/status.html',contentType:'text/html'}));
+  await page.goto('http://127.0.0.1/status.html');
+  await page.getByText('Operational',{exact:true}).waitFor();
+  at-=180000;
+  await page.evaluate(()=>window.refresh());
+  assert.equal(await page.locator('h1').innerText(),'Live status unavailable');
+});
