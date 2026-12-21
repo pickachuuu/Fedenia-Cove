@@ -6,7 +6,7 @@ function currentRoute(path: string) {
   if (currentPage === path) return 'page';
   if (path && currentPage.startsWith(path + '/')) return 'location';
 }
-const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
+import { bookingLabel, bookingLink } from '../lib/booking-access';
 ---
 <header transition:persist="site-header" class:list={["site-header", { overlay }]} data-scrolled={!overlay || undefined} data-past-hero={!overlay || undefined}>
   <nav class="site-nav" aria-label="Main navigation">
@@ -36,7 +36,7 @@ const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
         </div>
       </details>
       <a href="/contact" aria-current={currentRoute('/contact')}>Contact Us</a>
-      <a class="booking-cta" href={bookingUrl} aria-current={currentRoute('/book')}>Book Now</a>
+      <a class="booking-cta" {...bookingLink} aria-current={currentRoute('/book')}>{bookingLabel}</a>
     </div>
   </nav>
 </header>
@@ -323,7 +323,9 @@ const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
     transition: background-color 180ms ease;
   }
 
-  .site-menu .booking-cta:hover {
+  .site-menu .booking-cta[aria-disabled] { cursor: default; opacity: 0.8; }
+
+  .booking-cta[href]:hover {
     background: #dfedff;
   }
 

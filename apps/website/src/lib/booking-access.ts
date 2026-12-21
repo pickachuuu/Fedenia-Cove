@@ -1,0 +1,5 @@
+export const bookingClosed = import.meta.env.BOOKING_CLOSED;
+export const bookingLabel = bookingClosed ? 'Opening soon' : 'Book Now';
+export const bookingLink = bookingClosed
+  ? { role: 'link' as const, 'aria-disabled': true, 'aria-label': 'Online booking opens soon' }
+  : { href: import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book' };

@@ -8,7 +8,7 @@ import AccommodationPreview from '../components/AccommodationPreview.astro';
 import PoolAndEvents from '../components/PoolAndEvents.astro';
 import CoveStory from '../components/CoveStory.astro';
 
-const bookingUrl = import.meta.env.PUBLIC_BOOKING_URL?.trim() || '/book';
+import { bookingLabel, bookingLink } from '../lib/booking-access';
 const siteDescription = 'Fedenia Cove is a Santorini-inspired resort in development in Minglanilla, Cebu, with a pool, restaurant and bar planned.';
 const heroWidths = [960, 1448, 2172];
 const heroSizes = `max(100vw, ${(100 * heroPhoto.width / heroPhoto.height).toFixed(2)}dvh)`;
@@ -74,7 +74,7 @@ const heroSrcSet = [
       </div>
       <div class="hero-actions">
         <p class="hero-description">Inspired by Santorini. Rooted in Cebu.</p>
-        <a class="booking-cta hero-booking" href={bookingUrl}>Book Now</a>
+        <a class="booking-cta hero-booking" {...bookingLink}>{bookingLabel}</a>
       </div>
     </section>
     <a class="hero-explore" href="#stay">Scroll to explore</a>
@@ -313,7 +313,9 @@ const heroSrcSet = [
     cursor: pointer;
   }
 
-  .booking-cta:hover {
+  .booking-cta[aria-disabled] { cursor: default; opacity: 0.8; }
+
+  .booking-cta[href]:hover {
     background-color: #214f80;
   }
 
@@ -419,7 +421,7 @@ const heroSrcSet = [
       font: 600 0.875rem/1.25 system-ui, sans-serif;
     }
 
-    .hero-booking:not([hidden]):hover {
+    .hero-booking[href]:not([hidden]):hover {
       background-color: #e5efff;
     }
   }

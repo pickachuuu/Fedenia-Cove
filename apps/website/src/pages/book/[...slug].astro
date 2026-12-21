@@ -1,4 +1,5 @@
 ---
+import { bookingClosed } from '../../lib/booking-access';
 import '../../styles/book.css';
 import BookingSkeleton from '../../components/BookingSkeleton';
 import BookingPreview from '../../components/BookingPreview';
@@ -6,6 +7,7 @@ import ResortLayout from '../../layouts/ResortLayout.astro';
 import { guestCatalog } from '../../../../../supabase/functions/_shared/demo/guest-catalog';
 
 export function getStaticPaths() {
+  if (bookingClosed) return [];
   return [undefined, ...guestCatalog.values(), 'stay'].map(slug => ({ params: { slug } }));
 }
 const detail = !!Astro.params.slug;

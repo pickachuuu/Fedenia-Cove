@@ -24,7 +24,8 @@ export function createSpaceCard(template: HTMLTemplateElement, space: Space) {
     link.href = roomPath('accommodation', space.id);
     link.setAttribute('aria-label', 'Explore ' + space.name);
   }
-  article.querySelector<HTMLAnchorElement>('[data-book]')!.href = roomPath('book', space.id);
+  const book = article.querySelector<HTMLAnchorElement>('[data-book]');
+  if (book) book.href = roomPath('book', space.id);
   const photos = article.querySelector<HTMLElement>('.photos')!;
   if (space.photos.length) {
     showPhoto(photos.querySelector('img')!, space, 0, 'card');

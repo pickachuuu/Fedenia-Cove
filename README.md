@@ -122,7 +122,9 @@ npm run preview
 Use `npm run build:website` or `npm run build:operations` to build an individual app.
 The website builds to root `dist/` for the existing hosting configuration.
 
-Homepage booking links default to `/book`, a preview with shared demo availability and prices. Set `PUBLIC_BOOKING_URL` to override the destination. The hosted preview does not reserve inventory or take payments.
+Set `env=prod` in the website environment before building to close new bookings during construction. Vercel production deployments also close automatically. This omits all `/book` pages, disables Book Now even with an external destination, replaces Check Availability with disabled Coming soon buttons and disables the local checkout proxy. Accommodation browsing and Manage Booking remain available. Restart Astro or rebuild and redeploy after changes.
+
+Outside production, homepage booking links default to `/book`, a preview with shared demo availability and prices. Set `PUBLIC_BOOKING_URL` to override the destination. The hosted preview does not reserve inventory or take payments.
 
 For the future guest API, send Manila arrival and departure dates and party size to a public availability Edge Function. Return only published accommodation IDs, names, occupancy, available quantities and rates in PHP centavos. A quote request adds accommodation IDs and quantities. Recheck availability and compute line totals, deposit and balance on the server using the same rules as Operations. Resolve the property server-side and keep staff credentials, reservation records and workspace snapshots private. Neither request places a hold.
 
