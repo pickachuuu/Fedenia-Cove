@@ -1,8 +1,12 @@
 import { useId, useState } from 'react';
+import { Calendar } from '@heroui/react/calendar';
+import { DateField } from '@heroui/react/date-field';
+import { DatePicker } from '@heroui/react/date-picker';
 import { ListBox } from '@heroui/react/list-box';
 import { Select } from '@heroui/react/select';
 import { useRoomCalendar } from './useRoomCalendar';
 import { StayDateRange } from '@fedenia/shared/stay-date-range';
+import { time } from '../lib/room-details';
 import { parseDate } from '@internationalized/date';
 import type { Room, Search } from '../lib/booking-preview';
 
@@ -53,16 +57,17 @@ function StayDate({ label, date }: { label: string; date: string }) {
   </span>;
 }
 
-export default function StaySearch({ roomId, rooms, selectedRoom, search, today, onChange, children }: {
-  roomId?: string; rooms: Room[]; selectedRoom?: string;
+export default function StaySearch({ showAvailability = true, dayVisit = false, visitHours, multipleHours, roomId, rooms, selectedRoom, search, today, onChange, children }: {
+  showAvailability?: boolean; dayVisit?: boolean; visitHours?: { start: number; end: number }; multipleHours?: boolean; roomId?: string; rooms: Room[]; selectedRoom?: string;
   children?: React.ReactNode;
   search: Search; today: string; onChange(next: Search): void;
 }) {
+  const [invalidRange, setInvalidRange] = useState(false);
   const [filter, setFilter] = useState<string>();
   const target = filter ?? selectedRoom;
   const selected = rooms.find(room => room.id === target);
   const calendarRoom = roomId ?? selected?.id ?? 'any';
-  const calendar = useRoomCalendar(calendarRoom, (search.arrival || today).slice(0, 7));
+  const calendar = useRoomCalendar(showAvailability ? calendarRoom : undefined, (search.arrival || today).slice(0, 7), dayVisit, visitHours);
   const range = search.arrival && search.departure
     ? { start: parseDate(search.arrival), end: parseDate(search.departure) } : null;
   const arrival = range ? dateLabel.format(new Date(search.arrival)) : 'Add date';
@@ -71,10 +76,46 @@ export default function StaySearch({ roomId, rooms, selectedRoom, search, today,
   const guests = Number(search.guests);
   const setGuests = (value: string) => onChange({ ...search, guests: value });
 
-  return <form className="stay-search" aria-label="Plan your stay" onSubmit={event => event.preventDefault()}>
+  return <form className="stay-search" aria-label={dayVisit ? 'Plan your visit' : 'Plan your stay'} onSubmit={event => event.preventDefault()}>
     <CoveWindow />
-    <StayDateRange minimumDate={parseDate(today)} isDisabled={false} value={range}
-      calendar={{
+    {dayVisit ? <div className="visit-search"><DatePicker aria-label="Visit date" value={parseDate(search.arrival)} minValue={parseDate(today)}
+      onOpenChange={open => calendar.setMonth(open ? search.arrival.slice(0, 7) : '')}
+      onChange={next => {
+        if (next) onChange({ ...search, arrival: next.toString(), departure: next.toString() });
+      }}>
+      <DateField.Group fullWidth>
+        <DatePicker.Trigger className="visit-trigger" aria-label={'Choose visit date, ' + arrival}>
+          <StayDate label="Visit date" date={arrival} />
+        </DatePicker.Trigger>
+      </DateField.Group>
+      <DatePicker.Popover placement="bottom start">
+        <Calendar aria-label="Visit date" onFocusChange={date => calendar.setMonth(date.toString().slice(0, 7))}>
+          <Calendar.Header>
+            <Calendar.NavButton slot="previous" />
+            <Calendar.Heading />
+            <Calendar.NavButton slot="next" />
+          </Calendar.Header>
+          <Calendar.Grid>
+            <Calendar.GridHeader>{day => <Calendar.HeaderCell>{day}</Calendar.HeaderCell>}</Calendar.GridHeader>
+            <Calendar.GridBody>{day => <Calendar.Cell date={day}>
+              {({ formattedDate }) => calendar.unavailable?.has(day.toString())
+                ? <span className="closed-arrival">{formattedDate}<span className="sr-only"> Unavailable</span></span>
+                : formattedDate}
+            </Calendar.Cell>}</Calendar.GridBody>
+          </Calendar.Grid>
+        </Calendar>
+        {showAvailability && <p role="status" className="arrival-key">
+          {calendar.loading ? 'Checking availability…' : calendar.failed ? 'Couldn’t load availability'
+            : calendar.unavailable?.size ? <><span aria-hidden="true" />Unavailable for day visits</> : 'All visit dates available'}
+        </p>}
+      </DatePicker.Popover>
+    </DatePicker>
+      {!multipleHours && visitHours && <span className="visit-hours">
+        <span className="stay-caption">Visit hours</span>
+        <span>{time(visitHours.start)} – {time(visitHours.end)}</span>
+      </span>}
+    </div> : <StayDateRange minimumDate={parseDate(today)} isDisabled={false} value={range}
+      calendar={showAvailability ? {
         header: !roomId && rooms.length > 0 && (
           <Select className="calendar-room" aria-label="Check availability for" fullWidth value={calendarRoom}
             onChange={key => key && setFilter(String(key))}>
@@ -93,15 +134,15 @@ export default function StaySearch({ roomId, rooms, selectedRoom, search, today,
         onOpenChange: open => calendar.setMonth(open ? (search.arrival || today).slice(0, 7) : ''),
         onFocusChange: date => calendar.setMonth(date.toString().slice(0, 7)),
         renderDay: (date, label) => calendar.unavailable?.has(date.toString())
-          ? <span className="closed-arrival">{label}<span className="sr-only"> Unavailable for check-in</span></span>
+          ? <span className="closed-arrival">{label}<span className="sr-only"> Unavailable for overnight check-in</span></span>
           : label,
         footer: <p className="arrival-key" role="status">
           {calendar.failed ? 'Couldn’t load availability' : calendar.loading
             ? 'Checking availability…'
-            : calendar.unavailable?.size ? <><span aria-hidden="true" />Unavailable for check-in</>
-            : 'All check-in dates available'}
+            : calendar.unavailable?.size ? <><span aria-hidden="true" />Unavailable for overnight check-in</>
+            : 'All overnight check-in dates available'}
         </p>,
-      }}
+      } : undefined}
       trigger={{
         label: 'Choose stay dates, check-in ' + arrival + ', check-out ' + departure,
         content: <>
@@ -110,8 +151,12 @@ export default function StaySearch({ roomId, rooms, selectedRoom, search, today,
           <StayDate label="Check-out" date={departure} />
         </>,
       }}
-      onChange={next => onChange({ ...search, arrival: next?.start.toString() ?? '', departure: next?.end.toString() ?? '' })}
-    />
+      onChange={next => {
+        if (!next || next.start.compare(next.end) >= 0) return setInvalidRange(true);
+        setInvalidRange(false);
+        onChange({ ...search, arrival: next.start.toString(), departure: next.end.toString() });
+      }}
+    />}
     <div className="party-size">
       <label className="stay-caption" htmlFor="guest-count">Guests</label>
       <div className="party-controls">
@@ -122,6 +167,7 @@ export default function StaySearch({ roomId, rooms, selectedRoom, search, today,
         <button type="button" aria-label="Add guest" onClick={() => setGuests(String(guests + 1))}>+</button>
       </div>
     </div>
+    {invalidRange && !dayVisit && <p className="warning date-warning" role="alert">Choose a check-out date after check-in.</p>}
     {children}
   </form>;
 }
