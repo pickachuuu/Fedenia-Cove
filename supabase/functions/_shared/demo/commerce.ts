@@ -1,6 +1,7 @@
 import type { AccommodationType, Reservation, Stay } from './preview-data.ts';
 import type { Charge } from './rates.ts';
 
+export const unavailablePromotion = 'This promotion is unavailable for the selected stay. Remove the code to continue.';
 export type Selection = { code?: string; extras?: Record<string, number> };
 export type Addon = {
   category?: 'activity' | 'addon';
@@ -14,6 +15,11 @@ export type Addon = {
   basis: 'booking' | 'ride' | 'night' | 'person' | 'person-night';
   rooms: string[];
 };
+// Activity fulfillment is still staff-managed. Older rides may predate categories.
+export function isActivity(item: Pick<Addon, 'category'> & { basis?: Addon['basis'] }) {
+  return item.category === 'activity' || (!item.category && item.basis === 'ride');
+}
+
 export type Promotion = {
   code: string;
   enabled: boolean;
@@ -166,7 +172,7 @@ export function calculateExtras(
       subtotal < p.minimum ||
       (used >= p.limit && !retained && !editing?.redeemed?.includes(selection.code))
     )
-      return { error: 'This promotion is unavailable for the selected stay. Remove the code to continue.' };
+      return { error: unavailablePromotion };
     add(
       'promotion',
       'Promotion · ' + p.code,

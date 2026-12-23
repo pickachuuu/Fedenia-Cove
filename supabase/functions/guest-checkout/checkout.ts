@@ -1,8 +1,9 @@
-import { selectionSchema } from '../_shared/demo/commands.ts';
+import { activityError } from './activities.ts';
+import { selectionSchema, visitSchema } from '../_shared/demo/commands.ts';
 import { retainRedemption } from '../_shared/demo/commerce.ts';
 import { z } from 'zod';
 import { listedId } from '../_shared/demo/guest-catalog.ts';
-import { type ResortPolicy, assignLines, quoteStay, ratesFor, readDate, type Reservation, type AccommodationType, type GuestProfile } from '../_shared/demo/preview-data.ts';
+import { begins, localMinute, validExpectedArrival, matchesRate, sameSchedule, type ResortPolicy, assignLines, quoteStay, ratesFor, readDate, type Reservation, type AccommodationType, type GuestProfile } from '../_shared/demo/preview-data.ts';
 import { reservationNotification } from '../_shared/demo/reservation-notifications.ts';
 import { makeConfirmation } from '../_shared/demo/communications.ts';
 
@@ -15,7 +16,7 @@ const guest = z.strictObject({
   phone: z.string().trim().regex(/^\+?[\d ()-]{7,24}$/).refine(s => s.replace(/\D/g, '').length >= 7),
 });
 export const command = z.discriminatedUnion('action', [
-  z.strictObject({ action: z.literal('hold'), token, version: amount.optional(), guest, accepted: z.literal(true),
+  z.strictObject({ action: z.literal('hold'), visit: visitSchema.optional(), expectedArrivalMinutes: z.int().optional(), token, version: amount.optional(), guest, accepted: z.literal(true),
     arrival: z.string().refine(readDate), departure: z.string().refine(readDate), partySize: amount,
     lines: z.array(z.strictObject({ id: z.string().max(80), quantity: amount.max(999), nightly: amount,
       start: z.int(), end: z.int() })).min(1).max(999),
@@ -56,18 +57,23 @@ function changes(r: Reservation, action: string, profile?: GuestProfile) {
 }
 
 function createHold(input: Extract<Request,{action:'hold'}>, state: State, reference: string, today: string, now: number) {
-  if (input.arrival < today || input.arrival >= input.departure) return conflict;
+  const blocked = activityError(state.policy, input.selection);
+  if (blocked) return blocked;
+  if (input.arrival < today || input.arrival > input.departure || (input.arrival === input.departure) !== !!input.visit) return conflict;
   const quantities: Record<string,number> = {};
   const {start,end} = input.lines[0];
+  const stay = { arrival:input.arrival, departure:input.departure, schedule:input.visit ?? {kind:'overnight' as const,start,end} };
+  if (input.expectedArrivalMinutes !== undefined && (!input.visit || !validExpectedArrival(input.visit, input.expectedArrivalMinutes)))
+    return {error:'Choose an expected arrival within your visit hours.'};
+  if (input.visit && (input.visit.kind !== 'day' || begins(stay) <= localMinute(now))) return conflict;
   for (const line of input.lines) {
     const room = state.rooms.find(r => listedId(r) === line.id);
     if (!room?.physical || room.facility || quantities[room.id]) return conflict;
-    const rate = ratesFor(room).find(r => r.kind === 'overnight');
-    if (rate?.kind !== 'overnight' || rate.price !== line.nightly || rate.start !== line.start || rate.end !== line.end) return conflict;
-    if (rate.start !== start || rate.end !== end) return {error:'Please book different check-in schedules separately.'};
+    const rate = ratesFor(room).find(r => matchesRate(r, stay));
+    if (!rate || rate.price !== line.nightly) return conflict;
+    if (line.start !== stay.schedule.start || line.end !== stay.schedule.end) return {error:'Please book different check-in schedules separately.'};
     quantities[room.id] = line.quantity;
   }
-  const stay = { arrival:input.arrival, departure:input.departure, schedule:{kind:'overnight' as const,start,end} };
   const bookings = state.reservations.filter(r => !(r.status === 'pending' && r.holdUntil && Date.parse(r.holdUntil) <= now));
   const quote = quoteStay(stay,input.partySize,quantities,bookings,undefined,undefined,state.rooms,state.policy,today,input.selection);
   if ('error' in quote || (input.version ?? 1) !== quote.terms?.version || quote.total !== input.total || quote.deposit !== input.deposit) return conflict;
@@ -75,7 +81,7 @@ function createHold(input: Extract<Request,{action:'hold'}>, state: State, refer
   if (typeof units === 'string') return conflict;
   const at = new Date(now).toISOString();
   const guestId = crypto.randomUUID();
-  const r: Reservation = { ...stay, ...quote, units, reference, guestId, guest:input.guest, partySize:input.partySize,
+  const r: Reservation = { ...stay, ...quote, units, reference, guestId, guest:input.guest, expectedArrivalMinutes:input.expectedArrivalMinutes, partySize:input.partySize,
     source:'website', createdAt:at, status:quote.total ? 'pending' : 'confirmed', holdUntil:quote.total ? new Date(now + 10 * 60_000).toISOString() : undefined, deposits:[],
     activity:[{actor, at, message:quote.total ? 'Website checkout started · 10-minute hold' : 'No payment required · Booking confirmed'}] };
   return changes(r,'Held rooms for website checkout',{ ...input.guest, id:guestId, actor, createdAt:at, updatedAt:at });
@@ -90,14 +96,15 @@ export async function checkout(input: Request, state: State, today: string, now 
   if (!r.holdUntil || r.deposits.length) return conflict;
   const at = new Date(now).toISOString();
   const activity = (message: string) => [{actor,at,message},...r.activity];
-  if (Date.parse(r.holdUntil) <= now || r.arrival < today) {
+  if (Date.parse(r.holdUntil) <= now || r.arrival < today || (r.arrival === r.departure && begins(r) <= localMinute(now))) {
     return changes({...r,status:'expired',activity:activity('Website hold expired')},'Expired website hold');
   }
   if (input.action === 'cancel') {
     return changes({...r,status:'cancelled',holdUntil:undefined,activity:activity('Website checkout cancelled')},'Released website hold');
   }
   if (input.action === 'hold' && (r.arrival !== input.arrival || r.departure !== input.departure ||
-    r.guest.email !== input.guest.email || r.partySize !== input.partySize || r.total !== input.total)) return conflict;
+    ((!!input.visit || r.arrival === r.departure) && !sameSchedule(r, { ...input, schedule: input.visit })) ||
+    r.expectedArrivalMinutes !== input.expectedArrivalMinutes || r.guest.email !== input.guest.email || r.partySize !== input.partySize || r.total !== input.total)) return conflict;
   if (input.action !== 'pay') return {result:receipt(r)};
   const amount = input.plan === 'full' ? r.total : r.deposit;
   if (input.amount !== amount || input.currency !== 'PHP') return conflict;
