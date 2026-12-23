@@ -240,7 +240,7 @@ test('Spaces admin publishes, renames and withdraws an overnight listing without
     website:{published:false, description:'By the water', heading:'Private terrace', story:'A shaded table.',
       features:['Hammock'], captions:{}}};
   async function save() {
-    ({snapshot} = await request(url,200,{version:snapshot.version,change}));
+    ({snapshot} = await request(url,200,{unitRequest:{version:snapshot.version,change}}));
   }
   await save();
   assert.doesNotMatch(JSON.stringify(await list()), /Test hideaway|By the water/);
@@ -263,4 +263,15 @@ test('Spaces admin publishes, renames and withdraws an overnight listing without
   change.website.published = false;
   await save();
   assert.ok(!(await list()).some(r => r.id === published.id));
+  change.category = 'cottage';
+  change.website.published = true;
+  const denied = await request(url,200,{unitRequest:{version:snapshot.version,change}});
+  assert.match(denied.error,/non-sleeping/);
+  change.rates = [{kind:'day',start:480,end:1020,price:250000}];
+  await save();
+  assert.ok(!(await list()).some(r => r.id === published.id));
+  dates.set('departure',arrival);
+  const dayRoom = (await list()).find(r => r.id === published.id);
+  assert.equal(dayRoom.stayPrice,250000);
+  assert.equal(dayRoom.visit.kind,'day');
 });
