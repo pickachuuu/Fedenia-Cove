@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { quote, validateSearch } from './booking-preview.ts';
+import { quote, validateSearch, visitOptions } from './booking-preview.ts';
 import { calendarQuery, guestAvailability, searchDates, unavailableArrivals } from '../../../../supabase/functions/guest-availability/catalog.ts';
 import { guestCatalog } from '../../../../supabase/functions/_shared/demo/guest-catalog.ts';
 
@@ -9,7 +9,7 @@ const dates = { arrival: '2027-06-12', departure: '2027-06-14' };
 const [[id, slug], [otherId, otherSlug]] = guestCatalog;
 const photo = crypto.randomUUID();
 const room = {
-  id, name: 'Cottage', occupancy: 2, nightlyPrice: 500000, capacity: 2, photoIds: [photo],
+  id, name: 'Villa', occupancy: 2, nightlyPrice: 500000, capacity: 2, photoIds: [photo],
   physical: [{id:'one', name:'Private unit name'}, {id:'two', name:'Another unit'}],
 };
 const stay = { ...dates, status:'confirmed', reference:'Private booking', guest:{name:'Private guest'},
@@ -18,7 +18,7 @@ const read = (rooms, reservations = []) =>
   guestAvailability({rooms, reservations}, dates, 'https://local.test', Date.parse(today));
 
 test('validate dates on both sides and reject property overrides and invalid parties', () => {
-  for (const arrival of ['', '2027-05-31', '2027-06-31', dates.departure, '2027-07-02']) {
+  for (const arrival of ['', '2027-05-31', '2027-06-31', '2027-07-02']) {
     const request = {...dates,arrival};
     assert.ok(validateSearch({...request, guests:'2'},today).error);
     assert.equal(searchDates(new URLSearchParams(request),today),undefined);
@@ -37,7 +37,7 @@ test('only listed overnight spaces and attached photos reach guests', () => {
   assert.equal(response.depositPercent, 50);
   const {listing} = response.options[0];
   assert.ok(listing.description);
-  assert.deepEqual(response.options, [{listing,id:slug,name:'Cottage',sleeps:2,included:2,nightly:500000,minimum:1,
+  assert.deepEqual(response.options, [{listing,id:slug,name:'Villa',sleeps:2,included:2,nightly:500000,minimum:1,
     start:840,end:720,available:1,stayPrice:1000000,photos:[image],
     prices:['2027-06-12','2027-06-13'].map(date => ({date,price:500000,percent:0}))}]);
 });
@@ -88,4 +88,60 @@ test('main website calendar only strikes dates with no published stay available'
   const check = other => unavailableArrivals({ rooms: [unit, other], reservations: [stay] }, query, Date.parse(today));
   assert.deepEqual(check(villa), []);
   assert.deepEqual(check({ ...villa, website: { published: false } }), ['2027-06-12', '2027-06-13']);
+});
+
+test('same-day searches use published hours and reject interval overrides', () => {
+  const visit = { arrival: today, departure: today };
+  assert.deepEqual(validateSearch({ ...visit, guests: '2' }, today), { nights: 0, party: 2 });
+  assert.deepEqual(searchDates(new URLSearchParams(visit), today), visit);
+  for (const patch of [{start:'480',end:'1020'}, {hours:'3'}, { hours: '0' }, { hours: '2.5' }, { start: '1440' }, { start: '-1' },
+    { start: '600', departure: dates.departure }]) {
+    assert.equal(searchDates(new URLSearchParams({ ...visit, ...patch }), today), undefined);
+  }
+});
+
+test('the cart only combines rooms with the chosen visit type and hours', () => {
+  const day = { kind: 'day', start: 540, end: 780 };
+  const hourly = { ...day, kind: 'hourly' };
+  const offers = [
+    { id: slug, available: 0, visit: day },
+    { id: slug, available: 1, visit: hourly },
+    { id: otherSlug, available: 1, visit: hourly },
+    { id: otherSlug, available: 1, visit: { ...hourly, end: 840 } },
+  ];
+  assert.deepEqual(visitOptions(offers).options, offers.slice(1, 3));
+  assert.deepEqual(visitOptions(offers, day).options, [offers[0]]);
+  assert.equal(visitOptions(offers, undefined, slug).visits.size, 2);
+  assert.deepEqual(visitOptions(offers, { ...hourly, start: 600 }).options, []);
+});
+
+test('Amihan requires day-use hours even when a legacy nightly price remains', () => {
+  const [id, slug] = [...guestCatalog].find(([,slug]) => slug === 'amihan-beach-cottage');
+  const cottage = { ...room, id, name: 'Amihan Beach Cottage' };
+  assert.deepEqual(read([cottage]).options, []);
+  const rate = {kind:'day',start:480,end:1020,price:250000};
+  const published = {...cottage, rates:[rate], photoIds:Array.from({length:4},()=>crypto.randomUUID())};
+  const overnight = read([published]);
+  assert.deepEqual(overnight.modes, {day:[slug], overnight:[]});
+  assert.deepEqual(overnight.options, []);
+  const result = guestAvailability({rooms:[published],reservations:[]},
+    {...dates,departure:dates.arrival}, 'https://local.test', Date.parse(today));
+  assert.equal(result.options[0].photos.length,1);
+  assert.equal(result.options[0].stayPrice,250000);
+  assert.doesNotMatch(result.terms,/nights/);
+});
+
+test('day calendars respect the exact published session, closing time and adjacent nights', () => {
+  const rate = {kind:'day',start:480,end:1020,price:200000};
+  const villa = {...room,physical:room.physical.slice(0,1),rates:[rate]};
+  const params = new URLSearchParams({month:'2027-06',room:'any',mode:'day',start:'480',end:'1020'});
+  const query = calendarQuery(params);
+  const snapshot = {rooms:[villa],reservations:[stay]};
+  assert.deepEqual(unavailableArrivals(snapshot,query,Date.parse(today+'T07:59:00+08:00')),['2027-06-12','2027-06-13','2027-06-14']);
+  assert.ok(unavailableArrivals(snapshot,{...query,start:600},Date.parse(today+'T07:59:00+08:00')).includes(today));
+  const atOpening = Date.parse(today+'T08:00:00+08:00');
+  const results = guestAvailability(snapshot,{arrival:today,departure:today},'https://local.test',atOpening);
+  assert.equal(results.options[0].started,true);
+  assert.equal(results.options[0].available,0);
+  assert.ok(unavailableArrivals(snapshot,query,atOpening).includes(today));
 });
