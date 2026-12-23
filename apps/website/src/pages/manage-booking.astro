@@ -1,9 +1,12 @@
 ---
 import ResortLayout from '../layouts/ResortLayout.astro';
-import ManageBooking from '../components/ManageBooking';
+import '../styles/manage-calendar.css';
+import ManageBooking, { BookingSkeleton } from '../components/ManageBooking';
 ---
 <ResortLayout title="Manage Booking | Fedenia Cove" heading="Manage Booking" privatePage>
-  <ManageBooking client:only="react" />
+  <ManageBooking client:only="react">
+    <BookingSkeleton slot="fallback" />
+  </ManageBooking>
 </ResortLayout>
 
 <style>

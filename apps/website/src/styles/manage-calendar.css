@@ -1,0 +1,11 @@
+@import "./tailwind.css";
+@import "@heroui/styles";
+@import "./stay-search.css";
+@import "./folio.css";
+
+:root { --accent: #1256a0; --focus: var(--accent); }
+.manage-booking .stay-search { --blue: #1256a0; }
+.stay-search .date-range-picker__trigger, .party-controls input {
+  border: 0;
+  background: transparent;
+}
