@@ -38,12 +38,12 @@ export const sampleListings = [
   },
   {
     slug: 'amihan-beach-cottage', type: 'Cottage',
-    description: 'Blue shutters open straight onto the sand. Spend the afternoon under the palms and come back to a bed framed by soft curtains beneath a thatched roof.',
+    description: 'An open beachfront cottage for day visits, with shade under the palms and the sea just steps away.',
     heading: "A cottage by the water",
-    story: "From the edge of the bed, a pair of blue doors frames the water. A sheltered outdoor shower sits beside the cottage, a place to rinse off the sand before heading inside.",
-    captions: ["Beach entrance","View from inside","Outdoor shower","Shore at sunset"],
-    features: ['Beachfront', 'Outdoor shower'],
-    photos: [0, 1, 2, 3],
+    story: "Bring your group together by the shore between swims. The cottage is reserved for your visit and has no sleeping facilities.",
+    captions: ["Shore at sunset"],
+    features: ['Beachfront', 'Open-air seating', 'Day use only'],
+    photos: [3],
   },
   {
     slug: 'sunset-cove-villa', type: 'Villa',

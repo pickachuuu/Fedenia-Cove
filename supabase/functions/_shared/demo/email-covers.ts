@@ -1,11 +1,10 @@
-import { listedId } from './guest-catalog.ts';
-import { ratesFor, type AccommodationType } from './preview-data.ts';
+import { listedId, listingPhotos } from './guest-catalog.ts';
+import type { AccommodationType } from './preview-data.ts';
 import type { Communication } from './communications.ts';
 
 export function emailCover(room: AccommodationType) {
-  if (!listedId(room) || room.facility || !room.physical ||
-    !ratesFor(room).some(rate => rate.kind === 'overnight')) return;
-  return room.photoIds?.find(id => /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id));
+  if (!listedId(room)) return;
+  return listingPhotos(room).find(id => /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id));
 }
 
 // Match by booked type, never by the order of the current inventory.
