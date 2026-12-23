@@ -1,5 +1,5 @@
 import QuantityStepper from './QuantityStepper';
-import type { Addon, Selection } from '../../../../supabase/functions/_shared/demo/commerce';
+import { isActivity, type Addon, type Selection } from '../../../../supabase/functions/_shared/demo/commerce';
 import { money } from '../lib/room-details';
 import '../styles/manage.css';
 
@@ -21,14 +21,17 @@ export function GuestExtras({
   rooms,
   value,
   set,
+  showPromo = true,
 }: {
+  showPromo?: boolean;
   addons: Addon[];
   rooms: string[];
   value: Selection;
   set(next: Selection): void;
 }) {
-  const eligible = addons.filter((a) => !a.rooms.length || a.rooms.some((id) => rooms.includes(id)));
+  const eligible = addons.filter((a) => !isActivity(a) && (!a.rooms.length || a.rooms.some((id) => rooms.includes(id))));
   const extras = value.extras ?? {};
+  const unavailable = addons.filter(a => !isActivity(a) && extras[a.id] && !eligible.includes(a));
   return (
     <div className="guest-extras">
       {eligible.map((a) => (
@@ -50,24 +53,34 @@ export function GuestExtras({
           </div>
         </div>
       ))}
-      {Object.keys(extras).some((id) => !eligible.some((a) => a.id === id)) && (
-        <button type="button" onClick={() => set({ ...value, extras: {} })}>
+      {unavailable.length > 0 && (
+        <button type="button" onClick={() => {
+          const next = { ...extras };
+          for (const item of unavailable) delete next[item.id];
+          set({ ...value, extras: next });
+        }}>
           Clear unavailable extras
         </button>
       )}
-      <label className="promo-code">
-        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
-          <path d="M3 3h9l9 9-9 9-9-9Z" />
-          <circle cx="8" cy="8" r="1.5" />
-        </svg>
-        <span>Promotion code</span>
-        <input
-          maxLength={32}
-          placeholder="Enter code" autoComplete="off" spellCheck={false}
-          value={value.code ?? ''}
-          onChange={(e) => set({ ...value, code: e.target.value.toUpperCase() })}
-        />
-      </label>
+      {showPromo && <PromoCode value={value} set={set} />}
     </div>
+  );
+}
+
+function PromoCode({ value, set }: { value: Selection; set(value: Selection): void }) {
+  return (
+    <label className="promo-code">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
+        <path d="M3 3h9l9 9-9 9-9-9Z" />
+        <circle cx="8" cy="8" r="1.5" />
+      </svg>
+      <span>Promotion code</span>
+      <input
+        maxLength={32}
+        placeholder="Enter code" autoComplete="off" spellCheck={false}
+        value={value.code ?? ''}
+        onChange={(e) => set({ ...value, code: e.target.value.toUpperCase() })}
+      />
+    </label>
   );
 }
