@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 import { systemFixture } from './fixture.mjs';
-import { digest } from '../../supabase/functions/guest-checkout/manage.ts';
 
 test('mobile website checkout and private reservation requests', { timeout: 60000 }, async (t) => {
   const system = await systemFixture(t);
@@ -11,7 +10,7 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
   const website = {published:true, description:'A quiet loft by the garden.', heading:'The top floor',
     story:'Wake up facing the sea.', features:['Rain shower','Balcony'], captions:{} };
   const rooms = [
-    { id, website, name: 'Loft', capacity: 1, physical: [{ id: '101', name: '101' }], occupancy: 4, nightlyPrice: 400000 },
+    { id, website, name: 'Loft', capacity: 2, physical: [{ id: '101', name: '101' }, { id: '102', name: '102' }], occupancy: 4, nightlyPrice: 400000 },
   ];
   const catalog = {
     included: { [id]: 1 },
@@ -25,7 +24,7 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
         amount: 20000,
         basis: 'person-night',
         rooms: [],
-        limit: 1,
+        limit: 2,
       },
     ],
     promotions: [],
@@ -97,9 +96,9 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
       await follow('Manage Booking', '/manage-booking');
       await follow('Book Now', '/book');
       await nav.setViewportSize({width:390,height:844});
-      await follow('Activities', '#activities');
-      await follow('Dining & Bar', '#dining');
-      assert.ok(await nav.locator('#dining').evaluate(el => Math.abs(el.getBoundingClientRect().top) < innerHeight));
+      await follow('Activities', '/activities');
+      await follow('Dining & Bar', '/dining');
+      assert.ok(await nav.locator('.dining').evaluate(el => Math.abs(el.getBoundingClientRect().top) < innerHeight));
       await nav.emulateMedia({ reducedMotion: 'reduce' });
       await nav.evaluate(() => sessionStorage.clear());
       await nav.locator('.menu-toggle').click();
@@ -172,6 +171,7 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
   await page.goto(site + '/book/');
   await page.getByText(website.description).waitFor();
   await press('Add to stay, Loft');
+  assert.equal(await page.getByText('Sky Bike', { exact: true }).count(), 0);
   const addBreakfast = page.getByRole('button', { name: 'Add one Breakfast' });
   if (await addBreakfast.isVisible()) await addBreakfast.click();
   else await page.getByLabel(/Breakfast/).fill('1');
@@ -193,20 +193,91 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
   await page.getByText('Demo booking confirmed').first().waitFor();
   const [r] = (await system.snapshot()).reservations;
   assert.equal(r.total, 910000);
-  const link = crypto.randomUUID();
-  await system.pool.query("select demo_guest_access($1,'issue',$2,$3,$4)", [
-    system.property,
-    await digest(link),
-    r.reference,
-    r.guest.email,
-  ]);
-  await page.goto(site + '/manage-booking/#' + link);
-  await press('Open my reservation');
-  await press('Request changes');
-  await page.getByLabel('Guests', { exact: true }).fill('3');
+  const mail = async () => (await fetch(system.origin + '/test-mail')).json();
+  assert.deepEqual((await mail()).map(m => m.to), [[r.guest.email]]);
+  await page.goto(site + '/manage-booking/');
+  await page.getByLabel('Booking reference').fill(r.reference);
+  async function requestLink(email) {
+    await page.getByLabel('Booking email').fill(email);
+    const response = page.waitForResponse(res => res.url() === site + '/api/demo-checkout');
+    await press('Email my private link');
+    assert.deepEqual(await (await response).json(), { sent: true });
+    await page.getByText(/single-use link/).waitFor();
+  }
+  await requestLink('wrong@example.test');
+  assert.equal((await mail()).length, 1);
+  await requestLink(r.guest.email);
+  const [, access] = await mail();
+  assert.deepEqual(access.to, [r.guest.email]);
+  const link = access.text.split('\n').find(line => line.startsWith(site + '/manage-booking/#'));
+  assert.ok(link);
+  await page.goto(link);
+  await page.getByRole('heading', { name: 'Your stay' }).waitFor();
+  assert.equal(new URL(page.url()).hash, '');
+  const ticket = page.getByRole('complementary', { name: 'Booking summary' });
+  await ticket.getByText('2 guests').waitFor();
+  assert.equal(await ticket.getByRole('button').count(), 0);
+  const editor = page.locator('.stay-management');
+  assert.ok((await ticket.boundingBox()).y > (await editor.boundingBox()).y);
+  await page.setViewportSize({ width: 1260, height: 800 });
+  const controls = await editor.boundingBox();
+  assert.ok((await ticket.boundingBox()).x >= controls.x + controls.width);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await ticket.locator('.night-stamp').getByText('2', { exact: true }).waitFor();
+  await page.locator('.site-header').waitFor();
+  assert.equal(await page.locator('.stay-editor').getByText(r.reference).count(), 0);
+  assert.equal(await page.locator('.stay-editor').getByText(/^confirmed$/i).count(), 0);
+  assert.equal(await page.getByLabel('Promotion code').count(), 0);
+  const payment = page.getByTitle('Payment details');
+  await payment.click();
+  assert.equal(await page.locator('.payment-details .amount').count(), 0);
+  await payment.click();
+  const details = page.getByText('Cancellation policy', { exact: true });
+  await details.click();
+  await page.getByText(/Cancellation cutoff/).waitFor();
+  await details.click();
+  await press('Edit dates and guests');
+  await page.getByRole('button', { name: /Choose stay dates/ }).click();
+  await page.getByRole('dialog').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.selected-room').getByText('Loft').waitFor();
+  await editor.getByText('Extras', { exact: true }).click();
+  await page.getByText('Breakfast', { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Promotion code').count(), 0);
+  assert.equal(await page.getByText('Sky Bike', { exact: true }).count(), 0);
+  await editor.getByText('Extras', { exact: true }).click();
+  await press('Edit rooms');
+  await press('Add one Loft');
   await press('Check revised price');
+  await page.getByText('Staff need to verify the additional deposit.').waitFor();
+  assert.deepEqual(await page.getByRole('row', { name: /Loft/ }).locator('td').allTextContents(), ['1', '2']);
+  await press('Edit');
+  await press('Edit rooms');
+  await press('Remove one Loft');
+  await press('Remove one Loft');
+  assert.ok(await page.getByRole('button', { name: 'Check revised price' }).isDisabled());
+  await press('Add to stay, Loft');
+  await press('Edit dates and guests');
+  assert.equal(await page.getByRole('button', { name: 'Check revised price' }).count(), 0);
+  await press('Add guest');
+  assert.equal(await page.getByLabel('Guests', { exact: true }).inputValue(), '3');
+  await ticket.getByText('2 guests').waitFor();
+  await press('Check revised price');
+  await page.getByRole('heading', { name: 'Review your changes' }).waitFor();
+  assert.deepEqual(await page.getByRole('row', { name: /Guests/ }).locator('td').allTextContents(), ['2', '3']);
   await press('Accept quote and submit');
   await press('Withdraw request');
+  await editor.getByText('Extras', { exact: true }).click();
+  await press('Add one Breakfast');
+  await press('Check revised price');
+  await press('Confirm changes');
+  await page.getByText('Booking updated. Your changes are confirmed.').waitFor();
+  const updated = (await system.snapshot()).reservations[0];
+  assert.equal(updated.requests[0].status, 'approved');
+  assert.equal(updated.total, r.total + 80000);
+  assert.deepEqual(updated.deposits, r.deposits);
+  assert.deepEqual(updated.units, r.units);
+  await details.click();
   await press('Request cancellation');
   await press('Submit cancellation request');
   await page.getByText('Cancellation · pending').waitFor();
@@ -226,9 +297,11 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
   };
   const pending = (await system.snapshot()).reservations[0].requests.find((q) => q.status === 'pending');
   await command({ kind: 'review', id: pending.id, requestType: 'cancel', decision: 'approve', reason: '' });
-  await press('Refresh');
+  await page.locator('.booking-tools summary').click();
+  await press('Refresh booking');
   await page.getByText('No deposit or balance is due.').waitFor();
-  await page.getByText('Past quote', { exact: false }).waitFor();
+  await page.getByText('Change · withdrawn').click();
+  await page.getByText('Past quote ₱9,800', { exact: false }).waitFor();
   for (const [amount, label] of [
     [0, '₱0'],
     [100000, '₱1,000'],
@@ -236,12 +309,17 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
   ]) {
     if (amount) {
       await command({ kind: 'refund', payment: { amount, reference: 'MANUAL-' + amount } });
-      await press('Refresh');
+      await page.locator('.booking-tools summary').click();
+      await press('Refresh booking');
     }
     await page.getByText('Refunded ' + label + ' ·', { exact: false }).waitFor();
     assert.doesNotMatch(await page.locator('body').innerText(), /Additional deposit due|Balance ₱|MANUAL-/i);
   }
   await page.getByText(/Net paid ₱0/).waitFor();
+  await page.goto(link);
+  await page.getByRole('alert').getByText('Link expired or already used').waitFor();
+  await page.getByRole('button', { name: 'Email me a new link' }).waitFor();
+  assert.equal(await page.locator('.stay-editor').count(), 0);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   assert.deepEqual(errors, []);
 });
