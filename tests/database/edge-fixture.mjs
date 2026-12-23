@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import http from 'node:http';
@@ -18,12 +19,24 @@ export async function edgeFixture(t, { user=crypto.randomUUID(), token='qa-sessi
   const errors=[];
   let loseResult = simulateOutage;
   let loseSave = false;
+  const concepts = new Map();
   const server=http.createServer(async(req,res)=>{
     const path=req.url.split('?')[0];
     const reply=(out,status=200)=>{
       res.writeHead(status,{'Content-Type':'application/json'});
       res.end(JSON.stringify(out));
     };
+    if (path === '/functions/v1/guest-photo' && concepts.size) {
+      const params = new URL(req.url, 'http://localhost').searchParams;
+      const photo = concepts.get(params.get('id'));
+      const size = params.get('size');
+      if (!photo || !['card','thumbnail','gallery'].includes(size)) return reply({},404);
+      try {
+        const image = await readFile('apps/website/public/booking-concepts/' + photo + '-' + size + '.webp');
+        res.writeHead(200, {'Content-Type': 'image/webp'});
+        return res.end(image);
+      } catch { return reply({},404); }
+    }
     if(path==='/auth/v1/user'){
       if(req.headers.authorization==='Bearer qa-admin') return reply({id:admin,email_confirmed_at:new Date().toISOString(),email:'admin@example.test'});
       if(req.headers.authorization!=='Bearer '+token) return reply({message:'Expired'},401);
@@ -72,5 +85,5 @@ export async function edgeFixture(t, { user=crypto.randomUUID(), token='qa-sessi
   t.after(()=>{server.close();server.closeAllConnections();});
   const local='127.0.0.1:'+server.address().port;
   t.after(()=>assert.deepEqual(errors,[]));
-  return {pool,property,user,admin,local,loseNextSaveResponse:()=>{loseSave=true;}};
+  return {pool,property,user,admin,local,concepts,loseNextSaveResponse:()=>{loseSave=true;}};
 }
