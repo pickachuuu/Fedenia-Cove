@@ -1,17 +1,20 @@
-import { accommodationSummary, assignmentLabel, type AccommodationType, depositSummary, isClosedBooking, remainingBalance, stayStatusLabel, type BookingStatus, type Reservation, type Stay } from './preview-data';
+import { dayOnly, accommodationSummary, assignmentLabel, type AccommodationType, depositSummary, isClosedBooking, remainingBalance, stayStatusLabel, type BookingStatus, type Reservation, type Stay } from './preview-data';
 
 export const registerViews = [
   { id: 'all', label: 'All bookings' },
   { id: 'arrivals', label: 'Arrivals' },
   { id: 'in-house', label: 'In-house' },
   { id: 'departures', label: 'Departures' },
+  { id: 'relocation', label: 'Needs relocation' },
 ] as const;
 
 export type RegisterView = (typeof registerViews)[number]['id'];
 
 export type RegisterEntry = Stay & {
   reference: string;
+  relocation?: boolean;
   guestName: string;
+  expectedArrivalMinutes?: number;
   partySize: number;
   total: number;
   source: Reservation['source'];
@@ -40,6 +43,9 @@ export function toRegisterEntry(reservation: Reservation, rooms: AccommodationTy
   return {
     reference,
     guestName: guest.name,
+    expectedArrivalMinutes: reservation.expectedArrivalMinutes,
+    relocation: !reservation.wholeResort && departure > arrival && !reservation.checkedOutAt &&
+      !isClosedBooking(status) && reservation.units.some(unit => rooms.some(room => room.id === unit.type && dayOnly(room))),
     partySize: reservation.partySize,
     total: reservation.total,
     source,
@@ -62,6 +68,7 @@ export function isOverdue(entry: Pick<RegisterEntry, 'arrival' | 'departure' | '
 }
 
 export function inRegisterView(entry: RegisterEntry, view: RegisterView, propertyDate: string) {
+  if (view === 'relocation') return !!entry.relocation && (entry.departure >= propertyDate || !!entry.checkedInAt);
   if (view === 'all') return true;
   if (isClosedBooking(entry.status) || entry.checkedOutAt) return false;
   if (view === 'arrivals') return !entry.checkedInAt && entry.arrival <= propertyDate;

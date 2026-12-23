@@ -11,7 +11,7 @@ import { Table } from '@heroui/react/table';
 import { Tabs } from '@heroui/react/tabs';
 import tabs from '../staff-view-tabs.module.css';
 import { useState, type ComponentProps, type CSSProperties } from 'react';
-import { scheduleLabel, isClosedBooking, bookingSourceLabels, formatDate, formatMoney, includesNight, type StayAction } from '../../../features/reservations/preview-data';
+import { formatArrivalTime, scheduleLabel, isClosedBooking, bookingSourceLabels, formatDate, formatMoney, includesNight, type StayAction } from '../../../features/reservations/preview-data';
 import { matchesBooking, inRegisterView, isOverdue, registerViews, type RegisterEntry, type RegisterView } from '../../../features/reservations/register-data';
 import { canPerformReservationAction } from '../../../features/reservations/reservation-permissions';
 import type { StaffPermission } from '../../../lib/staff-permissions';
@@ -29,9 +29,10 @@ export type QueueAction = StayAction | 'payment';
 
 const pageSize = 8;
 
-const emptyQueue = { arrivals: 'No arrivals due.', 'in-house': 'No guests are checked in.', departures: 'No departures due.' };
+const emptyQueue = { relocation: 'No stays need relocation.', arrivals: 'No arrivals due.', 'in-house': 'No guests are checked in.', departures: 'No departures due.' };
 
 const firstVisit = {
+  relocation: { scene: 'rooms', title: 'No stays need relocation', description: 'Overnight bookings in day-use spaces appear here.' },
   all: { scene: 'calendar', title: 'No reservations yet', description: 'Guest details, stay dates and deposit status will appear here.' },
   arrivals: { scene: 'arrivals', title: 'No arrivals yet', description: 'Guests will appear here when they’re due to check in.' },
   'in-house': { scene: 'rooms', title: 'No guests in-house', description: 'Guests will appear here after check-in and stay until checkout.' },
@@ -87,7 +88,7 @@ export function BookingRegister({ entries, showSamples, showEmptyState, filters,
   const [sort, setSort] = useState<RegisterSort>({ column: 'arrival', direction: 'ascending' });
   const query = filters.search.trim().toLocaleLowerCase('en-PH');
   const stayDate = filters.stayDate?.toString();
-  const queue = view !== 'all';
+  const queue = view !== 'all' && view !== 'relocation';
   const departureQueue = view === 'departures';
   const dateHeading = view === 'arrivals' ? 'Check-in' : departureQueue ? 'Check-out' : 'Stay dates';
   const visibleEntries = entries.filter((entry) => inRegisterView(entry, view, propertyDate));
@@ -120,6 +121,7 @@ export function BookingRegister({ entries, showSamples, showEmptyState, filters,
 
   return (
     <Card ref={cardRef} className={`${layout.tile} ${board.raisedCard} ${styles.card}`}
+      data-empty={!results.length || undefined}
       style={{ '--register-page-size': pageSize } as CSSProperties}
       role="region" aria-labelledby="booking-register-heading">
       <Tabs selectedKey={view} onSelectionChange={(key) => {
@@ -127,7 +129,7 @@ export function BookingRegister({ entries, showSamples, showEmptyState, filters,
         if (next) onViewChange(next.id);
       }} variant="secondary" className={styles.views}>
         <Card.Header className={styles.header}>
-          <h2 id="booking-register-heading" className={board.scrollTarget} tabIndex={-1}>Booking register</h2>
+          <h2 id="booking-register-heading" className={board.panelTitle + ' ' + board.scrollTarget} tabIndex={-1}>Booking register</h2>
           {filters.period ? (
             <Button size="sm" variant="outline" onPress={() => onFiltersChange({ ...filters, period: undefined })}>
               {filters.period === 'overdue' ? 'Overdue stays' : filters.period === 'arrival' ? 'Arrivals today' : 'Departures today'} ×
@@ -136,7 +138,7 @@ export function BookingRegister({ entries, showSamples, showEmptyState, filters,
         </Card.Header>
         <Tabs.ListContainer className={styles.viewNavigation}>
           <Tabs.List aria-label="Reservation views" className={`${tabs.list} ${styles.viewList}`}>
-            {registerViews.map(({ id, label }) => (
+            {registerViews.filter(({ id }) => id !== 'relocation' || view === id || entries.some(entry => inRegisterView(entry, id, propertyDate))).map(({ id, label }) => (
               <Tabs.Tab key={id} id={id} className={tabs.tab}>
                 <span>{label}</span>
                 <span className={tabs.count}>{entries.filter((entry) => inRegisterView(entry, id, propertyDate)).length}</span>
@@ -145,6 +147,7 @@ export function BookingRegister({ entries, showSamples, showEmptyState, filters,
           </Tabs.List>
         </Tabs.ListContainer>
         <Tabs.Panel id={view} className={styles.viewPanel}>
+          {view === 'relocation' && <p>These overnight bookings include day-use spaces. Arrange a sleeping space with each guest before editing their reservation. Existing assignments and payments remain in place.</p>}
           {showEmptyState ? (
             <EmptyState {...firstVisit[view]}>
               <NewReservationButton />
@@ -169,11 +172,13 @@ export function BookingRegister({ entries, showSamples, showEmptyState, filters,
                         <li key={entry.reference} className={list.row}>
                           <button type="button" className={list.open} aria-haspopup="dialog" onClick={() => onSelectionChange(entry.reference)}>
                             <span className={list.line}>
-                              <strong>{entry.guestName}</strong>
+                              <strong className={board.guestLabel}>{entry.guestName}</strong>
                               <BookingStatusChip status={entry.status} />
                             </span>
+                            {view !== 'relocation' && inRegisterView(entry, 'relocation', propertyDate) && <small>Needs relocation</small>}
                             <span>{formatDate(entry.arrival)}{entry.arrival === entry.departure
                               ? ' · ' + scheduleLabel(entry) : ' – ' + formatDate(entry.departure)}</span>
+                            {entry.schedule?.kind === 'day' && <small>Expected arrival · {entry.expectedArrivalMinutes == null ? 'Unspecified' : formatArrivalTime(entry.expectedArrivalMinutes)}</small>}
                             <span className={list.meta}>
                               <RoomLabel entry={entry} query={query} /> · {entry.partySize} {entry.partySize === 1 ? 'guest' : 'guests'}
                             </span>
@@ -250,13 +255,14 @@ export function BookingRegister({ entries, showSamples, showEmptyState, filters,
                             <Table.Row id={entry.reference} className={styles.row}>
                               <Table.Cell className={styles.cell}>
                                 <div className={styles.guestIdentity}>
-                                  <span className={styles.guestName}>{entry.guestName}</span>
+                                  <span className={styles.guestName + ' ' + board.guestLabel}>{entry.guestName}</span>
                                   {entry.source === 'website' ? (
                                     <Chip size="sm" variant="soft" color="accent" className={styles.websiteSource}>
                                       <Chip.Label>{bookingSourceLabels.website}</Chip.Label>
                                     </Chip>
                                   ) : null}
                                 </div>
+                                {view !== 'relocation' && inRegisterView(entry, 'relocation', propertyDate) && <small>Needs relocation</small>}
                                 <span className={queue ? styles.queueAccommodation : styles.compactAccommodation}><RoomLabel entry={entry} query={query} /></span>
                                 <span className={styles.denseStatus}>
                                   {queue ? <span className={queueStatus}>{overdue ?? entry.stayStatus}</span> : <BookingStatusChip status={entry.status} />}
@@ -267,6 +273,7 @@ export function BookingRegister({ entries, showSamples, showEmptyState, filters,
                                 <time className={`${styles.date} ${styles.secondary}`} dateTime={secondDate}>
                                   {firstDate === secondDate ? scheduleLabel(entry) : (departureQueue ? 'from ' : 'to ') + formatDate(secondDate)}
                                 </time>
+                                {entry.schedule?.kind === 'day' && <small className={styles.date}>Expected · {entry.expectedArrivalMinutes == null ? 'Unspecified' : formatArrivalTime(entry.expectedArrivalMinutes)}</small>}
                                 {queue ? (
                                   <span className={`${styles.date} ${queueStatus}`}>
                                     {overdue ?? entry.stayStatus}

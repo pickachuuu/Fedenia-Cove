@@ -43,6 +43,15 @@ for (const engine of (process.env.UI_BROWSERS || 'chromium').split(',')) {
       assert.equal(new URL(page.url()).pathname, '/');
       await page.getByRole('heading', { name: 'Dashboard' }).waitFor();
     });
+    await t.test('Review overnight cottage bookings without changing inventory', async () => {
+      await go('/reservations');
+      const review = page.getByRole('tab', { name: /Needs relocation/ });
+      await review.click();
+      await page.getByText(/Arrange a sleeping space/).waitFor();
+      assert.ok(await page.getByText(/Cottage/).count());
+      await page.getByRole('tab', { name: /All bookings/ }).click();
+      await go('/');
+    });
     await t.test('Connection details and continuity links stay inside Profile', async () => {
       const health = page.getByRole('link', {name:'System health'});
       const sync = page.getByText(/^Connected ·/);
@@ -69,6 +78,29 @@ for (const engine of (process.env.UI_BROWSERS || 'chromium').split(',')) {
         }
       }
       assert.deepEqual(problems,[]);
+    });
+    await t.test('Empty reservation panels fill the available page height after resize', async () => {
+      const { reservations } = state.store.getState();
+      state.store.setState({ reservations: [] });
+      try {
+        await go('/reservations');
+        for (const [tab, title] of [['Register', 'No reservations yet'], ['Requests', 'No guest requests yet']]) {
+          await page.getByRole('tab', { name: new RegExp('^' + tab) }).click();
+          await page.getByText(title, { exact: true }).waitFor();
+          for (const viewport of [phone, { width: 820, height: 1024 }, { width: 1260, height: 800 }]) {
+            await page.setViewportSize(viewport);
+            await page.waitForFunction(() => {
+              const card = document.querySelector('[role="region"] [data-scene]')?.closest('[role="region"]');
+              if (!card) return false;
+              const inset = parseFloat(getComputedStyle(card.closest('section')).paddingBottom);
+              return Math.abs(card.getBoundingClientRect().bottom + window.scrollY + inset - document.documentElement.clientHeight) < 2;
+            });
+          }
+        }
+      } finally {
+        state.store.setState({ reservations });
+        await page.setViewportSize(desktop);
+      }
     });
     await t.test('Guest changes keep Overview mounted and reset private note drafts', async () => {
       await go('/guests');
