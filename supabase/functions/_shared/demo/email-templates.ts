@@ -59,6 +59,8 @@ function content(kind: AdditionalKind, b: Reservation) {
   const stay = [accommodationSummary(b), formatDate(b.arrival) + ' at ' + time + ' – ' +
     formatDate(b.departure) + ' at ' + formatArrivalTime((b.schedule ?? overnight).end)];
   const details = ['Booking reference: ' + b.reference, ...stay];
+  if (b.schedule?.kind === 'day' && b.expectedArrivalMinutes != null)
+    details.push('Expected arrival: ' + formatArrivalTime(b.expectedArrivalMinutes));
   const payment = 'Amount: ' + formatMoney(b.deposit);
   const greeting = 'Maayong adlaw, ' + b.guest.name + '!';
   const message = (intro: string, lines: string[], closing: string) =>
@@ -72,7 +74,9 @@ function content(kind: AdditionalKind, b: Reservation) {
       [deadline], 'Please contact us to check availability before making any payment.');
     case 'upcoming': return message('We look forward to welcoming you to Fedenia Cove in two days.',
       ['Guests: ' + b.partySize], 'Please review your stay details and contact us if anything has changed.');
-    case 'arrival': return message('We look forward to seeing you tomorrow. Your scheduled arrival time is ' + time + '.',
+    case 'arrival': return message(b.schedule?.kind === 'day'
+      ? 'Your visit tomorrow is reserved from ' + time + ' to ' + formatArrivalTime(b.schedule.end) + '.'
+      : 'We look forward to seeing you tomorrow. Your scheduled arrival time is ' + time + '.',
       ['Guests: ' + b.partySize], 'Have your booking reference ready when you arrive. If your arrival time changes, please let us know.');
     case 'thanks': return message('Thank you for spending time with us at Fedenia Cove.', [],
       'We hope you enjoyed your visit and look forward to welcoming you back.');
@@ -120,8 +124,9 @@ export function sampleEmail(kind: TemplateKind, day: string, id: string, rooms: 
     return { id, guestId: b.guestId, reference: b.reference, actor: 'Template test', origin: 'manual',
       at: new Date().toISOString(), status: 'simulated', recipient: b.guest.email, ...accessContent(b.reference) };
   }
+  if (kind === 'confirmation' || kind === 'update') b.source = 'website';
   // Keep the fictional guest and use published overnight rates for the illustrated example.
-  const published = rooms.filter(room => emailCover(room)).sort((a,b) => a.id.localeCompare(b.id));
+  const published = rooms.filter(room => emailCover(room) && ratesFor(room).some(rate => rate.kind === 'overnight')).sort((a,b) => a.id.localeCompare(b.id));
   if (published.length) {
     b.units = published.slice(0, 2).map(room => ({
       type: room.id, name: room.name,

@@ -159,6 +159,28 @@ test('private access previews and test sends contain no usable token or guest de
   }
 });
 
+test('website actions stay inside the email and previews do not navigate', () => {
+  const url = 'https://example.test/manage-booking/';
+  for (const kind of ['confirmation', 'update']) {
+    const sample = sampleEmail(kind, day, crypto.randomUUID());
+    const html = bookingEmailHtml(sample, 'email', [], url);
+    assert.equal(html.split('href="' + url + '"').length, 2);
+    assert.ok(html.indexOf('href=') < html.indexOf('All times are Philippine'));
+    const preview = bookingEmailHtml(sample, 'preview', [], url);
+    assert.match(preview, />Manage Booking<\/span>/);
+    assert.doesNotMatch(preview, /href=/);
+  }
+});
+
+test('request replies retain the decision, reference and escaped staff response', () => {
+  const html = bookingEmailHtml({kind: 'update', subject: 'Change request · approved · FC-02',
+    body: 'Change request · approved\n\nBooking FC-02\n\nUpdated <stay>\n\nOpen Manage Booking on the resort website to review your reservation.'});
+  assert.match(html, /cid:booking-cove/);
+  assert.match(html, /Booking reference: FC-02/);
+  assert.match(html, /Change request · approved/);
+  assert.match(html, /Updated &lt;stay&gt;/);
+});
+
 test('legacy private links remain clickable in mail and never expose a token in preview', () => {
   const link = 'https://example.test/manage-booking/#' + crypto.randomUUID();
   const message = { subject: 'Manage your booking · FC-12', body: 'Booking reference: FC-12\n\nOpen within 15 minutes.\n\n' + link };
@@ -174,4 +196,14 @@ test('the original two-paragraph access email uses a filled button with no inven
   assert.match(html, /bgcolor="#1256a0"[^>]*><a [^>]*text-decoration:none/);
   assert.doesNotMatch(html, /Booking reference|undefined/);
   assert.ok(!bookingEmailHtml(message, 'preview').includes(link));
+});
+
+test('day confirmations and reminders distinguish reserved hours from estimated arrival', () => {
+  const visit = {...stay, arrival:day, departure:day, schedule:{kind:'day',start:480,end:1020}, expectedArrivalMinutes:600};
+  for (const message of [makeConfirmation(visit,'Staff','automatic',crypto.randomUUID()), scheduledMessage('arrival',visit,Date.parse(created))]) {
+    assert.match(message.body,/Expected arrival: 10:00 AM/);
+    assert.match(message.body,/8:00 AM/);
+    assert.match(message.body,/5:00 PM/);
+    assert.match(bookingEmailHtml(message),/Your visit/);
+  }
 });

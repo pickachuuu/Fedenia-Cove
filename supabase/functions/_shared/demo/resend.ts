@@ -37,11 +37,10 @@ export async function sendTestConfirmation(message: Communication, key: string |
       }));
       covers.length = ids.length;
     }
-    let html = bookingEmailHtml(message, 'email', covers);
-    if (message.body.includes('Manage Booking') && typeof Deno !== 'undefined') {
-      const url=new URL('/manage-booking/',Deno.env.get('DEMO_WEBSITE_ORIGIN') ?? 'http://localhost:4321');
-      html=html.replace('</body>', '<p style="text-align:center"><a href="'+url.href+'">Manage Booking</a></p></body>');
-    }
+    const manageUrl = message.body.includes('Manage Booking') && typeof Deno !== 'undefined'
+      ? new URL('/manage-booking/', Deno.env.get('DEMO_WEBSITE_ORIGIN') ?? 'http://localhost:4321').href
+      : undefined;
+    const html = bookingEmailHtml(message, 'email', covers, manageUrl);
     if (html.includes(`src="cid:${bookingCove.content_id}"`)) attachments.push(bookingCove);
     const response = await request('https://api.resend.com/emails', {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000),

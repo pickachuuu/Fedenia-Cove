@@ -67,6 +67,8 @@ export function confirmationContent(reservation: Reservation, changes?: string[]
         `Guests: ${details.Guests}`,
         `Arrival: ${details.Arrival}`,
         `Departure: ${details.Departure}`,
+        ...(reservation.schedule?.kind === 'day' && reservation.expectedArrivalMinutes !== undefined
+          ? ['Expected arrival: ' + formatArrivalTime(reservation.expectedArrivalMinutes)] : []),
       ].join('\n'),
       [
         `Total: ${details.Total}`,
@@ -75,7 +77,7 @@ export function confirmationContent(reservation: Reservation, changes?: string[]
       ].join('\n'),
       ...(reservation.adjustments ?? []).map(item => item.label + ' · ' + item.quantity + ' × ' + formatMoney(item.amount) + ' = ' + formatMoney(item.total)),
       ...(reservation.source==='website' ? ['Manage Booking on the resort website using your booking reference and email.'] : []),
-      ...(reservation.terms ? [termsText(reservation.terms, reservation.wholeResort)] : []),
+      ...(reservation.terms ? [termsText(reservation.terms, reservation.wholeResort, reservation.arrival === reservation.departure)] : []),
       'Thank you for choosing Fedenia Cove.',
     ].join('\n\n'),
   };

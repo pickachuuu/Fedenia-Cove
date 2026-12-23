@@ -100,6 +100,7 @@ function staySummary(text: string, illustration: string, covers: (string | undef
   const dates = lines.find(line => line.includes(' – '))?.split(' – ') ??
     lines.filter(line => /^(?:Original )?(?:arrival|departure): /i.test(line)).map(line => line.slice(line.indexOf(': ') + 2));
   if (dates.length !== 2 || !dates.every(date => date.includes(' at '))) return;
+  const dayVisit = dates[0].split(' at ')[0] === dates[1].split(' at ')[0];
   const original = lines.some(line => line.startsWith('Original arrival:'));
   const extra = lines.filter(line => !line.includes(' – ') && !/^(?:Original )?(?:arrival|departure): /i.test(line));
   if (extra.some(line => !line.includes(': '))) return;
@@ -119,9 +120,9 @@ function staySummary(text: string, illustration: string, covers: (string | undef
     const at = line.indexOf(': ');
     return detailRow(line.slice(0, at), line.slice(at + 2));
   }).join('');
-  return ticket('Your stay', reference, illustration, `
+  return ticket(dayVisit ? 'Your visit' : 'Your stay', reference, illustration, `
     <div style="padding:16px">
-      ${table}<tr>${dateCell(original ? 'Original arrival' : 'Check-in', dates[0])}${nightStamp(dates)}${dateCell(original ? 'Original departure' : 'Check-out', dates[1], true)}</tr></table>
+      ${table}<tr>${dateCell(original ? 'Original arrival' : dayVisit ? 'Visit starts' : 'Check-in', dates[0])}${nightStamp(dates)}${dateCell(original ? 'Original departure' : dayVisit ? 'Visit ends' : 'Check-out', dates[1], true)}</tr></table>
       <div style="border-top:${rule};margin-top:14px;padding-top:14px">
         ${table}<tr><td style="${muted}">Accommodation</td>
           <td align="right" style="${muted}">${count ? count + (count === '1' ? ' guest' : ' guests') : ''}</td></tr></table>
@@ -146,7 +147,7 @@ function paymentSummary(text: string) {
 }
 
 // Render the saved snapshot, so a later change to guest details cannot rewrite history.
-export function bookingEmailHtml(message: Content, mode: 'email' | 'preview' = 'email', covers: (string | undefined)[] = []) {
+export function bookingEmailHtml(message: Content, mode: 'email' | 'preview' = 'email', covers: (string | undefined)[] = [], manageUrl?: string) {
   const src = mode === 'preview' ? 'data:image/jpeg;base64,' + header.jpeg : 'cid:' + bookingHeader.content_id;
   const illustration = mode === 'preview' ? 'data:image/png;base64,' + cove.png : 'cid:' + bookingCove.content_id;
   const blocks = message.body.split('\n\n');
@@ -155,13 +156,25 @@ export function bookingEmailHtml(message: Content, mode: 'email' | 'preview' = '
   const stay = blocks[2] && staySummary(blocks[2], illustration, covers, payment);
   // Older private links predate the dedicated template kind.
   const access = message.kind === 'access' || privateLink.test(blocks[2]);
+  const request = message.kind === 'update' && /^(Change|Cancellation) request · /.test(blocks[0]) &&
+    blocks[1]?.startsWith('Booking ');
   const paragraphs = blocks.map((text, index) => {
     if (access && blocks.length >= 3) {
       if (index === 0) return accessTicket(blocks, illustration, mode);
       if (index < (message.kind === 'access' ? 4 : 3)) return '';
     }
+    if (request && index < 2) {
+      if (index === 1) return '';
+      return ticket('Your request', 'Booking reference: ' + blocks[1].slice('Booking '.length), illustration,
+        `<div style="padding:16px;font-weight:bold">${escapeHtml(text)}</div>`);
+    }
     if (index === 2 && stay) return stay;
     if (index === 3 && payment) return stay ? '' : payment;
+    if (text === 'Manage Booking on the resort website using your booking reference and email.' ||
+        text === 'Open Manage Booking on the resort website to review your reservation.') {
+      return `<p style="margin:0 0 16px">${escapeHtml(text)}</p>` +
+        actionButton('Manage Booking', mode === 'email' ? manageUrl : undefined);
+    }
     const rows = escapeHtml(text).replace(/\n/g, '<br>');
     return '<p style="margin:0 0 16px;overflow-wrap:anywhere">' + rows + '</p>';
   }).join('');
