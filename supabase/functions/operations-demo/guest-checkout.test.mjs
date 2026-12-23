@@ -161,3 +161,255 @@ test('a staff edit cannot turn a website checkout into an indefinite hold', asyn
   store.getState().expireHolds();
   assert.equal(store.getState().reservations[0].activity[0].message, 'Website hold expired');
 });
+
+test('guest booking blocks new activities and preserves existing ones alongside regular add-ons', async () => {
+  const { manage } = await import('../guest-checkout/manage.ts');
+  const { publicAddons } = await import('../_shared/demo/requests.ts');
+  const { activityError } = await import('../guest-checkout/activities.ts');
+  const ride = {id:crypto.randomUUID(), category:'activity', basis:'booking', enabled:true, rooms:[]};
+  const breakfast = {...ride, id:crypto.randomUUID(), category:'addon'};
+  const policy = {catalog:{addons:[ride,breakfast]}};
+  const selection = {extras:{[ride.id]:1}};
+  const data = {...state,policy};
+  assert.deepEqual(publicAddons(policy,[room]).map(a=>a.id),[breakfast.id]);
+  assert.match((await run({...hold,selection},data)).error,/activities/);
+  assert.match(manage({action:'price',input:{selection}},data,date).error,/activities/);
+  assert.equal(activityError(policy,{extras:{[breakfast.id]:1},code:'COVE'}),undefined);
+  const original = {selection};
+  assert.equal(activityError(policy,selection,original),undefined);
+  assert.match(activityError(policy,{extras:{[ride.id]:2}},original).error,/activities/);
+  assert.match(activityError(policy,{},original).error,/activities/);
+});
+
+test('guest edits lock checkout promotions and quote lost eligibility before submission', async () => {
+  const { manage } = await import('../guest-checkout/manage.ts');
+  const { reviewRequest } = await import('../_shared/demo/requests.ts');
+  const date = '2090-01-05';
+  const run = (request, data) => checkout(command.parse(request), data, date, Date.parse(date));
+  const arrival = '2090-01-10';
+  const departure = '2090-01-12';
+  const promotion = { code:'COVE', percent:true, amount:10, enabled:true, rooms:[], limit:10,
+    from:date, to:arrival, first:arrival, last:'2090-01-15', minimum:0, nights:2 };
+  const catalog = { included:{}, fee:0, addons:[], promotions:[promotion, {...promotion,code:'OTHER'}] };
+  const data = { ...state, policy:{start:840,end:720,cleaning:0,catalog} };
+  const input = {arrival,departure,partySize:2,quantities:{[slug]:1},selection:{code:'COVE'}};
+  const { result: price, error } = manage({action:'price',input},data,date);
+  assert.equal(error,undefined);
+  assert.equal(price.total,900000);
+  const held = await run({...hold,arrival,departure,selection:input.selection,total:price.total,deposit:price.deposit},data);
+  const paid = await run({...pay,amount:price.deposit},{...data,reservations:held.changes.reservations});
+  const [booking] = paid.changes.reservations;
+  const request = (action, proposal, extra = {}, reservation = booking) =>
+    manage({action,input:proposal,...extra},{...data,reservations:[reservation]},date,booking.reference);
+
+  for (const action of ['preview','submit']) {
+    for (const code of ['', 'OTHER', undefined])
+      assert.match(request(action,{...input,selection:{code}}).error,/cannot be changed/);
+    assert.match(request(action,input,{}, {...booking,selection:{}}).error,/cannot be changed/);
+  }
+  const longer = request('preview',{...input,departure:'2090-01-13'}).result;
+  assert.equal(longer.total,1350000);
+  assert.equal(longer.selection.code,'COVE');
+  const shorter = {...input,departure:'2090-01-11'};
+  const quote = request('preview',shorter).result;
+  assert.equal(quote.total,500000);
+  assert.equal(quote.selection.code,'');
+  const change = {id:crypto.randomUUID(),quote,reason:'Shorter stay',accepted:true};
+  const submitted = request('submit',shorter,change);
+  const [pending] = submitted.changes.reservations;
+  assert.equal(pending.selection.code,'COVE');
+  let draft;
+  const review = reviewRequest({...data,reservations:[pending],startDate:date,actor:'Staff',
+    updateReservation:(_, next)=>{draft=next;}}, {id:change.id,requestType:'modify',decision:'approve',
+    reference:booking.reference,reason:''},true);
+  assert.equal(review.decision.status,'approved');
+  assert.equal(draft.selection.code,'');
+});
+
+test('same-day searches, quotes and holds use the same published visit schedule and price', async () => {
+  const { guestAvailability, searchDates } = await import('../guest-availability/catalog.ts');
+  const { manage, management } = await import('../guest-checkout/manage.ts');
+  const day = '2090-01-12';
+  const now = Date.parse('2090-01-11');
+  const run = (request, snapshot) => checkout(command.parse(request), snapshot, day, now);
+  const dates = { arrival: day, departure: day };
+  const rates = [
+    { kind: 'overnight', start: 840, end: 720, price: 500000 },
+    { kind: 'day', start: 480, end: 1020, price: 200000 },
+    { kind: 'fixed', hours: 4, price: 120000 },
+    { kind: 'hourly', hours: 2, price: 30000 },
+  ];
+  const data = { ...state, rooms: [{ ...room, minimumNights: 3, rates }] };
+  const query = searchDates(new URLSearchParams(dates), day);
+  const search = (snapshot, params = query, at = now) => guestAvailability(snapshot, params, 'https://local.test', at).options;
+  assert.deepEqual(search(state), []);
+  assert.deepEqual(search(data).map(o => [o.visit.kind, o.start, o.end, o.stayPrice]), [
+    ['day', 480, 1020, 200000],
+  ]);
+  for (const option of search(data)) {
+    const { visit, nightly, start, end, stayPrice: total } = option;
+    const input = { ...dates, visit, partySize: 2, selection: {}, quantities: { [slug]: 1 } };
+    const price = manage(management.parse({ action: 'price', input }), data, day).result;
+    assert.equal(price.total, total);
+    assert.equal(option.prices[0].price, total);
+    const request = { ...hold, ...dates, visit, total, deposit: price.deposit, lines: [{ id: slug, quantity: 1, nightly, start, end }] };
+    for (const expectedArrivalMinutes of [479,1020]) assert.ok((await run({...request,expectedArrivalMinutes},data)).error);
+    const held = await run({...request,expectedArrivalMinutes:600}, data);
+    assert.equal(held.changes.reservations[0].expectedArrivalMinutes,600);
+    const pending = { ...data, reservations: held.changes.reservations };
+    assert.deepEqual(pending.reservations[0].schedule, visit);
+    assert.ok(search(pending).every(o => !o.available));
+    assert.ok((await run({ ...request, token: crypto.randomUUID() }, pending)).error);
+    assert.ok((await run({ ...request, visit: undefined }, data)).error);
+    assert.ok((await run({ ...request, visit: { ...visit, end: end + 1 }, lines: [{ ...request.lines[0], end: end + 1 }] }, data)).error);
+    assert.equal((await run({ ...pay, amount: price.deposit }, pending)).result.status, 'confirmed');
+    const started = Date.parse(day + 'T00:00:00+08:00') + start * 60000;
+    assert.equal(search(data, query, started).find(o => o.visit.kind === visit.kind).available, 0);
+    assert.ok((await checkout(request, data, day, started)).error);
+  }
+  assert.equal(searchDates(new URLSearchParams({ ...dates, start: '615', end: '765' }), day),undefined);
+  const visit = {kind:'day',start:615,end:765};
+  const input = {...dates, visit, partySize:2, selection:{}, quantities:{[slug]:1}};
+  assert.ok(manage(management.parse({action:'price',input}),data,day).error);
+  const request = {...hold,...dates,visit,total:200000,deposit:100000,lines:[{id:slug,quantity:1,nightly:200000,start:615,end:765}]};
+  assert.ok((await run(request,data)).error);
+  const previous = {...data,rooms:[{...room,rates:[{...visit,price:200000}]}]};
+  const legacy = (await run(request,previous)).changes.reservations[0];
+  const confirmed = (await run({...pay,amount:100000},{...data,reservations:[legacy]})).changes.reservations[0];
+  assert.deepEqual(confirmed.schedule,visit);
+  const booked = {...data,reservations:[confirmed]};
+  const arrival = minutes => manage(management.parse({action:'arrival',token,minutes,date:day}),booked,day,confirmed.reference);
+  assert.ok(manage(management.parse({action:'arrival',token,minutes:630,date:day}),booked,day).error);
+  assert.ok(arrival(765).error);
+  assert.ok(arrival(614).error);
+  assert.equal(arrival(615).result.expectedArrivalMinutes,615);
+  assert.equal(arrival(630).changes.reservations[0].requests,undefined);
+  assert.deepEqual(arrival(630).changes.reservations[0].schedule,visit);
+  assert.equal(arrival(630).result.expectedArrivalMinutes,630);
+  assert.equal(arrival(630).result.total,200000);
+  const move = { ...input, arrival:'2090-01-14', departure:'2090-01-14', visit:undefined };
+  const changed = manage(management.parse({action:'preview',token,input:move,explain:true}),booked,day,confirmed.reference);
+  assert.deepEqual([changed.result.start, changed.result.end, changed.result.immediate],[480,1020,false]);
+  assert.deepEqual(confirmed.schedule,visit);
+  for (const kind of ['fixed', 'hourly']) {
+    const visit = { kind, start: 600, end: 840 };
+    const input = { ...dates, visit, partySize: 2, selection: {}, quantities: { [slug]: 1 } };
+    assert.ok(manage(management.parse({ action: 'price', input }), data, day).error);
+  }
+});
+
+test('guest increases require a fresh matching booking, available capacity and a covered deposit', async () => {
+  const { manage, management } = await import('../guest-checkout/manage.ts');
+  const { summary } = await import('../_shared/demo/requests.ts');
+  const arrival = '2090-01-10', departure = '2090-01-12';
+  const date = '2090-01-05';
+  const run = (body, data = state) => checkout(command.parse(body), data, date, Date.parse(date));
+  const held = await run({...hold, arrival, departure, partySize:1});
+  const [booking] = (await run(pay, saved(held))).changes.reservations;
+  const input = {arrival, departure, partySize:2, quantities:{[slug]:1}, selection:{}};
+  const call = (body, r = booking) => manage(management.parse({token, explain:true, ...body}),
+    {...state, reservations:[r]}, date, booking.reference);
+  const preview = call({action:'preview', input}).result;
+  const {immediate, reviewReason, ...quote} = preview;
+  assert.equal(immediate, true, reviewReason);
+  const submit = {action:'submit', input, quote, id:crypto.randomUUID(), reason:'', accepted:true,
+    applyFrom:summary(booking, pay.amount)};
+  const result = call(submit);
+  const [updated] = result.changes.reservations;
+  assert.equal(updated.partySize, 2);
+  assert.equal(updated.requests[0].status, 'approved');
+  assert.deepEqual(updated.units, booking.units);
+  assert.deepEqual(updated.deposits, booking.deposits);
+  assert.match(result.changes.communications[0].body, /automatically/);
+  assert.equal(call(submit, updated).changes, undefined);
+  assert.ok(call({...submit, applyFrom:{}}).error);
+  assert.ok(call({...submit, quote:{...quote,total:1}}).error);
+  assert.ok(call({action:'preview',input:{...input,partySize:3}}).error);
+  assert.ok(call(submit, {...booking, requests:[{status:'pending'}]}).error);
+  assert.ok(!call({action:'preview',input}, {...booking,deposits:[]}).result.immediate);
+  const move = {...input, arrival:'2090-01-11', departure:'2090-01-13'};
+  const moved = call({action:'preview',input:move}).result;
+  const {immediate: canMove, reviewReason: moveReason, ...moveQuote} = moved;
+  assert.equal(canMove, true, moveReason);
+  const rescheduled = call({...submit,input:move,quote:moveQuote});
+  assert.equal(rescheduled.result.arrival, move.arrival);
+  assert.notEqual(rescheduled.changes.reservations[0].units[0].assignment.from, booking.units[0].assignment.from);
+  const manual = call({...submit,input:move,quote:moveQuote,reason:'Please check',applyFrom:undefined});
+  assert.equal(manual.result.requests[0].status, 'pending');
+  assert.equal(manual.result.arrival, arrival);
+});
+
+test('Manage Booking adds, removes and swaps physical rooms together with dates, guests and extras', async (t) => {
+  const { manage, management } = await import('../guest-checkout/manage.ts');
+  const { summary } = await import('../_shared/demo/requests.ts');
+  const { amountReceived, begins, ends } = await import('../_shared/demo/preview-data.ts');
+  const [otherId, otherSlug] = [...guestCatalog][1];
+  const rooms = [
+    {...room, capacity:2, physical:[...room.physical,{id:'room102',name:'Room 102'}]},
+    {...room, id:otherId, name:'Villa', physical:[{id:'villa',name:'Villa'}]},
+  ];
+  const addon = {id:crypto.randomUUID(),name:'Breakfast',description:'',amount:10000,
+    basis:'booking',enabled:true,rooms:[],limit:2};
+  const data = {rooms, reservations:[], policy:{start:840,end:720,cleaning:0,
+    catalog:{addons:[addon],fee:0,included:{},promotions:[]}}};
+  const day = '2090-01-05', arrival = '2090-01-10', departure = '2090-01-12';
+  const run = (body, snapshot) => checkout(command.parse(body), snapshot, day, Date.parse(day));
+  const held = await run({...hold,arrival,departure},data);
+  const [paid] = (await run({...pay,plan:'full',amount:hold.total},{...data,...held.changes})).changes.reservations;
+  const original = {arrival,departure,partySize:2,quantities:{[slug]:1},selection:{}};
+  const call = (r, body, others = []) => manage(management.parse({token,...body}),
+    {...data,reservations:[r,...others]},day,r.reference);
+  const preview = (r,input) => call(r,{action:'preview',input,explain:true});
+  function apply(r,input,others) {
+    const {immediate,reviewReason,...quote} = preview(r,input).result;
+    const result = call(r,{action:'submit',input,quote,reason:'',accepted:true,id:crypto.randomUUID(),
+      applyFrom:summary(r,amountReceived(r))},others);
+    if (!immediate || others) {
+      assert.ok(result.error);
+      assert.equal(result.changes,undefined);
+      return reviewReason;
+    }
+    assert.equal(result.error,undefined);
+    const [saved] = result.changes.reservations;
+    assert.equal(saved.requests[0].status,'approved');
+    assert.deepEqual(saved.deposits,r.deposits);
+    assert.equal(saved.total,quote.total);
+    for (const line of saved.units) {
+      assert.ok(line.lineId);
+      assert.equal(line.assignment.from,begins(saved));
+      assert.equal(line.assignment.until,ends(saved));
+    }
+    return saved;
+  }
+  const two = {...original,quantities:{[slug]:2}};
+  const added = apply(paid,two);
+  assert.equal(added.units.length,2);
+  assert.equal(new Set(added.units.map(u=>u.lineId)).size,2);
+  assert.equal(new Set(added.units.map(u=>u.assignment.unitId)).size,2);
+  assert.equal(added.units[0].lineId,paid.units[0].lineId);
+  assert.deepEqual(apply(added,original).units,paid.units);
+  assert.ok(preview(added,{...original,quantities:{}}).error);
+  assert.match(preview(added,{...original,partySize:3}).error,/accommodate/);
+  assert.ok(preview(paid,{...original,quantities:{[slug]:3}}).error);
+  const swap = {...original,quantities:{[otherSlug]:1}};
+  const villa = apply(paid,swap);
+  assert.equal(villa.units[0].assignment.unitId,'villa');
+  apply(paid,swap,[{...villa,reference:'OTHER'}]); // sold after preview
+  const mixed = apply(paid,{...two,quantities:{[slug]:1,[otherSlug]:1},partySize:4});
+  assert.equal(mixed.units.length,2);
+  assert.equal(apply(mixed,swap).units[0].lineId,mixed.units[1].lineId);
+  const combined = apply(paid,{...swap,arrival:'2090-01-11',departure:'2090-01-14',
+    partySize:1,selection:{extras:{[addon.id]:1}}});
+  assert.equal(combined.partySize,1);
+  assert.equal(combined.total,1510000);
+  assert.equal(apply(combined,original).total,paid.total);
+  assert.match(apply(paid,{...original,departure:'2090-01-11'}),/excess payment/);
+  const partial = {...paid,deposits:[{...paid.deposits[0],amount:paid.deposit}]};
+  assert.match(apply(partial,two),/deposit/);
+  assert.equal(apply(partial,{...original,departure:'2090-01-11'}).total,500000);
+  const locked = {...paid,units:paid.units.map(u=>({...u,assignment:{...u.assignment,locked:true}}))};
+  assert.match(apply(locked,swap),/assigned room/);
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2090-01-08T14:00:00+08:00')});
+  assert.match(apply(paid,swap),/cancellation window/);
+  assert.match(apply(paid,{...original,arrival:'2090-01-12',departure:'2090-01-14'}),/cancellation window/);
+});
