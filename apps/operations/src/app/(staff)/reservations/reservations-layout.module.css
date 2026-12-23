@@ -101,6 +101,24 @@
   row-gap: var(--page-gap);
 }
 
+/* Keep the three reservation views on the same type scale. */
+.board .panelTitle {
+  color: var(--foreground);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+
+.board .guestLabel {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+@media (width < 48rem) {
+  .board .guestLabel { font-size: 0.875rem; }
+}
+
 .board .raisedCard {
   box-shadow: var(--staff-card-shadow);
 }

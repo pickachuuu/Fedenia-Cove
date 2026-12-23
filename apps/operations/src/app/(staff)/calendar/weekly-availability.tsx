@@ -11,6 +11,7 @@ import { useStore } from 'zustand';
 import { activeUnits, type AccommodationType, bookingLabels, compactAccommodationName, scheduleLabel, formatDate } from '../../../features/reservations/preview-data';
 import { useReservationPreview } from '../../../features/reservations/reservation-preview';
 import layout from '../staff-page.module.css';
+import board from '../reservations/reservations-layout.module.css';
 import { fitStaffPanel } from '../staff-viewport';
 import { calendarInventory, allAccommodations, categoryFilters, daysInWeek, weeklyAvailability, type BookingBar, type CalendarBookingFilter } from './availability-data';
 import { DailyAvailability } from './daily-availability';
@@ -37,7 +38,7 @@ function ReservationBar({ booking, accommodation, selected, onSelect }: {
     return (
       <span className={`${styles.booking} ${styles.bookingStatic}`} style={position} data-status={status}
         data-before={continuesBefore || undefined} data-after={continuesAfter || undefined}>
-        <span aria-hidden="true" className={styles.guest}>Reserved</span>
+        <span aria-hidden="true" className={styles.guest + ' ' + board.guestLabel}>Reserved</span>
         <span className="sr-only">{stayLabel}</span>
       </span>
     );
@@ -53,7 +54,7 @@ function ReservationBar({ booking, accommodation, selected, onSelect }: {
       aria-label={`${guest.name}, ${stayLabel}`}
       onPress={({ pointerType }) => onSelect(reference, pointerType === 'keyboard' || pointerType === 'virtual')}>
       {continuesBefore ? <span aria-hidden="true">‹</span> : null}
-      <span className={styles.guest} title={stayLabel}>{guest.name}</span>
+      <span className={styles.guest + ' ' + board.guestLabel} title={stayLabel}>{guest.name}</span>
       {units > 1 ? <span className={styles.quantity} aria-hidden="true">×{units}</span> : null}
       {continuesAfter ? <span aria-hidden="true">›</span> : null}
     </Button>
@@ -130,7 +131,7 @@ export function WeeklyAvailability({ propertyDate, weekStart, day, accommodation
       onFocus={e => highlight(e.target)} onBlur={() => highlight()}>
       <span className={layout.panelSurface} aria-hidden="true" />
       <div className={styles.toolbar}>
-        <h2 id="weekly-availability-heading" tabIndex={-1}>{day ? 'Daily availability' : 'Weekly availability'}</h2>
+        <h2 className={board.panelTitle} id="weekly-availability-heading" tabIndex={-1}>{day ? 'Daily availability' : 'Weekly availability'}</h2>
         {bookingFilter ? (
           <div className={styles.bookingFilter}>
             <span role="status">{showingStay

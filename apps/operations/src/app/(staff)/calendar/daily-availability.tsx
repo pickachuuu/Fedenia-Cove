@@ -6,6 +6,7 @@ import {
 } from '../../../features/reservations/preview-data';
 import { dailyAvailability, type CalendarBookingFilter } from './availability-data';
 import styles from './calendar-layout.module.css';
+import board from '../reservations/reservations-layout.module.css';
 
 const hours = Array.from({ length: 24 }, (_, hour) => hour);
 const manilaClock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Manila', hourCycle: 'h23', hour: '2-digit', minute: '2-digit' });
@@ -50,7 +51,7 @@ function DayBar({ booking, name, selectedReference, onSelect }: Selection & { bo
     'data-status': status, title: label, 'aria-label': label,
   };
   const text = <span className={styles.dayText}>
-    <strong>{onSelect ? guest.name : 'Reserved'}{count > 1 && ' ×' + count}</strong>
+    <strong className={board.guestLabel}>{onSelect ? guest.name : 'Reserved'}{count > 1 && ' ×' + count}</strong>
     {!booking.allDay && <span>{time}</span>}
   </span>;
   if (!onSelect) return <span {...props} role="img">{text}</span>;
