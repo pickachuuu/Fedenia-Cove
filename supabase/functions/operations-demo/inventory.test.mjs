@@ -86,3 +86,42 @@ test('day packages require configured hours and respect facility closures', () =
   rooms[0].blocks = [{ arrival: today, departure: '2027-03-17', units: 1 }];
   assert.match(quoteStay(event, 1, {}, [], undefined, terms, rooms, policy).error, /Hall is closed/);
 });
+
+test('cottage and custom day categories prohibit sleeping even with legacy prices', () => {
+  const { save, store } = setup();
+  const cottage = { ...suite, name:'Open cottage', category:'cottage' };
+  assert.match(save(cottage).error,/non-sleeping/);
+  const sleeping = {kind:'overnight',start:840,end:720,price:300000};
+  assert.match(save({...cottage,rates:[sleeping]}).error,/non-sleeping/);
+  const rate = {...event.schedule,price:250000};
+  const website = {published:true,description:'Under the palms',story:'',heading:'',features:[],captions:{}};
+  assert.equal(save({...cottage,rates:[rate],website}).error,undefined);
+  const [room] = store.getState().rooms;
+  assert.equal(room.bookingType,'day');
+  assert.equal(room.nightlyPrice,0);
+  const legacy = {...room, bookingType:undefined, nightlyPrice:300000,rates:[sleeping]};
+  assert.equal(resortCapacity([legacy]),0);
+  assert.ok(quoteStay(overnight,2,{[room.id]:1},[],undefined,undefined,[legacy]).error);
+  assert.equal(quoteStay(event,2,{[room.id]:1},[],undefined,undefined,[room]).total,250000);
+  const custom = {name:'Beach shelters',facility:false,bookingType:'day'};
+  assert.ok(save({...suite,name:'Shelter',newCategory:custom}).error);
+  assert.equal(save({...suite,name:'Shelter',rates:[rate],newCategory:custom}).error,undefined);
+  assert.equal(store.getState().rooms[0].bookingType,'day');
+  assert.ok(save({...hall,name:'Private hall',website}).error);
+});
+
+test('day and overnight sales share a unit through cleaning and preserve legacy stays', () => {
+  const room = {id:'one',name:'Mixed',capacity:1,occupancy:3,nightlyPrice:300000,cleaning:60,
+    rates:[{kind:'overnight',start:840,end:720,price:300000},{...event.schedule,price:250000}]};
+  const booked = {...event,status:'confirmed',reference:'held',units:[{type:room.id,cleaning:60}]};
+  assert.equal(availableUnits(room,overnight,[booked]),0);
+  const later = {...overnight,schedule:{kind:'overnight',start:1080,end:720}};
+  assert.equal(availableUnits(room,later,[booked]),1);
+  assert.equal(availableUnits(room,{...later,schedule:{...later.schedule,start:1079}},[booked]),0);
+  const legacy = {...overnight,status:'confirmed',reference:'legacy',units:booked.units,partySize:2,total:300000,deposit:150000};
+  const converted = {...room,category:'cottage'};
+  const before = structuredClone(legacy);
+  assert.equal(availableUnits(converted,event,[legacy]),0);
+  assert.equal(quoteStay(overnight,2,{one:1},[legacy],legacy,undefined,[converted]).total,300000);
+  assert.deepEqual(legacy,before);
+});

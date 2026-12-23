@@ -52,17 +52,17 @@ function editRoom(store: Workspace, change: RoomChange) {
     if (typeof categories === 'string') return categories;
     const selected = change.newCategory ? categories.at(-1) : categories.find(item => item.id === change.category);
     if (!selected || selected.archived) return 'Choose an active category.';
-    if (selected.facility && (!change.rates || change.rates.some(rate => rate.kind === 'overnight'))) {
-      return 'Use day, fixed duration or hourly rates for a facility.';
+    if (selected.bookingType !== 'stay' && (!change.rates || change.rates.some(rate => rate.kind === 'overnight'))) {
+      return 'Use day, fixed duration or hourly rates for a non-sleeping space.';
     }
     if (room?.rates && !change.rates) return 'Refresh the app before editing this accommodation.';
     const rates = change.rates;
     const updated = applyPolicy({ ...room, ...(change.photoIds ? { photoIds: change.photoIds } : {}), customHours: change.customHours, customCleaning: change.customCleaning,
-      minimumNights: change.minimumNights ?? 1, category: selected.id, facility: selected.facility, id: room?.id ?? crypto.randomUUID(), name, capacity, occupancy,
+      minimumNights: change.minimumNights ?? 1, category: selected.id, bookingType: selected.bookingType, facility: selected.facility, id: room?.id ?? crypto.randomUUID(), name, capacity, occupancy,
       rates, cleaning: change.cleaning ?? 0, nightlyPrice: rates ? rates.find(rate => rate.kind === 'overnight')?.price ?? 0 : nightlyPrice }, store.getState().policy);
     if (change.website) {
-      if (change.website.published && (selected.facility || !ratesFor(updated).some(rate => rate.kind === 'overnight')))
-        return 'Only overnight accommodations can appear on the website.';
+      if (change.website.published && (selected.facility || !ratesFor(updated).some(rate => rate.kind === 'overnight' || rate.kind === 'day')))
+        return 'Publishing requires a day-use or overnight rate and a guest space.';
       if (change.website.published && !change.website.description.trim()) return 'Enter a website description.';
       updated.website = { ...change.website, captions: Object.fromEntries(
         Object.entries(change.website.captions).filter(([id]) => updated.photoIds?.includes(id))) };

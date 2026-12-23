@@ -1,3 +1,4 @@
+import { dayOnly } from './catalog.ts';
 import { normalize, quoteAddons, calculateExtras, emptyCatalog, sameSelection, type Purchase, type Selection } from './commerce.ts';
 export * from './commerce.ts';
 import { localMinute, blockStart, blockEnd, freeUnits } from './physical.ts';
@@ -50,6 +51,7 @@ export type AccommodationType = {
   website?: import('./guest-catalog.ts').WebsiteListing;
   photoIds?: string[];
   category?: string;
+  bookingType?: import('./catalog.ts').BookingType;
   facility?: boolean;
   id: string;
   name: string;
@@ -466,6 +468,8 @@ export function quoteStay(stay: Stay, partySize: number, quantities: Quantities,
     if (!keepsStay && (stay.schedule ?? overnight).kind === 'overnight' && nights(stay) < (type.minimumNights ?? 1)) {
       return { error: type.name + ' requires at least ' + type.minimumNights + ' nights.' };
     }
+    if (!keepsStay && dayOnly(type) && stay.arrival !== stay.departure)
+      return { error: type.name + ' is for day use only.' };
     const rate = ratesFor(type).find(rate => matchesRate(rate, stay));
     if (!rate && !keepsStay) return { error: type.name + ' does not offer this rate for the selected time.' };
     const available = keepsStay ? editing.units.filter((unit) => unit.type === type.id).length

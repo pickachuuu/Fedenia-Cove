@@ -1,3 +1,4 @@
+import { dayOnly } from './catalog.ts';
 import type { AccommodationType, Stay } from './preview-data.ts';
 
 export const rateLabels = { overnight: 'Overnight', day: 'Day use', fixed: 'Fixed duration', hourly: 'Hourly' };
@@ -10,6 +11,7 @@ export type Rate = { price: number } & (
 export const overnight = { kind: 'overnight', start: 840, end: 720 } satisfies Schedule;
 
 export function ratesFor(room: AccommodationType): Rate[] {
+  if (dayOnly(room) || room.facility) return (room.rates ?? []).filter(rate => rate.kind !== 'overnight');
   return room.rates ?? [{ ...overnight, price: room.nightlyPrice }];
 }
 
@@ -45,6 +47,11 @@ export function validSchedule(stay: Stay) {
   if (kind === 'day') return stay.departure === stay.arrival && start < end;
   const hours = duration(stay);
   return Number.isInteger(hours) && hours > 0 && hours <= 24;
+}
+
+export function validExpectedArrival(schedule: Schedule | undefined, minutes?: number) {
+  return minutes === undefined || (validMinute(minutes) && (schedule?.kind !== 'day' ||
+    (minutes >= schedule.start && minutes < schedule.end)));
 }
 
 export function matchesRate(rate: Rate, stay: Stay) {
@@ -95,7 +102,7 @@ export function applyPolicy(room: AccommodationType, policy: ResortPolicy): Acco
   return {
     ...room, customHours, customCleaning,
     cleaning: customCleaning ? room.cleaning : policy.cleaning,
-    rates: ratesFor(room).map(rate => rate.kind === 'overnight' && !customHours
+    rates: (room.rates ?? ratesFor(room)).map(rate => rate.kind === 'overnight' && !customHours
       ? { ...rate, start: policy.start, end: policy.end } : rate),
   };
 }
@@ -146,8 +153,8 @@ export function bookingRestriction(stay: Stay, terms: BookingTerms, today?: stri
     return 'Choose a stay of up to ' + terms.maxNights + ' nights.';
 }
 
-export function termsText(t: BookingTerms, manual = false) {
+export function termsText(t: BookingTerms, manual = false, visit = false) {
   return (manual ? 'Agreed package deposit applies.' : t.depositPercent + '% deposit.') +
-    ' Book ' + t.minAdvance + '–' + t.maxAdvance + ' days ahead. Maximum ' + t.maxNights +
-    ' nights. Cancellations within ' + t.cutoffHours + ' hours of arrival require admin review. Refunds are handled manually.';
+    ' Book ' + t.minAdvance + '–' + t.maxAdvance + ' days ahead.' +
+    (visit ? '' : ' Maximum ' + t.maxNights + ' nights.') + ' Cancellations within ' + t.cutoffHours + ' hours of arrival require admin review. Refunds are handled manually.';
 }

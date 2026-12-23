@@ -9,6 +9,8 @@ const amount = z.int().positive();
 const date = z.string().refine((value) => !!readDate(value));
 const stay = { arrival: date, departure: date };
 const minute = z.int().min(0).max(1439);
+export const visitSchema = z.strictObject({ kind: z.enum(['day', 'fixed', 'hourly']), start: minute, end: minute })
+  .refine(({ start, end }) => start < end);
 const hours = z.int().min(1).max(24);
 const rate = z.union([
   z.object({ kind: z.enum(['overnight', 'day']), start: minute, end: minute, price: amount }),
@@ -63,7 +65,7 @@ const draft = z.object({
   }).optional(),
 });
 const payment = z.object({ amount, reference: text });
-const categoryFields = { name: z.string().trim().min(1).max(48), facility: z.boolean() };
+const categoryFields = { bookingType: z.enum(['stay', 'day', 'facility']).optional(), name: z.string().trim().min(1).max(48), facility: z.boolean() };
 const exclusive = z.object({
   nightly: amount.optional(),
   day: z.object({ start: minute, end: minute, guests: z.int().positive(), price: amount }).optional(),
