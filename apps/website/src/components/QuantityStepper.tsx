@@ -4,6 +4,7 @@ type Props = {
   name: string;
   count: number;
   limit: number;
+  dayVisit?: boolean;
   onChange: (button: HTMLButtonElement, next: number) => void;
 };
 
@@ -16,5 +17,17 @@ export default function QuantityStepper({ name, count, limit, onChange }: Props)
       <button type="button" aria-label={`Add one ${name}`} disabled={count >= limit}
         onClick={event => onChange(event.currentTarget, count + 1)} />
     </div>
+  );
+}
+
+export function RoomQuantity({ name, count, limit, onChange, dayVisit }: Props) {
+  if (count) return <QuantityStepper name={name} count={count} limit={limit} onChange={onChange} />;
+  const label = dayVisit ? 'Add to visit' : 'Add to stay';
+  return (
+    <button type="button" className="room-action" disabled={!limit}
+      aria-label={limit ? `${label}, ${name}` : `Sold out, ${name}`}
+      onClick={event => onChange(event.currentTarget, 1)}>
+      {limit ? label : 'Sold out'}
+    </button>
   );
 }

@@ -1,4 +1,6 @@
-import QuantityStepper from './QuantityStepper';
+import { VisitDates } from './DayVisit';
+import { NoAvailability } from './NoAvailability';
+import { RoomQuantity } from './QuantityStepper';
 import { GuestExtras, guestAction } from './GuestExtras';
 import type { Selection as Extras } from '../../../../supabase/functions/_shared/demo/commerce';
 import type { Summary } from '../../../../supabase/functions/_shared/demo/requests';
@@ -11,7 +13,7 @@ import StaySearch from './StaySearch';
 import RoomGallery, { RoomPhoto } from './RoomGallery';
 import { useAvailability } from './useAvailability';
 import { time, money, roomPath } from '../lib/room-details';
-import { addDays, validateSearch, manilaToday, quote, type Search, type Selection } from '../lib/booking-preview';
+import { addDays, validateSearch, manilaToday, quote, type Search, type Selection, visitKey, visitOptions, type Visit } from '../lib/booking-preview';
 
 const checkoutEnabled = import.meta.env.DEV && import.meta.env.DEV_CHECKOUT &&
   ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
@@ -27,7 +29,9 @@ function initialStay(today: string): { search: Search; selection: Selection } {
       const { search, selection } = JSON.parse(saved);
       if (typeof search.guests === 'string' && !validateSearch(search, today).error &&
         Object.values(selection).every(n => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0))
-        return { search, selection };
+        return search.window
+          ? { search: { arrival: search.arrival, departure: search.departure, guests: search.guests }, selection: {} }
+          : { search, selection };
     }
   } catch {
     // Storage may be disabled or contain an outdated preview.
@@ -50,6 +54,11 @@ export default function BookingPreview() {
   if (trip) return <Checkout trip={trip} close={() => setTrip(null)} />;
   const id = roomId === 'stay' ? new URLSearchParams(location.search).get('room') || 'missing' : roomId;
   return <ChooseStay banner={banner} roomId={id} proceed={setTrip} />;
+}
+
+function visitLabel(visit: Visit) {
+  const label = { day: 'Day use', hourly: 'Hourly', fixed: 'Fixed duration' }[visit.kind];
+  return label + ' · ' + time(visit.start) + ' – ' + time(visit.end);
 }
 
 function ChooseStay({ banner, roomId, proceed }: { banner: HTMLElement | null; roomId?: string; proceed(trip: Trip): void }) {
@@ -78,15 +87,33 @@ function ChooseStay({ banner, roomId, proceed }: { banner: HTMLElement | null; r
   }, [requested]);
 
   const { nights = 0, party, error } = validateSearch(search, today);
+  const timed = search.arrival === search.departure;
   const result = useAvailability(search.arrival, search.departure, !error);
   const depositPercent = result.depositPercent ?? 50;
-  const options = result.options ?? [];
+  const offers = result.options ?? [];
+  const { visits, visit, options } = timed ? visitOptions(offers, search.visit, roomId)
+    : { visits: new Map<string, Visit>(), visit: undefined, options: offers };
+  const modes = result.modes;
+  const supports = (ids?: string[]) => !!ids && (roomId ? ids.includes(roomId) : ids.length > 0);
+  const canVisit = supports(modes?.day);
+  const canStay = supports(modes?.overnight);
+  function switchMode(day: boolean) {
+    setSelection({});
+    setExtras({});
+    setFeedback('');
+    setSearch({ arrival: search.arrival, departure: day ? search.arrival : addDays(search.arrival, 1), guests: search.guests });
+  }
+  // A saved cart may point at a different space, or a rate that was retired.
+  useEffect(() => {
+    if (canVisit && !canStay && !timed) switchMode(true);
+    if (canStay && !canVisit && timed) switchMode(false);
+  }, [canVisit, canStay, timed]);
   const capacity = options.reduce((sum, room) => sum + room.available * room.sleeps, 0);
   const limited = options.filter(room => requested[room.id] > room.available);
   const selection: Selection = Object.fromEntries(options.map(room =>
     [room.id, Math.min(requested[room.id] ?? 0, room.available)]));
 
-  const saved = result.options ? JSON.stringify({ search, selection }) : null;
+  const saved = result.options && (!timed || visit) ? JSON.stringify({ search: { ...search, visit }, selection }) : null;
   useEffect(() => {
     if (!saved) return;
     try {
@@ -112,7 +139,7 @@ function ChooseStay({ banner, roomId, proceed }: { banner: HTMLElement | null; r
   const {lines,sleeps}=base;
   const [extras,setExtras]=useState<Extras>({});
   const [priced,setPriced]=useState<{key:string;data?:Summary;error?:string}>();
-  const input={arrival:search.arrival,departure:search.departure,partySize:party,
+  const input={visit,arrival:search.arrival,departure:search.departure,partySize:party,
     quantities:Object.fromEntries(lines.map(l=>[l.id,l.quantity])),selection:extras};
   const quoteKey=JSON.stringify([input,result.version,base.total]);
   const requestPrice=checkoutEnabled && lines.length>0 && !!party && sleeps>=party;
@@ -127,7 +154,7 @@ function ChooseStay({ banner, roomId, proceed }: { banner: HTMLElement | null; r
   },[requestPrice,quoteKey]);
   const pricedStay=requestPrice && priced?.key===quoteKey ? priced : undefined;
   const included=lines.reduce((sum,l)=>sum+(l.included ?? l.sleeps)*l.quantity,0);
-  const fee=lines.length ? Math.max(0,(party ?? 0)-included)*(result.fee ?? 0)*(nights ?? 0) : 0;
+  const fee=lines.length ? Math.max(0,(party ?? 0)-included)*(result.fee ?? 0)*Math.max(1, nights) : 0;
   const total=pricedStay?.data?.total ?? base.total+fee;
   const deposit=pricedStay?.data?.deposit ?? Math.round(total*depositPercent/100);
   const balance=total-deposit;
@@ -162,33 +189,32 @@ function ChooseStay({ banner, roomId, proceed }: { banner: HTMLElement | null; r
 
   function quantity({ id, name, available }: typeof options[number]) {
     const count = selection[id] ?? 0;
+    const bookingLabel = timed ? 'visit' : 'stay';
     function change(button: HTMLButtonElement, next: number) {
       if (button === document.activeElement && (!count || !next || next === available)) {
         focusTarget.current = button.closest('.room-controls');
       }
+      if (visit && !search.visit) setSearch({ ...search, visit });
       setSelection({ ...selection, [id]: next });
-      setFeedback(next === 0 ? name + ' removed from your stay'
-        : name + (next > count ? ' added' : ' updated') + ' · ' + next + ' in your stay');
+      setFeedback(next === 0 ? name + ' removed from your ' + bookingLabel
+        : name + (next > count ? ' added' : ' updated') + ' · ' + next + ' in your ' + bookingLabel);
     }
 
-    if (!count) {
-      return <button type="button" className="room-action" disabled={!available} aria-label={available ? `Add to stay, ${name}` : `Sold out, ${name}`}
-        onClick={event => change(event.currentTarget, 1)}>
-        {available ? 'Add to stay' : 'Sold out'}
-      </button>;
-    }
-    return <QuantityStepper name={name} count={count} limit={available} onChange={change} />;
+    return <RoomQuantity dayVisit={timed} name={name} count={count} limit={available} onChange={change} />;
   }
 
   const canContinue = !!pricedStay?.data && hasStay;
   function checkoutTrip(): Trip {
-    return { ...search, total, deposit, selection:extras, adjustments:pricedStay?.data?.adjustments, version:pricedStay?.data?.version ?? result.version, terms: pricedStay?.data?.terms ?? result.terms, depositPercent,
+    return { ...search, visit, total, deposit, selection:extras, adjustments:pricedStay?.data?.adjustments, version:pricedStay?.data?.version ?? result.version, terms: pricedStay?.data?.terms ?? result.terms, depositPercent,
       thumbnails: Object.fromEntries(lines.map(room => [room.id, room.photos[0]?.thumbnail])),
       lines:lines.map(({ id,name,nightly,start,end,quantity,subtotal,prices }) =>
       ({ id,name,nightly,start,end,quantity,subtotal,prices })) };
   }
 
   const loading = !error && !result.error && !result.options;
+  const missingHours = timed && !visit && visits.size > 0;
+  const unavailable = result.options && party && !result.maintenance && !missingHours && !tooShort &&
+    (roomId ? !currentRoom?.available : capacity === 0);
   const booking = <>
     {currentRoom && banner && createPortal(currentRoom.name, banner)}
     <div className="stay-feedback" role="status" aria-atomic="true">
@@ -200,49 +226,66 @@ function ChooseStay({ banner, roomId, proceed }: { banner: HTMLElement | null; r
         {feedback}
       </div>}
     </div>
-    <StaySearch roomId={roomId} rooms={options} selectedRoom={lines.length === 1 ? lines[0].id : undefined} today={today} search={search} onChange={next => {
+    {canStay && canVisit && <div className="booking-modes" role="group" aria-label="Booking type">
+      <button type="button" aria-pressed={!timed} onClick={() => timed && switchMode(false)}>Overnight stay</button>
+      <button type="button" aria-pressed={timed} onClick={() => !timed && switchMode(true)}>Day visit</button>
+    </div>}
+    <StaySearch key={timed ? 'day' : 'overnight'} dayVisit={timed} visitHours={visit} multipleHours={visits.size > 1} roomId={roomId} rooms={options} selectedRoom={lines.length === 1 ? lines[0].id : undefined} today={today} search={search} onChange={next => {
       setFeedback('');
       setSearch(next);
     }}>
       {loading && roomId && <ResultsSkeleton detail />}
-      {result.options && party && currentRoom && <div className="room-choice row">
-        {tooShort || !currentRoom.available ? <>
+      {result.options && party && currentRoom && !unavailable && <div className="room-choice row">
+        {tooShort ? <>
           <div role="status">
-            <strong>{tooShort ? `${currentRoom.minimum}-night minimum` : 'Unavailable'}</strong>
-            <span>{tooShort ? 'Choose a longer stay' : 'For the selected dates'}</span>
+            <strong>{currentRoom.minimum}-night minimum</strong>
+            <span>Choose a longer stay</span>
           </div>
           <button type="button" className="change-dates" onClick={event => {
-            const trigger = event.currentTarget.form?.querySelector<HTMLButtonElement>('.date-range-picker__trigger');
+            const trigger = event.currentTarget.form?.querySelector<HTMLButtonElement>('.date-range-picker__trigger, .visit-trigger');
             trigger?.focus();
             trigger?.click();
           }}>Change dates</button>
         </> : <>
           <div role="status">
             <strong>{money(currentRoom.stayPrice)}</strong>
-            <span>{nights} {nights === 1 ? 'night' : 'nights'} · {currentRoom.available} available</span>
+            <span>{visit ? 'Day visit' : nights + (nights === 1 ? ' night' : ' nights')} · {currentRoom.available} available</span>
           </div>
           <div className="room-controls">{quantity(currentRoom)}</div>
         </>}
       </div>}
     </StaySearch>
+    {timed && (visits.size > 1 || (!visit && visits.size > 0)) && <div className="visit-options">
+      <label>Visit hours
+        <select value={visit ? visitKey(visit) : ''} onChange={e => {
+          setSelection({});
+          setExtras({});
+          setSearch({ ...search, visit: visits.get(e.target.value) });
+        }}>
+          {!visit && <option value="" disabled>Choose visit hours</option>}
+          {Array.from(visits, ([key, item]) => <option key={key} value={key}>{visitLabel(item)}</option>)}
+        </select>
+      </label>
+    </div>}
     <p className="notice"><strong>Booking preview</strong> · {checkoutEnabled ? 'Use sample guest details. Payments are simulated.' : 'Demo availability and rates. Reservations and payments are closed.'}</p>
     <div role="status">
       {error && <p className="warning">{error}</p>}
       {loading && <span className="sr-only">Checking availability…</span>}
       {result.maintenance && <p className="warning" role="status">{result.maintenance}</p>}
       {result.error && <p className="warning">{result.error} <a href="/contact">Contact the resort</a> <button className="room-action" onClick={result.retry}>Retry</button></p>}
-      {result.options && party && capacity < party && <p className="warning">{capacity
-        ? 'These dates can accommodate up to ' + capacity + ' guests. Try a smaller group or different dates.'
-        : 'No stays available for these dates. Try different dates.'}</p>}
-      {roomId && result.options && !currentRoom && <p>This space is unavailable. <a href="/book/">View other stays</a></p>}
-      {limited.map(room => <p key={room.id} className="warning">
+      {missingHours && <p className="warning">Those hours are no longer offered. Choose another schedule.</p>}
+      {unavailable && <NoAvailability day={timed} space={!!roomId} multipleHours={visits.size > 1} started={!!options[0]?.started} />}
+      {party && capacity > 0 && capacity < party && !unavailable && <p className="warning">
+        These dates can accommodate up to {capacity} guests. Try a smaller group or different dates.
+      </p>}
+      {capacity > 0 && limited.map(room => <p key={room.id} className="warning">
         Only {room.available} available for {room.name} on these dates. Your total reflects this limit.
       </p>)}
     </div>
     {loading && !roomId && <ResultsSkeleton />}
-    {result.options && party && (!roomId || currentRoom) && <div className="layout">
+    {result.options && party && capacity > 0 && (!roomId || currentRoom) && <div className="layout">
       {!currentRoom && <section>
-        <h2>Rooms &amp; villas</h2>
+        <h2>{timed ? 'Day visits' : 'Rooms & villas'}</h2>
         {options.map((room, index) => {
           const { id, name, sleeps, available } = room;
           const href = roomPath('book', id);
@@ -256,34 +299,34 @@ function ChooseStay({ banner, roomId, proceed }: { banner: HTMLElement | null; r
             <div className="details">
               <h3><a href={href}>{name}</a></h3>
               {room.listing?.description && <p className="room-description">{room.listing.description}</p>}
-              <p className="room-description">Check-in {time(room.start)} · Checkout {time(room.end)}
+              <p className="room-description">{timed ? 'Visit hours' : 'Check-in'} {time(room.start)} {timed ? '–' : '· Checkout'} {time(room.end)}
                 {room.minimum > 1 && ' · ' + room.minimum + ' nights minimum'}</p>
               <p>Up to {sleeps} guests · {available} available</p>
               <div className="row">
-                <span>{available ? <><b>{money(room.stayPrice)}</b> / stay</> : 'Unavailable'}</span>
+                <span>{available ? <><b>{money(room.stayPrice)}</b> / {timed ? 'visit' : 'stay'}</> : 'Unavailable'}</span>
                 <div className="room-controls">{quantity(room)}</div>
               </div>
             </div>
           </article>;
         })}
       </section>}
-      {(!roomId || hasStay) && <aside ref={summary} id="quote" tabIndex={-1} aria-label="Your stay">
+      {(!roomId || hasStay) && <aside ref={summary} id="quote" tabIndex={-1} aria-label={timed ? 'Your visit' : 'Your stay'}>
         <div className="folio-cover">
-          <h2>Your stay</h2>
-          <p>{party} {party === 1 ? 'guest' : 'guests'}{roomCount > 0 && ` · ${roomCount} ${roomCount === 1 ? 'room' : 'rooms'}`}</p>
+          <h2>{timed ? 'Your visit' : 'Your stay'}</h2>
+          <p>{party} {party === 1 ? 'guest' : 'guests'}{roomCount > 0 && ` · ${roomCount} ${timed ? (roomCount === 1 ? 'space' : 'spaces') : (roomCount === 1 ? 'room' : 'rooms')}`}</p>
         </div>
-        <div className="stay-dates">
+        {visit ? <VisitDates date={shortDate(search.arrival)} {...visit} /> : <div className="stay-dates">
           <p>Check-in<strong>{shortDate(search.arrival)}</strong></p>
           <p className="night-stamp"><span>{nights}</span> {nights === 1 ? 'night' : 'nights'}</p>
           <p>Check-out<strong>{shortDate(search.departure)}</strong></p>
-        </div>
+        </div>}
         <div className="lines">
-          {!lines.length && <p>Select rooms or villas to see your quote.</p>}
+          {!lines.length && <p>{timed ? 'Select a space to see your quote.' : 'Select rooms or villas to see your quote.'}</p>}
           {lines.map(line => (
             <div className="stay-item" key={line.id}>
               <a href={roomPath('book', line.id)}>
                 {line.photos[0] && <img key={line.photos[0].thumbnail} loading="lazy" src={line.photos[0].thumbnail} alt="" onError={event => { event.currentTarget.hidden = true; }} />}
-                <span>{line.name}{line.prices?.map(night => <small key={night.date}>{shortDate(night.date)} · {money(night.price)}{night.percent !== 0 && ' (' + (night.percent > 0 ? '+' : '') + night.percent + '%)'}</small>)}</span>
+                <span>{line.name}{!timed && line.prices?.map(night => <small key={night.date}>{shortDate(night.date)} · {money(night.price)}{night.percent !== 0 && ' (' + (night.percent > 0 ? '+' : '') + night.percent + '%)'}</small>)}</span>
               </a>
               <div className="row">
                 <div className="room-controls">{quantity(options.find(room => room.id === line.id)!)}</div>
@@ -292,28 +335,28 @@ function ChooseStay({ banner, roomId, proceed }: { banner: HTMLElement | null; r
             </div>
           ))}
           {!!sleeps && <p className={sleeps < party ? 'capacity warning' : 'capacity'}>
-            Sleeps up to {sleeps} guests{sleeps < party && ' · Add more rooms for your group.'}
+            {timed ? 'Up to' : 'Sleeps up to'} {sleeps} guests{sleeps < party && ' · Add more space for your group.'}
           </p>}
         </div>
         {checkoutEnabled && hasStay && <GuestExtras addons={result.addons ?? []} rooms={lines.map(l=>l.id)} value={extras} set={setExtras}/>}
-        <div className="folio-slip">
+        {(!timed || hasStay) && <div className="folio-slip">
           {requestPrice && !pricedStay && <p role="status">Checking price…</p>}
           {pricedStay?.error && <p className="warning" role="alert">{pricedStay.error}</p>}
           {pricedStay?.data?.adjustments?.map((a,i)=><p className="row" key={i}>{a.label}<b>{money(a.total)}</b></p>)}
           {!pricedStay?.data && !!fee && <p className="row">Extra guests <b>{money(fee)}</b></p>}
-          <p className="row total" aria-live="polite" aria-atomic="true">Stay total <span>{money(total)}</span></p>
+          <p className="row total" aria-live="polite" aria-atomic="true">{timed ? 'Visit total' : 'Stay total'} <span>{money(total)}</span></p>
           <p className="row">Deposit due now ({depositPercent}%) <b>{money(deposit)}</b></p>
           <p className="row">Balance on arrival <span>{money(balance)}</span></p>
           {result.terms && <p>{pricedStay?.data?.terms ?? result.terms}</p>}
           {checkoutEnabled && <button type="button" className="checkout-primary" disabled={!canContinue}
             onClick={() => proceed(checkoutTrip())}>Continue to booking <span aria-hidden="true">→</span></button>}
           {checkoutEnabled && canContinue && <MayaPreview trip={checkoutTrip()} amount={deposit} />}
-        </div>
+        </div>}
       </aside>}
       {hasStay && !viewingStay && (checkoutEnabled && canContinue
         ? <button type="button" className="mobile-total row" onClick={() => proceed(checkoutTrip())}>Continue to booking <b>{money(total)} →</b></button>
         : <a className="mobile-total row" href="#quote">
-          {sleeps < party ? `Sleeps ${sleeps} of ${party}` : 'View stay'} <b>{money(total)}</b>
+          {sleeps < party ? `Capacity ${sleeps} of ${party}` : timed ? 'View visit' : 'View stay'} <b>{money(total)}</b>
         </a>)}
     </div>}
   </>;
@@ -326,7 +369,6 @@ function ChooseStay({ banner, roomId, proceed }: { banner: HTMLElement | null; r
         {currentRoom.photos[0] && <RoomPhoto src={currentRoom.photos[0].gallery} alt={currentRoom.listing?.captions[0] || currentRoom.name} />}
         <RoomGallery room={currentRoom} />
         <section className="room-story">
-          {currentRoom.listing?.category && <p className="room-category">{currentRoom.listing.category}</p>}
           <h2>{currentRoom.listing?.heading || 'About your stay'}</h2>
           {currentRoom.listing && <>
             <p>{currentRoom.listing.description}</p>
@@ -336,15 +378,15 @@ function ChooseStay({ banner, roomId, proceed }: { banner: HTMLElement | null; r
             </ul>}
           </>}
           <dl className="room-times">
-            <div><dt>Check-in</dt><dd>{time(currentRoom.start)}</dd></div>
-            <div><dt>Check-out</dt><dd>{time(currentRoom.end)}</dd></div>
+            <div><dt>{timed ? 'Starts' : 'Check-in'}</dt><dd>{time(currentRoom.start)}</dd></div>
+            <div><dt>{timed ? 'Ends' : 'Check-out'}</dt><dd>{time(currentRoom.end)}</dd></div>
             {currentRoom.minimum > 1 && <div><dt>Minimum stay</dt><dd>{currentRoom.minimum} nights</dd></div>}
           </dl>
         </section>
       </>}
     </div>
     <section className="room-booking">
-      <h2>Plan your stay</h2>
+      <h2>{timed ? 'Plan your visit' : 'Plan your stay'}</h2>
       {currentRoom && <p>Up to {currentRoom.sleeps} guests</p>}
       {booking}
     </section>
