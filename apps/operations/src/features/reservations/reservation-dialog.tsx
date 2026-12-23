@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@heroui/react/button';
-import { assignmentLabel, assignLines, begins, ends, freeUnits, moveBooking, suggestMove, unitName, type Choices, type Move } from './preview-data';
+import { validExpectedArrival, assignmentLabel, assignLines, begins, ends, freeUnits, moveBooking, suggestMove, unitName, type Choices, type Move } from './preview-data';
 
 import { PriceBreakdown } from './price-breakdown';
 import { ReservationGuestFields } from './reservation-guest-fields';
@@ -174,10 +174,14 @@ export function ReservationDialog({ profiles = [], policy = defaultPolicy, tempo
 
   const guest = { name: d.name.trim(), phone: d.phone.trim(), email: d.email.trim() };
   const guests = Number(guestCount);
+  const dayPackageVisit = !isWholeResort && stay?.schedule?.kind === 'day';
+  const estimate = arrivalTime ? arrivalTime.hour * 60 + arrivalTime.minute : undefined;
   function validate(index: number) {
     if (index === 0) {
       if (!stay || (!reservation && stay.arrival < propertyDate)) return timed
         ? 'Choose a valid visit date and time.' : 'Choose a check-in date and a later checkout date.';
+      if (dayPackageVisit && !validExpectedArrival(stay.schedule, estimate))
+        return 'Choose an expected arrival within the visit hours.';
       if (!Number.isSafeInteger(guests) || guests < 1) return 'Enter a whole number of guests greater than zero.';
       if (conflict) return conflict;
       if (!reservation || stay.arrival !== reservation.arrival || stay.departure !== reservation.departure)
@@ -210,13 +214,13 @@ export function ReservationDialog({ profiles = [], policy = defaultPolicy, tempo
       selection: isWholeResort ? undefined : {extras,code},
       quantities: isWholeResort ? {} : quantities,
       wholeResort: terms,
-      expectedArrivalMinutes: closed && reservation ? reservation.expectedArrivalMinutes : timed ? stay.schedule?.start : arrivalTime ? arrivalTime.hour * 60 + arrivalTime.minute : undefined,
+      expectedArrivalMinutes: closed && reservation ? reservation.expectedArrivalMinutes : timed && !dayPackageVisit ? stay.schedule?.start : estimate,
     });
   }
 
   const staySummary = stay && <>{formatDate(stay.arrival)}{stay.arrival !== stay.departure && ' – ' + formatDate(stay.departure)}
     {' · '}{guests} {guests === 1 ? 'guest' : 'guests'}<br />{scheduleLabel(stay)}
-    {!timed && arrivalTime && ' · Expected at ' + formatArrivalTime(arrivalTime.hour * 60 + arrivalTime.minute)}</>;
+    {(!timed || dayPackageVisit) && arrivalTime && ' · Expected at ' + formatArrivalTime(arrivalTime.hour * 60 + arrivalTime.minute)}</>;
   const spaces = isWholeResort ? 'Entire resort' + (terms?.holdUntil ? ' · Hold until ' + holdUntil.replace('T', ' ') + ' Manila time' : '')
     : selected.map(({ type, quantity, name }) => <p key={type.id}>{quantity} × {name}</p>);
   const labels = ['Stay', 'Spaces', 'Guest', 'Review'];
@@ -274,7 +278,7 @@ export function ReservationDialog({ profiles = [], policy = defaultPolicy, tempo
         value={dates} onChange={next => { resetAssignments(); setDates(next); setError(''); }} />}
       <div className={s.pair}>
         <Field label="Guests" type="number" min={1} value={guestCount} set={value => { setGuestCount(value); setError(''); }} />
-        {!timed && <ExpectedArrival value={arrivalTime} onChange={setArrivalTime} />}
+        {(!timed || dayPackageVisit) && <ExpectedArrival value={arrivalTime} onChange={setArrivalTime} />}
       </div>
       {stay && <p className={s.note}>{scheduleLabel(stay)}{timed ? stay.departure !== stay.arrival && ' next day'
         : ' · ' + nights(stay) + (nights(stay) === 1 ? ' night' : ' nights')} · Manila time</p>}

@@ -12,7 +12,7 @@ import { Link } from '@heroui/react/link';
 import { StaffRecordLink } from '../staff-route';
 import type { Ref } from 'react';
 import {
-  lateCancellation, refundableAmount, amountReceived, depositSummary, exceptionLabels, formatArrivalTime, formatDate, formatMoney, formatStayEvent,
+  termsText, lateCancellation, refundableAmount, amountReceived, depositSummary, exceptionLabels, formatArrivalTime, formatDate, formatMoney, formatStayEvent,
   nextStayAction, scheduleLabel, nights, remainingBalance, reservationExceptions, stayStatusLabel, type Reservation, type ReservationException, type StayAction,
 } from '../../../features/reservations/preview-data';
 import { canPerformReservationAction } from '../../../features/reservations/reservation-permissions';
@@ -163,8 +163,8 @@ function ReservationSummary({ reservation }: { reservation: Reservation }) {
           {reservation.schedule?.kind === 'overnight' && <p className={styles.detailsMuted}>{scheduleLabel(reservation)}</p>}
         </div>
         <dl className={styles.detailFields}>
-          <div><dt>Check-in</dt><dd className={styles.stayDate}><time dateTime={arrival}>{formatDate(arrival)}</time></dd></div>
-          <div><dt>Check-out</dt><dd className={styles.stayDate}><time dateTime={departure}>{formatDate(departure)}</time></dd></div>
+          <div><dt>{arrival === departure ? 'Visit date' : 'Check-in'}</dt><dd className={styles.stayDate}><time dateTime={arrival}>{formatDate(arrival)}</time></dd></div>
+          {arrival !== departure && <div><dt>Check-out</dt><dd className={styles.stayDate}><time dateTime={departure}>{formatDate(departure)}</time></dd></div>}
           {expectedArrivalMinutes !== undefined ? (
             <div className={styles.expectedArrival}><dt>Expected arrival</dt><dd>{formatArrivalTime(expectedArrivalMinutes)}</dd></div>
           ) : null}
@@ -212,6 +212,12 @@ function ReservationSummary({ reservation }: { reservation: Reservation }) {
           </div>
         </dl>
       </div>
+      {reservation.terms && reservation.requests?.length ? (
+        <div className={styles.detailsGroup}>
+          <div className={styles.detailsGroupHeader}><h3>Booking terms</h3></div>
+          <p className={styles.detailsMuted}>{termsText(reservation.terms)}</p>
+        </div>
+      ) : null}
     </Card.Content>
   );
 }
