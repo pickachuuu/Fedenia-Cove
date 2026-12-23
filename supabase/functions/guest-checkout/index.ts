@@ -1,9 +1,8 @@
 import { continuity, notice } from '../_shared/demo/continuity.ts';
 import { demoCatalog } from '../_shared/demo/commerce.ts';
 import { accessEmail, management, manage, digest } from './manage.ts';
-import { sendTestConfirmation, configuredMailbox } from '../_shared/demo/resend.ts';
+import { commitWithConfirmation, sendTestConfirmation } from '../_shared/demo/resend.ts';
 import { emailMedia } from '../_shared/demo/email-media.ts';
-import { commitWithConfirmation } from '../_shared/demo/resend.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import { timingSafeEqual } from 'node:crypto';
 import { today } from '@internationalized/date';
@@ -39,8 +38,9 @@ Deno.serve(async req => {
         ...(issue ? {p_action:'issue',p_reference:action.reference,p_email:action.email} : {p_action:'redeem',p_session:await digest(session)})});
       if (error) return unavailable();
       if (!issue) return reference ? reply({session}) : reply({error:'This link expired or was already used.'},409);
-      const mailbox=configuredMailbox(Deno.env.get('BOOKING_TEST_RECIPIENT'));
-      if (reference && mailbox) {
+      // The issue RPC returns a reference only for a matching website booking and email.
+      if (reference) {
+        const mailbox = action.email;
         const origin=Deno.env.get('DEMO_WEBSITE_ORIGIN') ?? 'http://localhost:4321';
         const message={id:crypto.randomUUID(),guestId:'access',reference,actor:'Website',at:new Date().toISOString(),
           status:'pending' as const,origin:'automatic' as const,recipient:mailbox,testRecipient:mailbox,
@@ -64,8 +64,9 @@ Deno.serve(async req => {
 
       if ('error' in change) return reply(change,409);
       if (!('changes' in change) || !change.changes) return reply(change.result);
-      const { committed } = await commitWithConfirmation(change.changes.communications[0],
-        Deno.env.get('RESEND_BOOKINGS_API_KEY'), Deno.env.get('BOOKING_TEST_RECIPIENT'),
+      const message = change.changes.communications[0];
+      const { committed } = await commitWithConfirmation(message,
+        Deno.env.get('RESEND_BOOKINGS_API_KEY'), message?.recipient,
         async () => {
           const saved = await admin.rpc('save_operations_demo',{...ids,p_version:data.version,
             p_action:action?'guest-request':'website-checkout',p_changes:change.changes});
