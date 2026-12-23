@@ -165,7 +165,7 @@ export function RoomsBoard({ canManage, availableToday }: { canManage: boolean; 
                         {unitDetails(room)}
                         <span className={list.meta}>{labels.get(categoryId(room))} · {room.occupancy} guests each</span>
                         <div className={list.line}>
-                          <div>{ratesFor(room).map(rate => (
+                          <div>{!ratesFor(room).length && 'Rate needed'}{ratesFor(room).map(rate => (
                             <div key={rate.kind} className={styles.price}>{formatMoney(rate.price)} / {rateSuffix(rate)}</div>
                           ))}</div>
                           <span className={available ? styles.free : list.meta}>
@@ -198,7 +198,7 @@ export function RoomsBoard({ canManage, availableToday }: { canManage: boolean; 
                             </Table.Cell>
                             <Table.Cell className={table.cell}>{unitDetails(room)}</Table.Cell>
                             <Table.Cell className={table.cell}>{room.occupancy}</Table.Cell>
-                            <Table.Cell className={table.cell}>{ratesFor(room).map(rate =>
+                            <Table.Cell className={table.cell}>{!ratesFor(room).length && 'Rate needed'}{ratesFor(room).map(rate =>
                               <div key={rate.kind} className={styles.price}>{formatMoney(rate.price)} / {rateSuffix(rate)}</div>)}</Table.Cell>
                             <Table.Cell className={table.cell}><span className={available ? styles.free : table.secondary}>{available === null ? 'Timed only' : available + ' / ' + room.capacity}</span></Table.Cell>
                             {canManage ? <Table.Cell className={table.cell}><Button className={styles.edit} aria-haspopup="dialog" size="sm" variant="outline"

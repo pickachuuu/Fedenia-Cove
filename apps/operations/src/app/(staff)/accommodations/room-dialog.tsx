@@ -16,7 +16,7 @@ import { Button } from '@heroui/react/button';
 import { Switch } from '@heroui/react/switch';
 import { StayTimeField } from '../../../features/reservations/stay-time-field';
 import { Choice } from '../../../features/reservations/choice';
-import { categoriesFor, categoryId, hasCustomCleaning, hasCustomHours, type ResortPolicy, clockTime, ratesFor, compactAccommodationName, defaultPolicy, formatMoney, parseDepositAmount,
+import { bookingTypes, type BookingType, categoriesFor, categoryId, hasCustomCleaning, hasCustomHours, type ResortPolicy, clockTime, ratesFor, compactAccommodationName, defaultPolicy, formatMoney, parseDepositAmount,
   rateLabels, readTime, validateRates, type AccommodationType, type Reservation, type Rate, type RateKind } from '../../../features/reservations/preview-data';
 import { validateRoom } from '../../../features/reservations/room-inventory';
 import { Field, Review, StaffDialog, useDraft, useSteps, Confirmation } from '../../../components/dialogs/dialog';
@@ -67,7 +67,7 @@ function spaceDraft(policy: ResortPolicy, room?: AccommodationType) {
   const first = categoriesFor(policy).find(item => !item.archived);
   const initial = {
     name: '', category: first?.id ?? 'new', units: '1', occupancy: '2',
-    selected: [first?.facility ? 'day' : 'overnight'] as RateKind[],
+    selected: [first && first.bookingType !== 'stay' ? 'day' : 'overnight'] as RateKind[],
     rates: { overnight: blankRate(), day: blankRate(), hourly: blankRate(), fixed: blankRate() },
     customHours: false, start: clockTime(policy.start), end: clockTime(policy.end),
     nights: '1', customCleaning: false, cleaning: String(policy.cleaning),
@@ -92,7 +92,7 @@ function spaceDraft(policy: ResortPolicy, room?: AccommodationType) {
   }
   return {
     name: compactAccommodationName(room.name), category: categoryId(room), units: String(room.capacity),
-    occupancy: String(room.occupancy), selected: plans.map(plan => plan.kind), rates, start, end,
+    occupancy: String(room.occupancy), selected: plans.length ? plans.map(plan => plan.kind) : ['day' as RateKind], rates, start, end,
     customHours: hasCustomHours(room), nights: String(room.minimumNights ?? 1),
     customCleaning: hasCustomCleaning(room), cleaning: String(room.cleaning ?? policy.cleaning),
   };
@@ -107,7 +107,7 @@ function SpaceEditor({ rooms, room, reservations, today, policy, close, save }: 
   const listing = listingFor(room);
   const { draft: d, update, form } = useDraft({
     ...listing, features: listing.features.join('\n'),
-    ...spaceDraft(policy, room), categoryName: '', facility: false,
+    ...spaceDraft(policy, room), categoryName: '', bookingType: 'stay' as BookingType,
     unitsList: (room?.physical ?? []) as { id?: string; name: string; archived?: boolean }[],
   });
   const count = Math.min(999, Math.max(0, Math.floor(+d.units || 0)));
@@ -117,9 +117,9 @@ function SpaceEditor({ rooms, room, reservations, today, policy, close, save }: 
     update({ unitsList, units: String(unitsList.filter(u => !u.archived).length) });
   }
   const categories = categoriesFor(policy).filter(item => !item.archived || (room && item.id === categoryId(room)));
-  const newCategory = { name: d.categoryName.trim().replace(/\s+/g, ' '), facility: d.facility };
+  const newCategory = { name: d.categoryName.trim().replace(/\s+/g, ' '), bookingType: d.bookingType, facility: d.bookingType === 'facility' };
   const category = categories.find(item => item.id === d.category) ?? newCategory;
-  const allowed = kinds.filter(kind => !category.facility || kind !== 'overnight');
+  const allowed = kinds.filter(kind => category.bookingType === 'stay' || kind !== 'overnight');
   const overnight = d.selected.includes('overnight');
   const cleaning = d.customCleaning ? Number(d.cleaning) : policy.cleaning;
   const start = d.customHours ? d.start : clockTime(policy.start);
@@ -132,7 +132,7 @@ function SpaceEditor({ rooms, room, reservations, today, policy, close, save }: 
     return { kind, price, hours: Number(rate.hours) };
   });
 
-  const published = !category.facility && overnight && d.published;
+  const published = !category.facility && d.published;
   const features = [...new Set(d.features.split('\n').map(value => value.trim()).filter(Boolean))];
   const values = {
     website: {
@@ -145,10 +145,10 @@ function SpaceEditor({ rooms, room, reservations, today, policy, close, save }: 
     minimumNights: overnight ? Number(d.nights) : 1,
     nightlyPrice: rates.find(rate => rate.kind === 'overnight')?.price ?? 0,
   };
-  function chooseCategory(id: string, customFacility = d.facility) {
-    const facility = id === 'new' ? customFacility : categories.find(item => item.id === id)?.facility;
-    const selection = facility ? d.selected.filter(kind => kind !== 'overnight') : d.selected;
-    update({ category: id, facility: customFacility, selected: selection.length ? selection : ['day'] });
+  function chooseCategory(id: string, customType = d.bookingType) {
+    const type = id === 'new' ? customType : categories.find(item => item.id === id)?.bookingType;
+    const selection = type !== 'stay' ? d.selected.filter(kind => kind !== 'overnight') : d.selected;
+    update({ category: id, bookingType: customType, selected: selection.length ? selection : ['day'] });
   }
   function validate(index: number) {
     if (index === 0) {
@@ -171,6 +171,7 @@ function SpaceEditor({ rooms, room, reservations, today, policy, close, save }: 
       if (rooms.some(other => other.id !== room?.id && compactAccommodationName(other.name).toLowerCase() === name)) return 'That space name already exists.';
       if (![d.units, d.occupancy].every(n => Number.isInteger(+n) && +n >= 1 && +n <= 999)) return 'Enter 1 to 999 units and guests per unit.';
     }
+    if (index === 1 && published && !overnight && !d.selected.includes('day')) return 'Add a day-use or overnight rate to publish this space.';
     if (index === 1) return validateRates(rates.map(rate => rate.kind === 'overnight'
       ? { ...rate, start: policy.start, end: policy.end } : rate), policy.cleaning);
     if (index === 2) {
@@ -194,12 +195,13 @@ function SpaceEditor({ rooms, room, reservations, today, policy, close, save }: 
         <Choice popoverClassName={s.choiceMenu} label="Category" value={d.category} set={chooseCategory} options={{ ...Object.fromEntries(categories.map(item => [item.id, item.name])), new: 'New category' }} />
         {d.category === 'new' && <>
           <Field label="Category name" value={d.categoryName} set={categoryName => update({ categoryName })} maxLength={48} />
-          <Choice label="Booking type" popoverClassName={s.choiceMenu} options={{ stay: 'Accommodation', facility: 'Facility' }}
-            value={d.facility ? 'facility' : 'stay'} set={value => chooseCategory('new', value === 'facility')} />
+          <Choice label="Booking type" popoverClassName={s.choiceMenu} options={bookingTypes}
+            value={d.bookingType} set={value => chooseCategory('new', value as BookingType)} />
         </>}
         {!room?.physical && <Field label="Number of units" type="number" min={1} max={999} value={d.units} set={units => update({ units })} />}
         <Field label="Max guests per unit" type="number" min={1} max={999} value={d.occupancy} set={occupancy => update({ occupancy })} />
       </div>
+      {category.bookingType === 'day' && <p className={s.note}>Day use only. These spaces do not count toward sleeping capacity.</p>}
       {category.facility && <p className={s.note}>Facilities use timed rates and do not count toward sleeping capacity.</p>}
       <h3>Units · {d.units} active</h3>
       {physical.map((unit, index) => <div className={s.row} key={unit.id ?? index}>
@@ -218,7 +220,7 @@ function SpaceEditor({ rooms, room, reservations, today, policy, close, save }: 
       {!category.facility && <div className={s.group}>
         <h3>Website listing</h3>
         <Toggle label="Publish on website" value={d.published} set={published => update({ published })} />
-        <p className={s.note}>An overnight rate and a description are required. Guests see the space name, category, photos and details on the accommodation and booking pages.</p>
+        <p className={s.note}>A day-use or overnight rate and a description are required. Guests see the space name, category, photos and details on the accommodation and booking pages.</p>
         <Field label="Website type" value={d.typeLabel ?? ''} maxLength={48} placeholder={category.name || 'Use space category'}
           set={typeLabel => update({ typeLabel })} />
         <TextField value={d.description} onChange={description => update({ description })}>

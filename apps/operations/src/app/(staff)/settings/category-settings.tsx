@@ -3,7 +3,7 @@ import { Dropdown } from '@heroui/react/dropdown';
 import { useState } from 'react';
 import { useStore } from 'zustand';
 import { Choice } from '../../../features/reservations/choice';
-import { categoriesFor, categoryId, type Category } from '../../../features/reservations/preview-data';
+import { bookingTypes, categoriesFor, categoryId, type Category } from '../../../features/reservations/preview-data';
 import { useReservationPreview } from '../../../features/reservations/reservation-preview';
 import { Field, StaffDialog, useDraft } from '../../../components/dialogs/dialog';
 import s from '../../../components/dialogs/dialog.module.css';
@@ -21,6 +21,7 @@ export function CategorySettings() {
   async function update(name: string, item?: Category, archived = false, type = 'stay') {
     setBusy(true);
     const error = await save({ kind: 'category', id: item?.id, name,
+      bookingType: item?.bookingType ?? (type === 'day' || type === 'facility' ? type : 'stay'),
       facility: item?.facility ?? type === 'facility', archived });
     setBusy(false);
     setProblem(error ?? '');
@@ -61,7 +62,7 @@ export function CategorySettings() {
         return <li key={item.id} className={styles.row}>
           <div>
             <strong>{item.name}</strong>
-            <p className={styles.hint}>{item.facility ? 'Facility' : 'Accommodation'}</p>
+            <p className={styles.hint}>{bookingTypes[item.bookingType]}</p>
           </div>
           <span className={styles.hint}>{item.archived ? 'Archived' : count === 1 ? '1 space' : count + ' spaces'}</span>
           <Dropdown>
@@ -101,6 +102,6 @@ export function CategoryDialog({ editing: category, categories, onClose, onSave 
     action={category ? 'Save name' : 'Create category'} form={form} close={onClose} save={() => onSave(draft.name.trim(), draft.type)}>
     <Field label="Category name" value={draft.name} set={name => update({ name })} placeholder="Garden pavilion" maxLength={48} validate={validate} />
     {!category && <Choice label="Booking type" popoverClassName={s.choiceMenu} value={draft.type} set={type => update({ type })}
-      options={{ stay: 'Accommodation', facility: 'Facility' }} />}
+      options={bookingTypes} />}
   </StaffDialog>;
 }
