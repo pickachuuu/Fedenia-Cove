@@ -66,9 +66,9 @@ function HeadingIcon({ icon }: { icon: Icon }) {
     strokeLinecap="round" strokeLinejoin="round"><path d={moduleIcons[icon]} /></svg>;
 }
 
-type HeadingProps = { icon: Icon; title: string; subtitle?: string };
+type HeadingProps = { icon: Icon; title: string; subtitle?: ReactNode };
 
-function DialogHeading({ icon, title, subtitle, steps, pending, dismiss, alert }: HeadingProps & {
+export function DialogHeading({ icon, title, subtitle, steps, pending, dismiss, alert }: HeadingProps & {
   steps?: Steps; pending?: boolean; dismiss(): void; alert?: boolean;
 }) {
   const Heading = alert ? AlertDialog.Heading : Modal.Heading;

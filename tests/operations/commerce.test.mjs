@@ -3,7 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { startFixture, signIn, base } from './ui-fixture.mjs';
-import { recordRequest, summary } from '../../supabase/functions/_shared/demo/requests.ts';
+import { defaultTerms } from '../../supabase/functions/_shared/demo/rates.ts';
+import { publicId } from '../../supabase/functions/_shared/demo/guest-catalog.ts';
+import { addDays } from '../../supabase/functions/_shared/demo/preview-data.ts';
+import { recordRequest, summary, proposedStay } from '../../supabase/functions/_shared/demo/requests.ts';
 
 test('admin manages extras, reviews requests and exports a filtered report', { timeout: 50000 }, async (t) => {
   const { state, close } = await startFixture();
@@ -46,15 +49,21 @@ test('admin manages extras, reviews requests and exports a filtered report', { t
   await overflow();
   await page.goto(base + '/reservations');
   const register = page.getByRole('tab', { name: 'Register', exact: true });
+  const panelType = name => page.getByRole('heading', { level: 2, name }).evaluate(el => {
+    const { fontSize, fontWeight, lineHeight } = getComputedStyle(el);
+    return { fontSize, fontWeight, lineHeight };
+  });
   for (const width of [1280, 375]) {
     await page.setViewportSize({ width, height: 812 });
     await register.click();
     const top = (await register.boundingBox()).y;
+    const expectedType = await panelType('Booking register');
     for (const name of ['Calendar', 'Requests (0)']) {
       const tab = page.getByRole('tab', { name, exact: true });
       await tab.click();
       await page.getByRole('tab', { name, exact: true, selected: true }).waitFor();
       assert.equal((await register.boundingBox()).y, top);
+      assert.deepEqual(await panelType(name === 'Calendar' ? /availability/i : 'Guest requests'), expectedType);
     }
   }
   await page.getByText('No guest requests yet').waitFor();
@@ -78,17 +87,26 @@ test('admin manages extras, reviews requests and exports a filtered report', { t
   state.store.setState({ reservations: reservations.map((x) => (x === r ? booking : x)) });
   await page.goto(base + '/reservations');
   await page.getByRole('tab', { name: 'Requests (1)' }).click();
-  await page.getByText('Unable to travel').waitFor();
+  await press('Review');
+  await page.getByRole('dialog', {name:'Cancellation request'}).getByText('Unable to travel').waitFor();
+  await page.keyboard.press('Escape');
   assert.equal(await page.getByRole('button', { name: 'New reservation' }).count(), 0);
   await overflow();
   await page.getByRole('tab', { name: 'Changes 0' }).click();
   await page.getByText('No matching requests').waitFor();
   await press('Clear filters');
-  await page.getByLabel(/Guest reply/).fill('Please call the front desk');
+  await press('Review');
   await press('Decline');
+  assert.ok(await page.getByRole('button', {name:'Confirm decline'}).isDisabled());
+  await page.getByLabel(/Guest reply/).fill('Please call the front desk');
+  await press('Confirm decline');
   await page.getByRole('tab', { name: 'Requests (0)' }).waitFor();
-  await page.getByText(/· Declined ·/).waitFor();
+  await page.getByRole('dialog').waitFor({state:'hidden'});
+  await press('View');
+  await page.getByRole('dialog').getByText('Declined', { exact: true }).first().waitFor();
+  await page.getByText('Please call the front desk').first().waitFor();
   assert.equal(await page.getByText(/refund|Resort Admin review required/i).count(), 0);
+  await page.keyboard.press('Escape');
   assert.equal(state.store.getState().reservations.find(item => item.reference === r.reference).status, 'confirmed');
   state.reportMode = 'error';
   await page.goto(base + '/reports');
@@ -311,4 +329,127 @@ test('activity photo uses one framed print and survives a reload, replacement an
   await save();
   assert.equal(id(),undefined);
   assert.equal(await print.count(),0);
+});
+
+test('request review separates added rooms from unchanged details and shows the price difference', async t => {
+  const { state, close } = await startFixture();
+  t.after(close);
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ ignoreHTTPSErrors: true, reducedMotion: 'reduce' });
+  page.setDefaultTimeout(6000);
+  const stay = state.store.getState().reservations.find(r =>
+    r.source === 'website' && r.arrival > state.day && r.status === 'confirmed'
+  );
+  const rooms = [
+    ['Habagat Pool Villa',1450000], ['Coral Family Loft',630000], ['Amihan Beach Cottage',550000],
+  ].map(([name,nightlyPrice],i) => ({
+    id:'room'+i, name, nightlyPrice, capacity:1, occupancy:4, website:{published:true},
+    physical:[{id:crypto.randomUUID(),name:'Unit '+i}],
+  }));
+  const slugs = ['habagat-pool-villa','coral-family-loft','amihan-beach-cottage'];
+  for (const [i,room] of rooms.entries()) {
+    const id = crypto.randomUUID();
+    room.photoIds = [id];
+    const thumbnail = new Blob([await readFile('apps/website/public/booking-concepts/'+slugs[i]+'/1-thumbnail.webp')]);
+    state.photos.set(id, {thumbnail, gallery:thumbnail});
+  }
+  const arrival = stay.arrival;
+  const departure = addDays(arrival,1);
+  const bookingBase = {...stay, arrival, departure, partySize:2, terms:defaultTerms,
+    schedule:{kind:'overnight',start:840,end:720}, total:1450000, deposit:725000,
+    units:[{type:rooms[0].id,name:rooms[0].name,nightlyPrice:1450000}],
+    deposits:[{...stay.deposits[0],amount:1450000}]};
+  const original = summary(bookingBase,1450000);
+  const input = {arrival,departure,partySize:2,selection:{},
+    quantities:Object.fromEntries(rooms.map(room=>[publicId(room.id),1]))};
+  const data = {rooms, reservations:[bookingBase],policy:state.store.getState().policy};
+  const {proposed,error} = proposedStay(data,input,state.day,bookingBase);
+  assert.equal(error,undefined);
+  const { booking } = recordRequest(bookingBase, {
+    id: crypto.randomUUID(), status: 'pending', type: 'modify',input,
+    at: new Date().toISOString(), original, proposed, reason: '',
+  }, 'Website guest');
+  state.store.setState({ rooms, reservations: [booking] });
+  await signIn(page);
+  await page.goto(base + '/reservations?view=requests');
+  const row = page.getByRole('row').filter({hasText:booking.reference});
+  await row.getByText('+₱11,800.00', {exact:true}).waitFor();
+  const dialog = page.getByRole('dialog', {name:'Change request'});
+  assert.equal(await dialog.count(), 0);
+  await row.getByText(booking.guest.name, {exact:true}).click();
+  await dialog.getByRole('columnheader', {name:'Before'}).waitFor();
+  await dialog.getByRole('columnheader', {name:'After'}).waitFor();
+  for (const [label, counts] of [
+    ['Habagat Pool Villa', ['1', '1']],
+    ['Coral Family Loft', ['0', '1']],
+    ['Amihan Beach Cottage', ['0', '1']],
+    ['Total rooms', ['1', '3']],
+  ]) {
+    const cells = dialog.getByRole('row').filter({ hasText: label }).locator('td');
+    assert.deepEqual((await cells.allTextContents()).slice(-2), counts);
+  }
+  await dialog.getByText('Habagat Pool Villa').waitFor();
+  assert.equal(await dialog.getByText('Pending',{exact:true}).count(),0);
+  assert.equal(await dialog.locator('img').count(),3);
+  await dialog.getByRole('button',{name:'View Habagat Pool Villa photos'}).click();
+  const gallery = page.getByRole('dialog',{name:'Habagat Pool Villa'});
+  await gallery.locator('img').evaluate(img=>img.decode());
+  await page.keyboard.press('Escape');
+  await gallery.waitFor({state:'hidden'});
+  const opened = page.waitForEvent('popup');
+  await dialog.getByRole('link', {name:new RegExp(booking.reference)}).click();
+  const record = await opened;
+  await record.getByRole('heading',{name:'Booking terms'}).waitFor({timeout:5000});
+  await record.close();
+  await dialog.getByText('Rooms available').waitFor();
+  await dialog.getByText('−₱14,500.00').waitFor();
+  await dialog.getByText('₱26,300.00', {exact:true}).waitFor();
+  await dialog.getByText('₱11,800.00', {exact:true}).waitFor();
+  assert.equal(await dialog.getByText(/Check-in/).count(), 0);
+  assert.equal(await dialog.getByText(/Additional deposit/).count(), 0);
+  assert.equal(await dialog.locator('[aria-expanded]').count(), 0);
+  await dialog.getByText('+₱11,800.00', { exact: true }).waitFor();
+  await dialog.getByText('Balance if approved').waitFor();
+  assert.equal(await dialog.getByLabel(/Guest reply/).count(), 0);
+  for (const [width, height] of [[1280, 720], [1000, 720], [375, 812], [320, 812]]) {
+    await page.setViewportSize({ width, height });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    for (const name of ['Approve changes', 'Decline']) {
+      const visible = await dialog.getByRole('button', {name, exact: true}).evaluate(button => {
+        const rect = button.getBoundingClientRect();
+        return rect.top >= 0 && rect.bottom <= innerHeight;
+      });
+      assert.ok(visible, name + ' should be visible without scrolling at ' + width);
+    }
+  }
+  await dialog.getByRole('button', {name:'Close',exact:true}).click();
+  // Refresh on open must catch inventory and price changes after the queue loaded.
+  const otherStay = {...bookingBase, reference:'OTHER',units:[{type:rooms[1].id,name:rooms[1].name,nightlyPrice:630000}]};
+  state.store.setState({reservations:[booking,otherStay]});
+  await row.getByRole('button', {name:'Review'}).click();
+  await dialog.getByText(/Only 0 Coral Family Loft/).waitFor();
+  assert.ok(await dialog.getByRole('button', {name:'Approve changes'}).isDisabled());
+  await page.keyboard.press('Escape');
+  state.store.setState({reservations:[booking], rooms:rooms.map((room,i)=>i===1 ? {...room,nightlyPrice:730000} : room)});
+  await row.getByRole('button', {name:'Review'}).click();
+  await dialog.getByRole('button', {name:'Send revised quote'}).waitFor();
+  await dialog.getByText('₱27,300.00', {exact:true}).waitFor();
+  assert.equal(await dialog.getByRole('button',{name:'Approve changes'}).count(),0);
+  await page.keyboard.press('Escape');
+  state.store.setState({rooms});
+  await page.getByRole('button', {name: 'Filters', exact: true}).click();
+  await page.getByRole('button', {name: 'Hide filters'}).click();
+  await row.getByRole('button', {name:'Review'}).press('Enter');
+  assert.equal(await dialog.getByText('Booking terms').count(), 0);
+  await dialog.getByRole('button', {name:'Add reply'}).click();
+  await dialog.getByLabel(/Guest reply/).fill('Please contact reception.');
+  await dialog.getByRole('button', {name:'Decline',exact:true}).click();
+  await dialog.getByRole('button', {name:'Back',exact:true}).click();
+  assert.equal(await dialog.getByLabel(/Guest reply/).inputValue(), 'Please contact reception.');
+  assert.equal(await dialog.getByRole('button', { name: 'Decline' }).isEnabled(), true);
+  assert.equal(await dialog.getByText('Request history').count(), 0);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', {name:'Keep editing'}).click();
+  assert.equal(await dialog.getByLabel(/Guest reply/).inputValue(), 'Please contact reception.');
 });
