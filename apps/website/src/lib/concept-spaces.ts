@@ -17,7 +17,7 @@ export const conceptSpaces: Space[] = sampleListings.map(({ slug, type, captions
   sleeps: capacity[slug],
   listing: { category: type, captions, description, heading, story, features },
   photos: captions.map((_, index) => {
-    const path = '/booking-concepts/' + slug + '/' + (index + 1);
+    const path = '/booking-concepts/' + slug + '/' + (slug === 'amihan-beach-cottage' ? 4 : index + 1);
     return { card: path + '-card.webp', thumbnail: path + '-thumbnail.webp', gallery: path + '-gallery.webp' };
   }),
 }));

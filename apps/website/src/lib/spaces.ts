@@ -2,7 +2,7 @@ import { bookingClosed } from './booking-access';
 import { conceptSpaces } from './concept-spaces';
 import { addDays, manilaToday, type Room, type Listing } from './booking-preview';
 
-export type Space = Pick<Room, 'id' | 'name' | 'photos' | 'sleeps'> & Partial<Pick<Room, 'minimum' | 'start' | 'end'>> & { listing: Listing };
+export type Space = Pick<Room, 'id' | 'name' | 'photos' | 'sleeps'> & Partial<Pick<Room, 'minimum' | 'start' | 'end' | 'visit'>> & { listing: Listing };
 
 const url = import.meta.env.PUBLIC_SUPABASE_URL;
 const cacheKey = 'cove:spaces:v1:' + url;
@@ -13,8 +13,8 @@ const maxAge = 5 * 60_000;
 
 // Only public display data crosses pages. Booking prices and inventory stay live.
 export function rememberSpaces(options: Room[], maintenance?: string): Space[] {
-  const spaces = options.map(({ id, name, photos, sleeps, minimum, start, end, listing }) => ({
-    id, name, photos, sleeps, minimum, start, end,
+  const spaces = options.map(({ id, name, photos, sleeps, minimum, start, end, visit, listing }) => ({
+    id, name, photos, sleeps, minimum, start, end, visit,
     listing: listing ?? { category: '', description: '', heading: '', story: '', captions: [], features: [] },
   }));
   try {
@@ -31,7 +31,15 @@ async function fetchSpaces(signal: AbortSignal) {
   const response = await fetch(url + '/functions/v1/guest-availability?' + dates,
     { headers: { apikey }, cache: 'no-store', signal });
   if (!response.ok) throw new Error('Catalog unavailable');
-  const { options, maintenance } = await response.json();
+  const { options, maintenance, modes } = await response.json();
+  if (modes?.day.some((id: string) => !modes.overnight.includes(id))) {
+    dates.set('departure', arrival);
+    const visits = await fetch(url + '/functions/v1/guest-availability?' + dates,
+      { headers: { apikey }, cache: 'no-store', signal });
+    if (!visits.ok) throw Error('Day catalog unavailable');
+    const day = await visits.json();
+    options.push(...day.options.filter((room: Room) => !modes.overnight.includes(room.id)));
+  }
   signal.throwIfAborted();
   return { spaces: rememberSpaces(options, maintenance), maintenance };
 }
@@ -122,9 +130,14 @@ export function watchSpaces(lifetime: AbortSignal, render: (spaces: Space[]) => 
   window.addEventListener('pageshow', event => { if (event.persisted) refresh(); }, { signal: lifetime });
 }
 
+export function spaceTitle(name: string, type?: string) {
+  return type && name.toLowerCase().endsWith(' ' + type.toLowerCase())
+    ? [name.slice(0, -type.length).trim(), name.slice(-type.length)]
+    : [name, ''];
+}
+
 export function setTitle(heading: HTMLElement, { name, listing }: Space) {
-  const type = listing.category;
-  const suffix = type && name.toLowerCase().endsWith(' ' + type.toLowerCase());
-  heading.querySelector('span')!.textContent = suffix ? name.slice(0, -type.length).trim() : name;
-  heading.querySelector('em')!.textContent = suffix ? name.slice(-type.length) : '';
+  const [title, category] = spaceTitle(name, listing.category);
+  heading.querySelector('span')!.textContent = title;
+  heading.querySelector('em')!.textContent = category;
 }

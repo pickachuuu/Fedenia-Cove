@@ -34,7 +34,6 @@ export function getStaticPaths() {
     <section class="overview">
       <div>
         {bookingClosed && <p>Concept preview · Final designs and amenities may change.</p>}
-        <p class="eyebrow"></p>
         <h2></h2>
         <p id="intro"></p>
         <p id="story"></p>
@@ -92,7 +91,6 @@ export function getStaticPaths() {
         el.hidden = !value;
         el.textContent = value;
       }
-      text('.eyebrow', listing.category);
       text('h2', listing.heading);
       text('#intro', listing.description);
       text('#story', listing.story);
@@ -100,10 +98,11 @@ export function getStaticPaths() {
       text('#features dd', listing.features.join(' · '));
       document.getElementById('features')!.hidden = !listing.features.length;
       if (room.start != null && room.end != null) {
+        text('#hours dt', room.visit ? 'Visit hours' : 'Check-in / Checkout');
         text('#hours dd', time(room.start) + ' / ' + time(room.end));
         document.getElementById('hours')!.hidden = false;
       }
-      if (room.minimum != null) {
+      if (room.minimum && !room.visit) {
         text('#minimum dd', room.minimum + (room.minimum === 1 ? ' night' : ' nights'));
         document.getElementById('minimum')!.hidden = false;
       }
@@ -212,8 +211,7 @@ export function getStaticPaths() {
   .caption { font: italic 400 1.45rem 'Instrument Serif', Georgia, serif; color: var(--santorini-blue); text-align: right; }
   .overview p + p { margin-top: 1em; }
   .overview { padding-bottom: clamp(4rem, 8vw, 8rem); }
-  h2 { font-size: clamp(3rem, 4.6vw, 4.75rem); }
-  .eyebrow { color: var(--santorini-blue); text-transform: uppercase; letter-spacing: 0.17em; font-size: 0.75rem; }
+  h2 { margin-top: 0; font-size: clamp(3rem, 4.6vw, 4.75rem); }
   p, dl, dd { margin: 0; }
   dl div:not([hidden]) { display: flex; gap: 1rem; justify-content: space-between; padding: 1rem 0; border-bottom: 1px solid #1256a029; font-size: 0.95rem; }
   dd { text-align: right; color: var(--santorini-blue); }
