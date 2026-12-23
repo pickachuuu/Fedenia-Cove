@@ -35,6 +35,10 @@ test('space photo claims, stale saves and cleanup are isolated', async t => {
   assert.equal(await published(id),'suite');
   await update({website:{published:true}});
   assert.equal(await published(id),'published:suite');
+  await update({category:'cottage'});
+  assert.equal(await published(id),null);
+  await update({rates:[{kind:'day'}]});
+  assert.equal(await published(id),'published:suite');
   await update({website:{published:false}});
   assert.equal(await published(id),null);
   for (const role of ['anon','authenticated','service_role']) {
@@ -83,4 +87,18 @@ test('activity images are claimed by the uploader, remain private and retire on 
   assert.equal(await save(3,undefined,other),true);
   assert.equal(await photo('read',next),null);
   assert.equal(await scalar("has_function_privilege('authenticated','public.save_demo_activity_photos(uuid,uuid,bigint,text,jsonb)','execute')"),false);
+});
+
+test('read-only relocation preview finds active overnight cottages and excludes visits and cancellations', async t => {
+  const {readFile} = await import('node:fs/promises');
+  const {pool} = await cluster(t);
+  const property = (await pool.query('select id from properties limit 1')).rows[0].id;
+  const room = { id:'one',name:'Open',category:'cottage',nightlyPrice:500000,capacity:1,occupancy:2 };
+  const guestId = crypto.randomUUID();
+  const stay = { guestId, reference:'legacy',arrival:'2090-01-10',departure:'2090-01-11',units:[{type:room.id}],status:'confirmed' };
+  const reservations = [stay,{...stay,reference:'day',departure:stay.arrival},{...stay,reference:'void',status:'cancelled'}];
+  await pool.query("select save_operations_demo($1,$2,0,'seed',$3)",[property,crypto.randomUUID(),{rooms:[room],reservations,guests:[{id:guestId,name:'Sample'}]}]);
+  const query = await readFile('scripts/preview-cottage-relocations.sql','utf8');
+  const result = await pool.query(query.replace(":'property_id'",'$1'),[property]);
+  assert.deepEqual(result.rows.map(row=>row.reference),['legacy']);
 });
