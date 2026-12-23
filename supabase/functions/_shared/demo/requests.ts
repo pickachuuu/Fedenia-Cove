@@ -1,3 +1,4 @@
+import { isActivity, unavailablePromotion } from './commerce.ts';
 import {
   amountReceived,
   begins,
@@ -5,6 +6,8 @@ import {
   lateCancellation,
   quoteStay,
   ratesFor,
+  matchesRate,
+  reservationStayChanged,
   assignLines,
   termsText,
   formatMoney,
@@ -22,6 +25,7 @@ import { reservationNotification } from './reservation-notifications.ts';
 
 export type BookingState = { rooms: AccommodationType[]; policy?: ResortPolicy; reservations: Reservation[] };
 export type Proposal = {
+  visit?: { kind: 'day' | 'fixed' | 'hourly'; start: number; end: number };
   arrival: string;
   departure: string;
   partySize: number;
@@ -79,7 +83,7 @@ export function summary(r: Priced, paid: number) {
     rooms,
     start: r.schedule?.start,
     end: r.schedule?.end,
-    terms: r.terms && termsText(r.terms),
+    terms: r.terms && termsText(r.terms, false, r.arrival === r.departure),
     version: r.terms?.version,
     cutoffHours: r.terms?.cutoffHours,
     total: r.total,
@@ -122,12 +126,26 @@ export function proposedStay(
   | {
       draft: Pick<ReservationDraft, 'arrival' | 'departure' | 'schedule' | 'quantities' | 'partySize' | 'selection'>;
       proposed: Summary;
+      quote: Priced;
     } {
   const { arrival, departure, partySize, selection } = input;
+  if (original && (selection.code ?? '') !== (original.selection?.code ?? ''))
+    return { error: 'Promotion codes cannot be changed after booking.' };
   const quantities: Record<string, number> = {};
-  let schedule: Reservation['schedule'];
+  const timed = arrival === departure;
+  const visit = input.visit ?? (timed ? original?.schedule : undefined);
+  if (visit && visit.kind !== 'day' && (!original || original.schedule?.kind !== visit.kind))
+    return { error: 'Choose a published day visit.' };
+  if (original && (original.arrival === original.departure) !== timed)
+    return { error: 'Keep the original booking type.' };
+  if (timed !== !!visit || visit?.kind === 'overnight') return { error: 'Choose a valid visit time.' };
+  let schedule: Reservation['schedule'] = visit;
   for (const [slug, count] of Object.entries(input.quantities)) {
     const room = state.rooms.find((r) => listedId(r) === slug && r.physical && !r.facility);
+    if (room && visit) {
+      quantities[room.id] = count;
+      continue;
+    }
     const rate = room && ratesFor(room).find((v) => v.kind === 'overnight');
     if (
       !room ||
@@ -138,30 +156,40 @@ export function proposedStay(
     schedule = { kind: 'overnight', start: rate.start, end: rate.end };
     quantities[room.id] = count;
   }
+  // Older bookings may occupy only part of a published package. Keep them intact
+  // until a date or space change is explicitly quoted and approved.
+  if (original?.schedule?.kind === 'day' && !input.visit &&
+      reservationStayChanged(original, { arrival, departure, schedule }, quantities)) {
+    let published: Reservation['schedule'];
+    for (const id of Object.keys(quantities)) {
+      const room = state.rooms.find(room => room.id === id);
+      const rate = room && ratesFor(room).find(rate => rate.kind === 'day');
+      if (rate?.kind !== 'day' || (published && (published.start !== rate.start || published.end !== rate.end)))
+        return { error: 'Choose spaces with matching visit hours.' };
+      published = { kind: 'day', start: rate.start, end: rate.end };
+    }
+    schedule = published;
+  }
   const stay = { arrival, departure, schedule };
-  if (!schedule || arrival < today || departure <= arrival || (original && begins(stay) <= localMinute()))
+  if (!schedule || arrival < today || departure < arrival || ((original || timed) && begins(stay) <= localMinute()))
     return { error: 'Choose a valid upcoming stay.' };
   const bookings = state.reservations.filter(
     (r) => !(r.status === 'pending' && r.holdUntil && Date.parse(r.holdUntil) <= Date.now())
   );
-  const quote = quoteStay(
-    stay,
-    partySize,
-    quantities,
-    bookings,
-    original,
-    undefined,
-    state.rooms,
-    state.policy,
-    today,
-    selection
-  );
+  const price = (items: Selection) =>
+    quoteStay(stay, partySize, quantities, bookings, original, undefined, state.rooms, state.policy, today, items);
+  let quote = price(selection);
+  // A stay change can invalidate the booked discount. Show that loss before the guest submits.
+  if (original && selection.code && 'error' in quote && quote.error === unavailablePromotion)
+    quote = price({ ...selection, code: '' });
   if ('error' in quote) return quote;
   const units = assignLines(quote.units, stay, state.rooms, bookings, original, {}, false);
   if (typeof units === 'string') return { error: units };
+  const priced = { ...stay, ...quote, partySize, units };
   return {
-    draft: { ...stay, quantities, partySize, selection },
-    proposed: summary({ ...stay, ...quote, partySize }, original ? amountReceived(original) : 0),
+    quote: priced,
+    draft: { ...stay, quantities, partySize, selection: quote.selection },
+    proposed: summary(priced, original ? amountReceived(original) : 0),
   };
 }
 
@@ -172,11 +200,13 @@ export function publicBooking(r: Reservation, state: BookingState) {
     reference: r.reference,
     status: r.status,
     editable: eligible(r),
+    expectedArrivalMinutes: r.expectedArrivalMinutes,
     late: !r.terms || lateCancellation(r),
     requests: r.requests?.map(({ reviewedBy: _, input: __, history: ___, ...rest }) => rest) ?? [],
     spaces: state.rooms.flatMap((room) => {
       const id = listedId(room);
-      return id && room.physical && !room.facility && ratesFor(room).some((v) => v.kind === 'overnight')
+      return id && room.physical && !room.facility && ratesFor(room).some(rate => matchesRate(rate, r) ||
+        (rate.kind === 'day' && r.schedule?.kind === 'day' && rate.start <= r.schedule.start && rate.end >= r.schedule.end))
         ? [{ id, name: room.name, capacity: room.capacity, sleeps: room.occupancy }]
         : [];
     }),
@@ -187,7 +217,7 @@ export function publicAddons(policy: ResortPolicy | undefined, rooms: Accommodat
   const listed = new Map(rooms.map(room => [room.id, listedId(room)]));
   return (
     policy?.catalog?.addons
-      .filter((a) => a.enabled)
+      .filter((a) => a.enabled && !isActivity(a))
       .map(({ photoId: _privatePhoto, ...a }) => ({ ...a, rooms: a.rooms.map((id) => listed.get(id) ?? 'unlisted') })) ?? []
   );
 }
@@ -253,26 +283,12 @@ export function reviewRequest(state: WorkspaceState, change: Extract<DemoChange,
     decision.status = 'approved';
   } else {
     const result = proposedStay(state, q.input!, state.startDate, r);
-    if ('error' in result) {
-      if (q.input?.selection.code && result.error?.includes('promotion')) {
-        const input = { ...q.input, selection: { ...q.input.selection, code: '' } };
-        const revised = proposedStay(state, input, state.startDate, r);
-        if ('error' in revised) return { error: revised.error };
-        return {
-          decision: {
-            ...decision,
-            input,
-            status: 'reconfirm' as const,
-            proposed: revised.proposed,
-            response: 'The promotion no longer applies. Review the new total. ' + change.reason,
-          },
-        };
-      }
-      return { error: result.error };
-    }
+    if ('error' in result) return { error: result.error };
     if (!sameQuote(result.proposed, q.proposed)) {
       decision.status = 'reconfirm';
       decision.proposed = result.proposed;
+      if (q.proposed?.selection?.code && !result.proposed.selection?.code)
+        decision.response = 'The promotion no longer applies. Review the new total. ' + change.reason;
     } else {
       const error = state.updateReservation(r.reference, {
         ...result.draft,
