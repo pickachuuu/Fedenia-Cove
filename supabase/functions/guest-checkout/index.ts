@@ -1,6 +1,6 @@
 import { continuity, notice } from '../_shared/demo/continuity.ts';
 import { demoCatalog } from '../_shared/demo/commerce.ts';
-import { management, manage, digest } from './manage.ts';
+import { accessEmail, management, manage, digest } from './manage.ts';
 import { sendTestConfirmation, configuredMailbox } from '../_shared/demo/resend.ts';
 import { emailMedia } from '../_shared/demo/email-media.ts';
 import { commitWithConfirmation } from '../_shared/demo/resend.ts';
@@ -44,7 +44,7 @@ Deno.serve(async req => {
         const origin=Deno.env.get('DEMO_WEBSITE_ORIGIN') ?? 'http://localhost:4321';
         const message={id:crypto.randomUUID(),guestId:'access',reference,actor:'Website',at:new Date().toISOString(),
           status:'pending' as const,origin:'automatic' as const,recipient:mailbox,testRecipient:mailbox,
-          subject:'Manage your booking',body:'Open your reservation within 15 minutes. This link works once.\n\n'+new URL('/manage-booking/#'+token,origin).href};
+          ...accessEmail(reference, origin, token)};
         const delivery=sendTestConfirmation(message,Deno.env.get('RESEND_BOOKINGS_API_KEY'),mailbox);
         const runtime=(globalThis as {EdgeRuntime?:{waitUntil(p:Promise<unknown>):void}}).EdgeRuntime;
         if (runtime) runtime.waitUntil(delivery);

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cluster } from './cluster.mjs';
-import { digest } from '../../supabase/functions/guest-checkout/manage.ts';
+import { accessEmail, digest } from '../../supabase/functions/guest-checkout/manage.ts';
 import { sendTestConfirmation } from '../../supabase/functions/_shared/demo/resend.ts';
 
 test('single-use links and guest sessions expire, respect booking source and require service access',async t=>{
@@ -39,9 +39,10 @@ test('single-use links and guest sessions expire, respect booking source and req
 });
 
 test('the single-use URL is clickable in HTML and sent only to the configured test inbox',async()=>{
-  const url='http://localhost:4321/manage-booking/#'+crypto.randomUUID();
+  const token=crypto.randomUUID();
+  const url='http://localhost:4321/manage-booking/#'+token;
   const mailbox='demo@example.test';
-  const message={id:crypto.randomUUID(),testRecipient:mailbox,recipient:'private@example.test',status:'pending',subject:'Manage booking',body:'Open once.\n\n'+url};
+  const message={id:crypto.randomUUID(),testRecipient:mailbox,recipient:'private@example.test',status:'pending',...accessEmail('FC-1234','http://localhost:4321',token)};
   let payload;
   await sendTestConfirmation(message,'mock',mailbox,async(_,init)=>{
     payload=JSON.parse(init.body);
@@ -50,4 +51,6 @@ test('the single-use URL is clickable in HTML and sent only to the configured te
   assert.deepEqual(payload.to,[mailbox]);
   assert.ok(payload.html.includes('href="'+url+'"'));
   assert.ok(payload.text.includes(url));
+  assert.match(payload.subject, /Manage your booking · FC-1234/);
+  for (const body of [payload.html, payload.text]) assert.match(body, /Booking reference: FC-1234/);
 });

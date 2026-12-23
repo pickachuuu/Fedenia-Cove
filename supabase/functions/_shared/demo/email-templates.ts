@@ -6,12 +6,13 @@ import { accommodationGroups, type AccommodationType, accommodationSummary, addD
 
 export const scheduleKinds = ['pending', 'reminder', 'expired', 'upcoming', 'arrival', 'thanks', 'review'] as const;
 export type ScheduledKind = typeof scheduleKinds[number];
-export const templateKinds = ['confirmation', 'update', 'cancellation', ...scheduleKinds, 'payment', 'paymentFailed', 'refund'] as const;
+export const templateKinds = ['confirmation', 'update', 'cancellation', 'access', ...scheduleKinds, 'payment', 'paymentFailed', 'refund'] as const;
 export type TemplateKind = typeof templateKinds[number];
 export const templates: Record<TemplateKind, [string, string]> = {
   confirmation: ['Booking confirmation', 'When a reservation is confirmed'],
   update: ['Booking update', 'When a confirmed stay changes'],
   cancellation: ['Booking cancellation', 'When a reservation is cancelled'],
+  access: ['Manage your booking', 'When a guest requests a private link · Sample links are inactive'],
   pending: ['Reservation pending', 'After a new booking awaiting a deposit'],
   reminder: ['Payment reminder', 'Within 24 hours of a hold deadline'],
   expired: ['Reservation expired', 'When an unpaid hold expires'],
@@ -50,7 +51,7 @@ export function dueEmails(b: Reservation, now: number): ScheduledKind[] {
   return [];
 }
 
-type AdditionalKind = Exclude<TemplateKind, 'confirmation' | 'update' | 'cancellation'>;
+type AdditionalKind = Exclude<TemplateKind, 'confirmation' | 'update' | 'cancellation' | 'access'>;
 function content(kind: AdditionalKind, b: Reservation) {
   const deadline = b.holdUntil ? 'Hold deadline: ' + formatStayEvent(b.holdUntil) : '';
   const due = 'Deposit remaining: ' + formatMoney(depositSummary(b).due ?? 0);
@@ -97,10 +98,28 @@ export function scheduledMessage(kind: ScheduledKind, b: Reservation, now: numbe
   };
 }
 
+export function accessContent(reference: string, link?: string) {
+  return {
+    kind: 'access' as const,
+    subject: templates.access[0] + ' · ' + reference,
+    body: [
+      'Booking reference: ' + reference,
+      'Use this private link to view your reservation or request a change.',
+      link ?? 'This sample link is inactive.',
+      'Single use · Valid for 15 minutes',
+      'Please keep this link private. If you didn’t request it, you can ignore this email.',
+    ].join('\n\n'),
+  };
+}
+
 // Use only fictional fixtures. No guest input or payment identifiers from the browser.
 export function sampleEmail(kind: TemplateKind, day: string, id: string, rooms: AccommodationType[] = []): Communication {
   const offset = kind === 'upcoming' ? 2 : kind === 'arrival' ? 1 : kind === 'thanks' || kind === 'review' ? -4 : 7;
   const b = { ...sampleReservations(addDays(day, offset))[0], guestId: 'sample' };
+  if (kind === 'access') {
+    return { id, guestId: b.guestId, reference: b.reference, actor: 'Template test', origin: 'manual',
+      at: new Date().toISOString(), status: 'simulated', recipient: b.guest.email, ...accessContent(b.reference) };
+  }
   // Keep the fictional guest and use published overnight rates for the illustrated example.
   const published = rooms.filter(room => emailCover(room)).sort((a,b) => a.id.localeCompare(b.id));
   if (published.length) {

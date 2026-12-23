@@ -16,7 +16,7 @@ const stay = { ...sample, guestId: 'profile', emailScheduleStartedAt: created };
 const pending = { ...stay, status: 'pending', deposits: [], holdUntil: '2027-05-03T15:00:00+08:00' };
 
 test('all gallery samples are fictional and render matching email headings and header images', () => {
-  assert.equal(templateKinds.length, 13);
+  assert.equal(templateKinds.length, 14);
   for (const kind of templateKinds) {
     const id = crypto.randomUUID();
     const message = sampleEmail(kind, day, id);
@@ -106,10 +106,14 @@ const spaces = [...guestCatalog.keys()].slice(0, 2).map((id, index) => ({
 const [villa, cottage] = spaces;
 const chosen = { ...stay, units: [cottage, villa, cottage].map(room => ({type:room.id, name:room.name})) };
 
-test('all templates preview published room covers with quantities and escaped names', () => {
+test('stay templates preview published room covers with quantities and escaped names', () => {
   for (const kind of templateKinds) {
     const message = sampleEmail(kind, day, crypto.randomUUID(), spaces);
     const covers = emailCovers(message, spaces);
+    if (kind === 'access') {
+      assert.deepEqual(covers, []);
+      continue;
+    }
     assert.equal(covers.length, 2);
     const html = bookingEmailHtml(message, 'preview', covers.map(id => 'data:image/webp;base64,' + id));
     assert.equal(html.match(/data:image\/webp/g)?.length, 2);
@@ -140,4 +144,34 @@ test('email attaches only selected covers, once per room type, tolerating a fail
   assert.match(body.html, /cid:room-0[^]*Beach Cottage[^]*× 2[^]*Villa &amp; Spa/);
   assert.doesNotMatch(body.html, /cid:room-1|https:|storage\/v1/);
   assert.deepEqual(body.attachments.filter(a=>a.content_id.startsWith('room-')).map(a=>a.content), ['AQID']);
+});
+
+test('private access previews and test sends contain no usable token or guest details', () => {
+  const sample = sampleEmail('access', day, crypto.randomUUID(), spaces);
+  assert.doesNotMatch(sample.body, /https?:|Alex Cruz|Villa/);
+  for (const mode of ['preview', 'email']) {
+    const html = bookingEmailHtml(sample, mode);
+    assert.match(html, /Private access/);
+    assert.match(html, /Open my booking/);
+    assert.match(html, /15 minutes/);
+    assert.match(html, /sample link is inactive/);
+    assert.doesNotMatch(html, /href=|Your stay|Payment summary/);
+  }
+});
+
+test('legacy private links remain clickable in mail and never expose a token in preview', () => {
+  const link = 'https://example.test/manage-booking/#' + crypto.randomUUID();
+  const message = { subject: 'Manage your booking · FC-12', body: 'Booking reference: FC-12\n\nOpen within 15 minutes.\n\n' + link };
+  assert.ok(bookingEmailHtml(message).includes('href="' + link + '"'));
+  assert.ok(!bookingEmailHtml(message, 'preview').includes(link));
+});
+
+test('the original two-paragraph access email uses a filled button with no invented reference', () => {
+  const link = 'https://example.test/manage-booking/#' + crypto.randomUUID();
+  const message = { subject: 'Manage your booking', body: 'Open your reservation within 15 minutes. This link works once.\n\n' + link };
+  const html = bookingEmailHtml(message);
+  assert.ok(html.includes('href="' + link + '"'));
+  assert.match(html, /bgcolor="#1256a0"[^>]*><a [^>]*text-decoration:none/);
+  assert.doesNotMatch(html, /Booking reference|undefined/);
+  assert.ok(!bookingEmailHtml(message, 'preview').includes(link));
 });

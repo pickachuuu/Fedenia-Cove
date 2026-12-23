@@ -53,6 +53,44 @@ function detailRow(label: string, value: string, emphasis = false) {
     <td align="right" style="${style};font-variant-numeric:tabular-nums">${formatted}</td></tr>`;
 }
 
+function ticket(title: string, reference: string, illustration: string, content: string) {
+  return `<div style="overflow-wrap:anywhere;margin:22px 0 24px;border:1px solid #e3edf5;border-radius:16px 16px 0 0;background:white;box-shadow:0 8px 24px rgba(16,56,95,.10)">
+    ${table}<tr>
+      <td bgcolor="#1256a0" style="border-radius:15px 0 0 0;padding:14px 0 14px 16px;color:white">
+        <h2 style="margin:0 0 4px;font:normal 26px/1.15 Georgia,serif">${escapeHtml(title)}</h2>
+        ${reference ? `<strong style="font-size:14px;overflow-wrap:anywhere">${escapeHtml(reference)}</strong>` : ''}
+      </td>
+      <td bgcolor="#1256a0" width="44%" valign="bottom" align="right" style="border-radius:0 15px 0 0">
+        <img src="${illustration}" alt="" width="186" style="display:block;width:100%;max-width:186px;height:auto">
+      </td>
+    </tr></table>${content}</div>`;
+}
+
+function actionButton(label: string, url?: string) {
+  // Keep a filled button even in clients that strip background styles from links.
+  const style = 'display:block;border:12px solid #1256a0;border-left-width:24px;border-right-width:24px;border-radius:28px;background-color:#1256a0;color:#ffffff!important;font:bold 16px/22px Arial,sans-serif;text-decoration:none!important';
+  const action = url ? `<a href="${escapeHtml(url)}" style="${style}"><span style="color:#ffffff;text-decoration:none">${label}</span></a>`
+    : `<span style="${style}">${label}</span>`;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+    <tr><td align="center" style="padding:18px 0 22px">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
+        <tr><td align="center" bgcolor="#1256a0" style="border-radius:28px;mso-padding-alt:12px 24px">${action}</td></tr>
+      </table>
+    </td></tr></table>`;
+}
+
+const privateLink = /^https?:\/\/[^/\s]+\/manage-booking\/#[-a-f0-9]+$/;
+
+function accessTicket([reference, instructions, link, expiry]: string[], illustration: string, mode: 'email' | 'preview') {
+  const live = mode === 'email' && privateLink.test(link);
+  return ticket('Private access', reference, illustration, `
+    <div style="padding:20px 16px 0;text-align:center">${escapeHtml(instructions)}</div>
+    ${actionButton('Open my booking', live ? link : undefined)}
+    <div style="background:#edf5fc;border-top:1px dashed #98b6d2;padding:12px 16px;text-align:center;${muted}">
+      ${escapeHtml(expiry || 'Single use · Valid for 15 minutes')}${live ? '' : '<br>This sample link is inactive.'}
+    </div>`);
+}
+
 // Both saved formats have a reference, accommodations and two scheduled times.
 // Unknown snapshots fall back to the complete escaped text below.
 function staySummary(text: string, illustration: string, covers: (string | undefined)[], payment?: string) {
@@ -81,17 +119,7 @@ function staySummary(text: string, illustration: string, covers: (string | undef
     const at = line.indexOf(': ');
     return detailRow(line.slice(0, at), line.slice(at + 2));
   }).join('');
-  return `<div style="margin:22px 0 24px;border:1px solid #e3edf5;border-radius:16px 16px 0 0;background:white;box-shadow:0 8px 24px rgba(16,56,95,.10)">
-    ${table}<tr>
-      <td bgcolor="#1256a0" style="border-radius:15px 0 0 0;padding:14px 0 14px 16px;color:white">
-        <h2 style="margin:0 0 4px;font:normal 26px/1.15 Georgia,serif">Your stay</h2>
-        <span style="font-size:13px">Booking reference</span><br>
-        <strong style="font-size:14px">${escapeHtml(reference.slice(prefix.length))}</strong>
-      </td>
-      <td bgcolor="#1256a0" width="44%" valign="bottom" align="right" style="border-radius:0 15px 0 0">
-        <img src="${illustration}" alt="" width="186" style="display:block;width:100%;max-width:186px;height:auto">
-      </td>
-    </tr></table>
+  return ticket('Your stay', reference, illustration, `
     <div style="padding:16px">
       ${table}<tr>${dateCell(original ? 'Original arrival' : 'Check-in', dates[0])}${nightStamp(dates)}${dateCell(original ? 'Original departure' : 'Check-out', dates[1], true)}</tr></table>
       <div style="border-top:${rule};margin-top:14px;padding-top:14px">
@@ -100,8 +128,7 @@ function staySummary(text: string, illustration: string, covers: (string | undef
         ${table}${unitRows}</table>
       </div>
     </div>
-    ${fields ? slip(fields) : ''}${payment ?? ''}
-  </div>`;
+    ${fields ? slip(fields) : ''}${payment ?? ''}`);
 }
 
 function slip(rows: string) {
@@ -123,13 +150,18 @@ export function bookingEmailHtml(message: Content, mode: 'email' | 'preview' = '
   const src = mode === 'preview' ? 'data:image/jpeg;base64,' + header.jpeg : 'cid:' + bookingHeader.content_id;
   const illustration = mode === 'preview' ? 'data:image/png;base64,' + cove.png : 'cid:' + bookingCove.content_id;
   const blocks = message.body.split('\n\n');
+  if (blocks.length === 2 && privateLink.test(blocks[1])) blocks.unshift('');
   const payment = blocks[3] && paymentSummary(blocks[3]);
   const stay = blocks[2] && staySummary(blocks[2], illustration, covers, payment);
+  // Older private links predate the dedicated template kind.
+  const access = message.kind === 'access' || privateLink.test(blocks[2]);
   const paragraphs = blocks.map((text, index) => {
+    if (access && blocks.length >= 3) {
+      if (index === 0) return accessTicket(blocks, illustration, mode);
+      if (index < (message.kind === 'access' ? 4 : 3)) return '';
+    }
     if (index === 2 && stay) return stay;
     if (index === 3 && payment) return stay ? '' : payment;
-    if (/^https?:\/\/[^\s]+\/manage-booking\/#[-a-f0-9]+$/.test(text))
-      return '<p><a href="'+escapeHtml(text)+'">Open my booking</a></p>';
     const rows = escapeHtml(text).replace(/\n/g, '<br>');
     return '<p style="margin:0 0 16px;overflow-wrap:anywhere">' + rows + '</p>';
   }).join('');

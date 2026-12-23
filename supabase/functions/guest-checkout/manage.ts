@@ -1,3 +1,4 @@
+import { accessContent } from '../_shared/demo/email-templates.ts';
 import { z } from 'zod';
 import { amountReceived, readDate } from '../_shared/demo/preview-data.ts';
 import {
@@ -42,6 +43,11 @@ export const management = z.discriminatedUnion('action', [
   }),
   z.object({ action: z.enum(['withdraw', 'accept']), token, id: z.uuid(), quote: z.unknown().optional() }),
 ]);
+
+export function accessEmail(reference: string, origin: string, token: string) {
+  const link = new URL('/manage-booking/#' + token, origin);
+  return accessContent(reference, link.href);
+}
 
 export async function digest(value: string) {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))), (n) =>
