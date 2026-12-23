@@ -1,7 +1,8 @@
 import type { Summary } from '../../../../supabase/functions/_shared/demo/requests';
 import MayaPreview from './MayaPreview';
 import { useEffect, useRef, useState } from 'react';
-import { money } from '../lib/room-details';
+import { ExpectedArrival } from './DayVisit';
+import { money, time } from '../lib/room-details';
 import type { Search, NightPrice } from '../lib/booking-preview';
 import StaySummary from './StaySummary';
 
@@ -34,6 +35,7 @@ function remember(value: Session | null) {
 export default function Checkout({trip,close}: {trip:Trip;close():void}) {
   const [previous] = useState(session);
   const [token] = useState(() => previous?.token ?? crypto.randomUUID());
+  const [expectedArrivalMinutes, setArrival] = useState<number>();
   const [guest,setGuest] = useState({name:'',email:'',phone:''});
   const [plan,setPlan] = useState<Plan>(previous?.plan ?? (trip.deposit === trip.total ? 'full' : 'deposit'));
   const [step,setStep] = useState<'details'|'review'|'payment'|'receipt'|'ended'|'recover'>(previous ? 'recover' : 'details');
@@ -66,7 +68,7 @@ export default function Checkout({trip,close}: {trip:Trip;close():void}) {
     setPending(true);
     setError('');
     const body = action === 'hold' ? {
-      action,token,guest,selection:trip.selection,version:trip.version,accepted:true,arrival:trip.arrival,departure:trip.departure,partySize:Number(trip.guests),
+      action,token,guest,expectedArrivalMinutes,visit:trip.visit,selection:trip.selection,version:trip.version,accepted:true,arrival:trip.arrival,departure:trip.departure,partySize:Number(trip.guests),
       total:trip.total,deposit:trip.deposit,
       lines:trip.lines.map(({id,nightly,start,end,quantity}) => ({id,nightly,start,end,quantity})),
     } : action === 'pay' ? { action,token,amount,currency:'PHP',plan,outcome } : {action,token};
@@ -115,7 +117,7 @@ export default function Checkout({trip,close}: {trip:Trip;close():void}) {
     if (step === 'payment' && seconds === 0 && !pending && receipt?.holdUntil && Date.now() >= Date.parse(receipt.holdUntil)) void send('status');
   },[step,seconds,pending,error]);
 
-  const labels = {details:'Guest details',review:'Review your stay',payment:'Demo payment',
+  const labels = {details:'Guest details',review:trip.visit ? 'Review your visit' : 'Review your stay',payment:'Demo payment',
     receipt:'Demo booking confirmed',ended:'Booking hold ended',recover:'Check booking status'};
   return <div className="layout checkout" data-step={step}>
     <section>
@@ -134,6 +136,7 @@ export default function Checkout({trip,close}: {trip:Trip;close():void}) {
           onChange={e=>setGuest({...guest,email:e.target.value})} /></label>
         <label>Phone number<input required type="tel" maxLength={24} placeholder="0900 000 0000"
           value={guest.phone} onChange={e=>setGuest({...guest,phone:e.target.value})} /></label>
+        {trip.visit && <ExpectedArrival {...trip.visit} value={expectedArrivalMinutes} change={setArrival} />}
         <fieldset>
           <legend>How much would you like to pay?</legend>
           {(['deposit','full'] as const).filter(option => option === 'full' || trip.deposit < trip.total).map(option => <label className="payment-option" key={option}>
@@ -146,8 +149,9 @@ export default function Checkout({trip,close}: {trip:Trip;close():void}) {
       </form>}
       {step === 'review' && <form onSubmit={event=>{event.preventDefault(); void send('hold');}}>
         <div className="checkout-contact"><strong>{guest.name}</strong><p>{guest.email} · {guest.phone}</p></div>
-        <p>Continue to hold your rooms for 10 minutes. {plan==='deposit' ? 'The remaining balance is due on arrival.' : 'You selected payment in full.'}</p>
-        <p>Demo emails go only to the resort’s test inbox. This does not reserve an actual stay. {trip.terms}</p>
+        {expectedArrivalMinutes !== undefined && <p>Expected arrival · {time(expectedArrivalMinutes)}</p>}
+        <p>Continue to hold your {trip.visit ? 'visit' : 'rooms'} for 10 minutes. {plan==='deposit' ? 'The remaining balance is due on arrival.' : 'You selected payment in full.'}</p>
+        <p>We’ll send a test confirmation to the email above. This does not reserve an actual stay. {trip.terms}</p>
         <label className="accept"><input type="checkbox" required /> I understand and agree to these demo terms.</label>
         <button className="checkout-primary" disabled={pending}>{pending?'Checking availability…':'Continue to payment →'}</button>
         {!pending && <MayaPreview trip={trip} amount={amount} />}
@@ -165,7 +169,7 @@ export default function Checkout({trip,close}: {trip:Trip;close():void}) {
         {pending?'Checking…':'Check booking status'}</button>}
       {finished && <>
         <p>Booking reference <strong>{receipt?.reference}</strong></p>
-        <p>Your simulated payment of {money(due)} was recorded. No money was charged. Demo emails go only to the resort’s test inbox.</p>
+        <p>Your simulated payment of {money(due)} was recorded. No money was charged. Check your booking email for the test confirmation.</p>
         <a href="/manage-booking/" className="checkout-back">Manage Booking</a>
         <button className="checkout-primary" onClick={leave}>Plan another stay</button>
       </>}
