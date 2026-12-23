@@ -1,3 +1,4 @@
+import { validExpectedArrival } from './rates.ts';
 import { demoCatalog, retainRedemption, sameSelection, type Selection } from './commerce.ts';
 import { assignLines, checkInProblem, migrateInventory, type Choices, type Move } from './physical.ts';
 import { makeConfirmation, type Communication } from './communications.ts';
@@ -39,7 +40,7 @@ export type WorkspaceState = {
   cancelReservation(reference: string): string | undefined;
 };
 
-const validArrivalTime = (minutes?: number) => minutes === undefined || (Number.isInteger(minutes) && minutes >= 0 && minutes < 24 * 60);
+
 
 export function createWorkspace(startDate: string, actor: string, preview: boolean) {
   return createStore<WorkspaceState>()((set, get) => {
@@ -219,7 +220,7 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
         expireHolds();
         const { reservations } = get();
         if (!guest.name) return { error: 'Enter the lead guest’s name.' };
-        if (!validArrivalTime(expectedArrivalMinutes)) return { error: 'Enter a valid expected arrival time.' };
+        if (!validExpectedArrival(schedule, expectedArrivalMinutes)) return { error: 'Enter a valid expected arrival time.' };
         const quote = quoteStay({ arrival, departure, schedule }, partySize, quantities, reservations, undefined, wholeResort, get().rooms, get().policy, startDate, selection);
         if ('error' in quote) return { error: quote.error };
 
@@ -250,7 +251,7 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
         const reservation = reservations.find((item) => item.reference === reference);
         if (!reservation) return 'This reservation is no longer available.';
         if (!guest.name) return 'Enter the lead guest’s name.';
-        if (!validArrivalTime(expectedArrivalMinutes)) return 'Enter a valid expected arrival time.';
+        if (!validExpectedArrival(schedule, expectedArrivalMinutes)) return 'Enter a valid expected arrival time.';
 
         const stayChanged = (draft.selection !== undefined && !sameSelection(draft.selection, reservation.selection)) || partySize !== reservation.partySize || reservationStayChanged(reservation, draft, quantities, wholeResort);
         const arrivalChanged = reservation.expectedArrivalMinutes !== expectedArrivalMinutes;
@@ -295,7 +296,7 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
       updateExpectedArrival(reference, minutes) {
         const reservation = get().reservations.find((item) => item.reference === reference);
         if (!reservation || isStayLocked(reservation)) return 'This reservation’s arrival time cannot be edited.';
-        if (!validArrivalTime(minutes)) return 'Enter a valid expected arrival time.';
+        if (!validExpectedArrival(reservation.schedule, minutes)) return 'Enter a valid expected arrival time.';
         if (reservation.expectedArrivalMinutes === minutes) return;
 
         update(reference, (item) => withExpectedArrival(item, minutes));

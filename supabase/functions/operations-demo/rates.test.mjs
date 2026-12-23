@@ -33,13 +33,22 @@ test('rates use nights, visits or actual hours and keep the half deposit', () =>
 });
 
 test('reject invalid schedules, minimum violations and unoffered rates', () => {
-  for (const visit of [stay('day', 481, 1020), stay('fixed', 0, 300), stay('hourly', 0, 60),
+  for (const visit of [stay('day', 479, 1020), stay('day', 481, 1021), stay('fixed', 0, 300), stay('hourly', 0, 60),
     stay('hourly', 0, 125), stay('hourly', 0, 120, tomorrow), stay('overnight', 840, 720)]) {
     assert.ok(price(visit).error);
   }
   assert.ok(validateRates([rates[0], rates[0]], 0));
   assert.ok(validateRates([{ ...rates[1], end: 1 }], 0));
   assert.ok(quoteStay(night, 1, { suite: 1 }, [], undefined, undefined, [{ ...room, rates: rates.slice(1) }]).error);
+});
+
+test('published day packages reject custom intervals and respect legacy reservations', () => {
+  const morning = stay('day', 481, 700);
+  assert.ok(price(morning).error);
+  const bookings = [{ ...morning, units:[{type:'suite', cleaning:30}], status:'confirmed', reference:'AM' }];
+  assert.ok(price(day, bookings).error);
+  assert.ok(price(stay('hourly', 729, 909), bookings).error);
+  assert.equal(price(stay('hourly', 730, 910), bookings).total, 45000);
 });
 
 test('all rates, exclusive use, maintenance and cleaning share one pool', () => {
@@ -61,7 +70,7 @@ test('all rates, exclusive use, maintenance and cleaning share one pool', () => 
 test('shared command handling retains the agreed price and schedule on guest edits', () => {
   const store = createWorkspace(today, 'resort_admin', false);
   store.setState({ rooms: [room] });
-  const draft = { ...day, partySize: 1, quantities: { suite: 1 }, guest: { name: 'Guest', email: '', phone: '' } };
+  const draft = { ...day, expectedArrivalMinutes:600, partySize: 1, quantities: { suite: 1 }, guest: { name: 'Guest', email: '', phone: '' } };
   const input = demoRequest.parse({ version: 1, change: { kind: 'create', draft } });
   const { reference } = applyChange(store, input.change);
   assert.ok(reference);
@@ -70,6 +79,7 @@ test('shared command handling retains the agreed price and schedule on guest edi
   assert.equal(result.error, undefined);
   const saved = store.getState().reservations[0];
   assert.deepEqual(saved.schedule, day.schedule);
+  assert.equal(saved.expectedArrivalMinutes,600);
   assert.equal(saved.total, 125000);
   assert.equal(saved.guest.name, 'New name');
 });
