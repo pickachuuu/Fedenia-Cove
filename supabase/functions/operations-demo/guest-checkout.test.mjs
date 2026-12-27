@@ -361,13 +361,13 @@ test('Manage Booking adds, removes and swaps physical rooms together with dates,
     {...data,reservations:[r,...others]},day,r.reference);
   const preview = (r,input) => call(r,{action:'preview',input,explain:true});
   function apply(r,input,others) {
-    const {immediate,reviewReason,...quote} = preview(r,input).result;
+    const {immediate,reviewReason,payable,...quote} = preview(r,input).result;
     const result = call(r,{action:'submit',input,quote,reason:'',accepted:true,id:crypto.randomUUID(),
       applyFrom:summary(r,amountReceived(r))},others);
     if (!immediate || others) {
       assert.ok(result.error);
       assert.equal(result.changes,undefined);
-      return reviewReason;
+      return payable ? 'deposit payment' : reviewReason;
     }
     assert.equal(result.error,undefined);
     const [saved] = result.changes.reservations;
@@ -458,4 +458,50 @@ test('mixed checkout holds both schedules atomically and credits each reference 
   assert.ok(cancelled.changes.reservations.every(r=>r.status==='cancelled'));
   const expired = await run({action:'status',token},pending,600001);
   assert.ok(expired.changes.reservations.every(r=>r.status==='expired'));
+});
+
+test('front desk holds an occupied extension until its full increase is verified', async t => {
+  const { allowed } = await import('./actions.ts');
+  const { staffSnapshot } = await import('../_shared/demo/snapshot.ts');
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2027-01-10T15:00:00+08:00')});
+  const [paid] = (await run(pay,saved(await run(hold)))).changes.reservations;
+  const r = {...paid,checkedInAt:new Date().toISOString()};
+  const store = createWorkspace(date,'Desk',false);
+  store.setState({...state,reservations:[r]});
+  const {reference} = r;
+  const arrival = r.departure, departure = '2027-01-13';
+  const draft = {guest:r.guest,arrival:date,departure,partySize:2,schedule:r.schedule,quantities:{[id]:1}};
+  const edit = {kind:'edit',reference,draft};
+  const current = () => store.getState().reservations[0];
+  const start = () => {
+    assert.equal(applyChange(store,edit).error,undefined);
+    assert.equal(current().departure,arrival);
+    assert.deepEqual(current().deposits,r.deposits);
+    const [q] = current().requests;
+    assert.equal(q.payment.amount,500000);
+    assert.equal(availableUnits(room,{arrival,departure},[current()]),0);
+    const limited=staffSnapshot(store.getState(),1,['calendar.view']);
+    assert.equal(availableUnits(room,{arrival,departure},limited.reservations),0);
+    assert.equal(limited.reservations[0].requests,undefined);
+    return {kind:'review',requestType:'modify',reference,id:q.id,decision:'collect',reason:'',receipt:'EXT-01'};
+  };
+  const first=start();
+  assert.equal(allowed(first,'reservations_staff',['reservations.view','reservations.edit']),false);
+  assert.ok(applyChange(store,edit).error);
+  assert.equal(applyChange(store,{...first,decision:'release'}).error,undefined);
+  assert.equal(availableUnits(room,{arrival,departure},[current()]),1);
+  const second=start();
+  t.mock.timers.tick(600001);
+  assert.ok(applyChange(store,second).error);
+  assert.equal(availableUnits(room,{arrival,departure},[current()]),1);
+  store.getState().expireHolds();
+  assert.equal(current().requests[0].status,'expired');
+  const final=start();
+  assert.ok(applyChange(store,{...final,receipt:r.deposits[0].paymentReference}).error);
+  assert.equal(applyChange(store,final).error,undefined);
+  assert.equal(current().departure,departure);
+  assert.equal(current().deposits[0].paymentReference,'EXT-01');
+  assert.equal(current().deposits[0].amount,500000);
+  assert.ok(applyChange(store,final).error);
+  assert.equal(current().deposits.length,2);
 });

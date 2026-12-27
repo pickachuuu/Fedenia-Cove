@@ -1,7 +1,7 @@
-import { activeRequest, eligible, recordRequest, reviewRequest } from '../_shared/demo/requests.ts';
-import { ratesFor, catalogProblem, lateCancellation, defaultTerms, validatePricing, activeUnits, activeBooking, blockStart, blockEnd, commitments, freeUnits, inventoryNames, localMinute, moveBooking, suggestMove, begins, ends } from '../_shared/demo/preview-data.ts';
+import { extensionDue, summary, sameQuote, type GuestRequest, openRequest, eligible, recordRequest, reviewRequest } from '../_shared/demo/requests.ts';
+import { modificationHold, ratesFor, catalogProblem, lateCancellation, defaultTerms, validatePricing, activeUnits, activeBooking, blockStart, blockEnd, commitments, freeUnits, inventoryNames, localMinute, moveBooking, suggestMove, begins, ends } from '../_shared/demo/preview-data.ts';
 import { bookingCancellation, bookingUpdate, makeConfirmation, confirmationError } from '../_shared/demo/communications.ts';
-import { sameContact, hasPaymentReference, refundableAmount, formatMoney } from '../_shared/demo/preview-data.ts';
+import { amountReceived, sameContact, hasPaymentReference, refundableAmount, formatMoney } from '../_shared/demo/preview-data.ts';
 import type { DemoChange } from '../_shared/demo/commands.ts';
 import { categoriesFor, changeCategory, applyPolicy } from '../_shared/demo/preview-data.ts';
 import { validateRoom } from '../_shared/demo/room-inventory.ts';
@@ -16,7 +16,12 @@ export function allowed(change: DemoChange, role: string, permissions: readonly 
   const has = (key: StaffPermission) => permissions.includes(key);
   switch (change.kind) {
     case 'refund': return role === 'resort_admin' && canPerformReservationAction(permissions, 'payment');
-    case 'review': return canPerformReservationAction(permissions, change.requestType === 'cancel' ? 'cancel' : 'edit');
+    case 'review': return change.decision === 'collect' || change.decision === 'release'
+      ? change.requestType === 'modify' && canPerformReservationAction(permissions, 'edit') &&
+        (change.decision === 'release' || canPerformReservationAction(permissions, 'payment'))
+      : change.decision === 'resolve'
+      ? role === 'resort_admin' && canPerformReservationAction(permissions, 'payment')
+      : canPerformReservationAction(permissions, change.requestType === 'cancel' ? 'cancel' : 'edit');
     case 'guest-edit': return has('guests.view') && has('guests.edit');
     case 'note': return 'guestId' in change.target
       ? has('guests.view') && has('guests.notes.view') && has('guests.notes.manage')
@@ -115,8 +120,63 @@ function editRoom(store: Workspace, change: RoomChange) {
   store.setState({ rooms: rooms.map((item) => item === room ? { ...room, blocks } : item) });
 }
 
+// Staff edits are quoted in the normal workspace first. For an occupied
+// extension, retain only its stay fields until the desk verifies the receipt.
+function holdExtension(store: Workspace, before: ReturnType<Workspace['getState']>, reference: string) {
+  const original = before.reservations.find(r => r.reference === reference)!;
+  const revised = store.getState().reservations.find(r => r.reference === reference)!;
+  const amount = extensionDue(original, revised, revised.total);
+  if (!amount) return;
+  store.setState(before);
+  if (original.requests?.some(openRequest)) return { error: 'Finish the open request first.' };
+  if (!sameQuote(original.guest, revised.guest) || original.expectedArrivalMinutes !== revised.expectedArrivalMinutes)
+    return { error: 'Save contact or arrival details separately before extending the stay.' };
+  const { arrival, departure, schedule, partySize, units, charges, total, deposit, terms, adjustments, selection } = revised;
+  const held = { arrival, departure, schedule, partySize, units, charges, total, deposit, terms, adjustments, selection };
+  const paid = amountReceived(original);
+  const q: GuestRequest = {
+    id: crypto.randomUUID(), desk: true, type: 'modify', status: 'paying', at: new Date().toISOString(),
+    original: summary(original, paid), proposed: summary(held, paid), reason: '',
+    payment: { id: crypto.randomUUID(), amount, until: new Date(Date.now() + 600000).toISOString(), held },
+  };
+  const {booking, notification} = recordRequest(original, q, before.actor);
+  store.setState({ reservations: before.reservations.map(r => r === original ? booking : r),
+    notifications: [notification, ...before.notifications] });
+  return {};
+}
+
+function finishExtension(store: Workspace, change: Extract<DemoChange, {kind:'review'}>) {
+  const state = store.getState();
+  const r = state.reservations.find(r => r.reference === change.reference);
+  const q = r?.requests?.find(q => q.id === change.id);
+  const payment = q?.payment;
+  if (!r?.checkedInAt || r.checkedOutAt || !q?.desk || !payment?.held || modificationHold(r) !== payment ||
+      !sameQuote(summary(r, amountReceived(r)), q.original))
+    return { error: 'This extension is no longer held. Verify any payment before trying again.' };
+  const collect = change.decision === 'collect';
+  const {held, ...receipt} = payment;
+  const reference = change.receipt?.trim();
+  if (collect && (!reference || hasPaymentReference(state.reservations, reference)))
+    return { error: 'Enter a unique verified payment reference.' };
+  const updated = collect ? { ...r, ...held, deposits: [{ amount: payment.amount,
+    paymentReference: reference!, at: new Date().toISOString() }, ...r.deposits] } : r;
+  const {booking, communication, notification} = recordRequest(updated,
+    { ...q, payment: receipt, status: collect ? 'approved' : 'withdrawn', reviewedBy: state.actor,
+      response: collect ? 'Extension payment verified.' : 'Extension released.' }, state.actor);
+  store.setState({ reservations: state.reservations.map(item => item === r ? booking : item),
+    notifications: [notification, ...state.notifications],
+    communications: collect && r.guestId && r.guest.email ? [communication, ...state.communications] : state.communications });
+  return {};
+}
+
 export function applyChange(store: Workspace, change: DemoChange, canSearch = true, admin = false) {
   const before = store.getState();
+  if (change.kind === 'review' && (change.decision === 'collect' || change.decision === 'release'))
+    return finishExtension(store, change);
+  const target = 'reference' in change ? change.reference : change.kind === 'assign' ? change.move.reference :
+    change.kind === 'create' ? change.draft.move?.reference : undefined;
+  if (target && change.kind !== 'confirmation' && before.reservations.some(r => r.reference === target && modificationHold(r)))
+    return { error: 'The guest is paying for a change. Wait for the payment hold to finish.' };
   if (change.kind === 'refund') {
     if (!admin) return { error: 'Resort Admin access required.' };
     const booking = before.reservations.find(r => r.reference === change.reference);
@@ -177,10 +237,14 @@ export function applyChange(store: Workspace, change: DemoChange, canSearch = tr
     if (change.kind === 'assign') return {};
   }
   const result = applyCommand(store, change);
+  if (!result.error && change.kind === 'edit') {
+    const extension = holdExtension(store, before, change.reference);
+    if (extension) return extension;
+  }
   if (!result.error && 'reference' in change) {
     const state=store.getState();
     const r=state.reservations.find(v=>v.reference===change.reference);
-    const q=r?.requests?.find(activeRequest);
+    const q=r?.requests?.find(openRequest);
     if (r && q && (!eligible(r) || change.kind==='edit' && before.reservations.find(v=>v.reference===r.reference)?.guest.email!==r.guest.email)) {
       const {booking}=recordRequest(r,{...q,status:'closed',reviewedBy:state.actor},state.actor);
       store.setState({reservations:state.reservations.map(v=>v===r?booking:v)});

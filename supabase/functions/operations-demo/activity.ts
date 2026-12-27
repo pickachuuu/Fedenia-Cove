@@ -24,6 +24,9 @@ export function describeChange(change: DemoChange, before: WorkspaceState, after
   switch (change.kind) {
     case 'review': {
       const item = after.reservations.find(r => r.reference === change.reference)?.requests?.find(q => q.id === change.id);
+      if (item?.desk) return [{ module: change.decision === 'collect' ? 'payments' : 'reservations',
+        action: change.decision === 'collect' ? 'Payment recorded and stay extended' : 'Extension hold released',
+        target: change.reference, details: [formatMoney(item.payment!.amount)] }];
       return [{module:'reservations', action:'Guest request · ' + item?.status, target:change.reference, details:[change.requestType, change.reason].filter(Boolean)}];
     }
     case 'guest-edit': return [{ module: 'reservations', action: 'Updated guest profile', target: change.id, details: [] }];
@@ -100,6 +103,8 @@ export function describeChange(change: DemoChange, before: WorkspaceState, after
       const target = booking.reference;
       const old = before.reservations.find(item => item.reference === target);
       if (old === booking) return [];
+      if (change.kind === 'edit' && booking.requests?.[0]?.desk && booking.requests[0].status === 'paying')
+        return [{ module:'reservations', action:'Extension held for payment', target, details:[formatMoney(booking.requests[0].payment!.amount)] }];
       const events: ActivityEvent[] = change.kind === 'create' && change.draft.move ?
         describeChange({ kind:'assign', move:change.draft.move }, before, after) : [];
       if (change.kind !== 'payment' && change.kind !== 'refund') {
