@@ -3,6 +3,7 @@ import ResortLayout from '../layouts/ResortLayout.astro';
 import '../styles/tailwind.css';
 import { getImage } from 'astro:assets';
 import heroPhoto from '../assets/hero-resort-render.webp';
+import HomeIntro from '../components/HomeIntro.astro';
 import Dining from '../components/Dining.astro';
 import AccommodationPreview from '../components/AccommodationPreview.astro';
 import PoolAndEvents from '../components/PoolAndEvents.astro';
@@ -77,6 +78,7 @@ const heroSrcSet = [
       </div>
     </section>
   </div>
+  <HomeIntro />
   <section id="stay" class="stay-section" aria-labelledby="stay-title">
     <CoveStory />
     <AccommodationPreview />
@@ -110,7 +112,7 @@ const heroSrcSet = [
     min-block-size: 100dvh;
     overflow: hidden;
     isolation: isolate;
-    background: #004cb3;
+    background: #fcfaf5;
   }
 
   .hero-stage::before {
@@ -127,6 +129,10 @@ const heroSrcSet = [
     position: absolute;
     inset: 0;
     display: block;
+  }
+
+  .hero-image {
+    background: url('../assets/hero-resort-render-preview.webp?inline') var(--photo-position) / cover no-repeat;
   }
 
   :is(.hero-image, .hero-foreground) img {
