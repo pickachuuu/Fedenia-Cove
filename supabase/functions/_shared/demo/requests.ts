@@ -1,7 +1,7 @@
 import { isActivity, unavailablePromotion } from './commerce.ts';
 import {
   amountReceived,
-  begins,
+  begins, ends,
   localMinute,
   lateCancellation,
   quoteStay,
@@ -12,7 +12,7 @@ import {
   termsText,
   formatMoney,
   quantitiesForUnits,
-  type Reservation,
+  type Reservation, type Stay,
   type ResortPolicy,
   type AccommodationType,
   type Selection,
@@ -32,7 +32,7 @@ export type Proposal = {
   quantities: Record<string, number>;
   selection: Selection;
 };
-type Status = 'pending' | 'reconfirm' | 'approved' | 'declined' | 'withdrawn' | 'closed';
+type Status = 'awaiting_payment' | 'paying' | 'expired' | 'payment_review' | 'pending' | 'reconfirm' | 'approved' | 'declined' | 'withdrawn' | 'closed';
 export type GuestRequest = {
   id: string;
   type: 'modify' | 'cancel';
@@ -45,9 +45,19 @@ export type GuestRequest = {
   proposed?: Summary;
   response?: string;
   reviewedBy?: string;
+  desk?: boolean;
+  payment?: { id: string; amount: number; until: string; held?: Priced };
   updatedAt?: string;
 };
 export const activeRequest = (q: GuestRequest) => q.status === 'pending' || q.status === 'reconfirm';
+export function effectiveRequest(q: GuestRequest): GuestRequest {
+  if (q.status === 'paying' && (!q.payment || !(Date.parse(q.payment.until) > Date.now())))
+    return { ...q, status: 'expired', response: 'The payment hold expired. Your original booking is unchanged.' };
+  return q;
+}
+export const openRequest = (q: GuestRequest) =>
+  activeRequest(q) || q.status === 'awaiting_payment' || effectiveRequest(q).status === 'paying';
+
 export const eligible = (r: Reservation) =>
   r.source === 'website' &&
   r.status === 'confirmed' &&
@@ -70,6 +80,11 @@ type Priced = Pick<
   | 'adjustments'
   | 'schedule'
 >;
+export function extensionDue(r: Reservation, stay: Stay, total: number) {
+  if (!r.checkedInAt || r.checkedOutAt || ends(stay) <= ends(r)) return 0;
+  return Math.max(0, total - Math.max(r.total, amountReceived(r)));
+}
+
 export function summary(r: Priced, paid: number) {
   const rooms = Object.entries(quantitiesForUnits(r.units)).map(([id, quantity]) => ({
     id: publicId(id),
@@ -202,7 +217,9 @@ export function publicBooking(r: Reservation, state: BookingState) {
     editable: eligible(r),
     expectedArrivalMinutes: r.expectedArrivalMinutes,
     late: !r.terms || lateCancellation(r),
-    requests: r.requests?.map(({ reviewedBy: _, input: __, history: ___, ...rest }) => rest) ?? [],
+    requests: r.requests?.map(effectiveRequest).map(({ reviewedBy: _, input: __, history: ___, payment, ...rest }) => ({
+      ...rest, payment: payment && { id: payment.id, amount: payment.amount, until: payment.until, remainingMs: Math.max(0, Date.parse(payment.until) - Date.now()) },
+    })) ?? [],
     spaces: state.rooms.flatMap((room) => {
       const id = listedId(room);
       return id && room.physical && !room.facility && ratesFor(room).some(rate => matchesRate(rate, r) ||
@@ -224,10 +241,14 @@ export function publicAddons(policy: ResortPolicy | undefined, rooms: Accommodat
 
 export function recordRequest(r: Reservation, q: GuestRequest, actor: string) {
   const at = new Date().toISOString();
+  const labels: Partial<Record<Status, string>> = {
+    awaiting_payment: 'approved for payment', paying: 'payment hold started', payment_review: 'payment needs review',
+    reconfirm: 'awaiting guest confirmation',
+  };
   const message =
     (q.type === 'cancel' ? 'Cancellation' : 'Change') +
     ' request · ' +
-    (q.status === 'reconfirm' ? 'awaiting guest confirmation' : q.status);
+    (labels[q.status] ?? q.status);
   const history = [...(q.history ?? []), { at, status: q.status, actor, message: q.response, quote: q.proposed }];
   const booking = {
     ...r,
@@ -250,6 +271,8 @@ export function recordRequest(r: Reservation, q: GuestRequest, actor: string) {
       message,
       'Booking ' + r.reference,
       q.response,
+      q.status === 'awaiting_payment' ? 'Open Manage Booking to check availability and pay the additional deposit. Your original stay remains confirmed until payment.' : '',
+      q.status === 'paying' && q.payment ? 'Payment due ' + formatMoney(q.payment.amount) + '. Hold ends ' + q.payment.until + '.' : '',
       q.status === 'approved' && q.type === 'modify'
         ? 'Total ' +
           formatMoney(r.total) +
@@ -257,7 +280,7 @@ export function recordRequest(r: Reservation, q: GuestRequest, actor: string) {
           formatMoney(Math.max(0, r.deposit - amountReceived(r))) +
           '.'
         : '',
-      'Open Manage Booking on the resort website to review your reservation.',
+      q.desk ? 'Please contact the front desk about this extension.' : 'Open Manage Booking on the resort website to review your reservation.',
     ]
       .filter(Boolean)
       .join('\n\n'),
@@ -268,6 +291,14 @@ export function recordRequest(r: Reservation, q: GuestRequest, actor: string) {
 export function reviewRequest(state: WorkspaceState, change: Extract<DemoChange, { kind: 'review' }>, admin: boolean) {
   const r = state.reservations.find((v) => v.reference === change.reference);
   const q = r?.requests?.find((item) => item.id === change.id);
+  if (change.decision === 'collect' || change.decision === 'release')
+    return { error: 'Use the front desk payment flow.' };
+  if (change.decision === 'resolve') {
+    if (!admin || !q || q.type !== change.requestType || q.status !== 'payment_review' || !change.reason.trim())
+      return { error: 'Admin payment review and a resolution message are required.' };
+    const decision: GuestRequest = { ...q, status: 'closed', reviewedBy: state.actor, response: change.reason };
+    return { decision };
+  }
   if (!r || !q || q.type !== change.requestType || !activeRequest(q)) return { error: 'Request no longer available.' };
   if (q.type === 'cancel' && !admin && (!r.terms || lateCancellation(r)))
     return { error: 'Resort Admin review required.' };
@@ -289,6 +320,9 @@ export function reviewRequest(state: WorkspaceState, change: Extract<DemoChange,
       decision.proposed = result.proposed;
       if (q.proposed?.selection?.code && !result.proposed.selection?.code)
         decision.response = 'The promotion no longer applies. Review the new total. ' + change.reason;
+    } else if (result.proposed.deposit > result.proposed.paid) {
+      decision.original = summary(r, amountReceived(r));
+      decision.status = 'awaiting_payment';
     } else {
       const error = state.updateReservation(r.reference, {
         ...result.draft,

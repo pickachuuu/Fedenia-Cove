@@ -72,7 +72,7 @@ const exclusive = z.object({
 });
 const change = z.discriminatedUnion('kind', [
   z.object({ kind:z.literal('review'), reference:identifier, id:z.uuid(), requestType:z.enum(['modify','cancel']),
-    decision:z.enum(['approve','decline']), reason:z.string().trim().max(500) }),
+    decision:z.enum(['approve','decline','resolve','collect','release']), receipt:text.optional(), reason:z.string().trim().max(500) }),
   z.object({ kind: z.literal('guest-edit'), id: identifier, guest: draft.shape.guest }),
   z.object({ kind: z.literal('note'), body: noteBody, target: z.union([
     z.strictObject({ guestId: identifier }), z.strictObject({ reference: identifier }),
