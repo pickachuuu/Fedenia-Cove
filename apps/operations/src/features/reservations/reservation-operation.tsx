@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useStore } from 'zustand';
 import { useStaffPermissions } from '../../lib/staff-permissions-context';
-import { refundableAmount, type Reservation } from './preview-data';
+import { ends, refundableAmount, type Reservation } from './preview-data';
 import { ReservationDialog } from './reservation-dialog';
 import { PaymentDialog, ReservationExceptionDialog, StayActionDialog } from './reservation-operation-dialogs';
 import { canPerformReservationAction, type ReservationOperationAction } from './reservation-permissions';
@@ -34,7 +34,9 @@ export function ReservationOperation({ action, reservation, reservations, proper
   if (action === 'edit') {
     return (
       <ReservationDialog policy={policy} rooms={rooms} reservation={reservation} propertyDate={propertyDate} reservations={reservations} onCancel={onClose}
-        onSave={(draft) => commit(() => save({ kind: 'edit', reference, draft }), 'Preview reservation updated')} />
+        onSave={(draft) => commit(() => save({ kind: 'edit', reference, draft }),
+          reservation.checkedInAt && ends(draft) > ends(reservation)
+            ? 'Extension submitted. Check Requests for payment holds.' : 'Preview reservation updated')} />
     );
   }
 

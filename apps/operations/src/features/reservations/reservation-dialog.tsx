@@ -1,5 +1,6 @@
 'use client';
 
+import { extensionDue } from '../../../../../supabase/functions/_shared/demo/requests';
 import { Button } from '@heroui/react/button';
 import { validExpectedArrival, assignmentLabel, assignLines, begins, ends, freeUnits, moveBooking, suggestMove, unitName, type Choices, type Move } from './preview-data';
 
@@ -145,6 +146,7 @@ export function ReservationDialog({ profiles = [], policy = defaultPolicy, tempo
   const message = quote && 'error' in quote ? quote.error : undefined;
   const price = quote && 'total' in quote ? quote : null;
   const assigned = price && stay ? assignLines(price.units, stay, rooms, working, reservation, picks) : [];
+  const extension = price && stay && reservation ? extensionDue(reservation, stay, price.total) : 0;
   const received = reservation ? amountReceived(reservation) : 0;
   const hasSelection = isWholeResort || roomCount > 0;
   const details = JSON.stringify({ mode, dates, visitDate, key, time, hours, guestCount, arrivalTime, customTotal,
@@ -228,7 +230,7 @@ export function ReservationDialog({ profiles = [], policy = defaultPolicy, tempo
     subtitle={reservation ? reservation.guest.name + ' · ' + reservation.reference :
       temporary ? 'Temporary booking. Use sample guest details.' : 'Use sample guest details. Changes are shared with staff.'}
     form={{ ...form, dirty: form.dirty || details !== original }} close={onCancel} save={save}
-    steps={{ ...steps, labels, validate }} action={reservation ? 'Save changes' : 'Create reservation'}
+    steps={{ ...steps, labels, validate }} action={extension ? 'Hold extension' : reservation ? 'Save changes' : 'Create reservation'}
     summary={price || closed ? <div className={s.summary} aria-live="polite">
       {reservation && price && price.total !== reservation.total && <span>Previous total <strong>{formatMoney(reservation.total)}</strong></span>}
       <span>Stay total <strong>{formatMoney(price?.total ?? reservation!.total)}</strong></span>
@@ -384,6 +386,7 @@ export function ReservationDialog({ profiles = [], policy = defaultPolicy, tempo
       ['Stay details', staySummary, closed],
       ['Spaces', <>{spaces}
         {price && <PriceBreakdown quote={price} />}
+        {!!extension && <p>Hold the extension for 10 minutes. Verify {formatMoney(extension)} in Reservations → Requests to confirm the new checkout.</p>}
         {typeof assigned !== 'string' && <p>{assigned.map(l => assignmentLabel(l, rooms)).filter(Boolean).join(', ')}</p>}
         {proposal && <p>Reassign on save · {proposal.label}</p>}</>, closed],
       ['Guest details', <>{[guest.name, guest.email, guest.phone].filter(Boolean).join(' · ')}

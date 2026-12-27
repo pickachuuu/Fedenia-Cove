@@ -168,7 +168,9 @@ export function ReservationPreview({ children, enabled, previewId, propertyDate 
 
   useEffect(() => {
     const expiries = reservations.flatMap((item) =>
-      item.status === 'pending' && item.holdUntil ? [Date.parse(item.holdUntil)] : []);
+      item.status === 'pending' && item.holdUntil ? [Date.parse(item.holdUntil)] :
+        item.inventoryHold ? [Date.parse(item.inventoryHold.until)] : item.requests?.flatMap(q => q.status === 'paying' && q.payment && Date.parse(q.payment.until) > Date.now()
+          ? [Date.parse(q.payment.until)] : []) ?? []);
     if (!expiries.length) return;
     const delay = Math.min(2_147_483_647, Math.max(1000, Math.min(...expiries) - Date.now()));
     const timer = setTimeout(() => void client.invalidateQueries(bookingQuery), delay);
