@@ -11,8 +11,11 @@ import { parseDate } from '@internationalized/date';
 const sampleGuestRoom = { id: 'guest-room', name: 'Sample Guest Room', occupancy: 2, capacity: 4, nightlyPrice: 420_000 } as const;
 const sampleCoveVilla = { id: 'villa', name: 'Sample Cove Villa', occupancy: 4, capacity: 2, nightlyPrice: 790_000 } as const;
 
+const cottageDay = { kind: 'day', start: 480, end: 1020 } satisfies Schedule;
+const cottagePrice = 250_000;
+
 const sampleCategories = [
-  { prefix: 'cottage', name: 'Cottage', occupancy: 4, nightlyPrice: 790_000 },
+  { prefix: 'cottage', name: 'Cottage', occupancy: 4, nightlyPrice: 0 },
   { prefix: 'full-room', name: 'Full Guest Room', occupancy: 2, nightlyPrice: 420_000 },
   { prefix: 'couples-room', name: 'Compact Couples’ Room', occupancy: 2, nightlyPrice: 300_000 },
 ] as const;
@@ -27,6 +30,9 @@ export const accommodationTypes = [
       occupancy,
       capacity: 1,
       nightlyPrice,
+      ...(prefix === 'cottage' ? {
+        category: 'cottage', bookingType: 'day' as const, rates: [{ ...cottageDay, price: cottagePrice }],
+      } : {}),
     }))),
 ] as const;
 
@@ -710,23 +716,23 @@ export function sampleReservations(startDate: string): Reservation[] {
     name: string, arrivalOffset: number, length: number, rooms: AccommodationId | readonly AccommodationId[],
     status: BookingStatus, details?: { expectedArrivalMinutes?: number; isCheckedIn?: boolean; source?: BookingSource },
   ]> = [
-    ['Alex Cruz', 0, 2, ['villa', 'cottage-4'], 'confirmed', { expectedArrivalMinutes: 14 * 60 + 30, source: 'website' }],
+    ['Alex Cruz', 0, 2, ['villa', 'guest-room'], 'confirmed', { expectedArrivalMinutes: 14 * 60 + 30, source: 'website' }],
     ['Sam Reyes', 2, 3, 'guest-room', 'pending', { source: 'website' }],
     ['Casey Santos', 4, 2, 'guest-room', 'cancelled'],
     ['Nina Dizon', -1, 4, 'guest-room', 'confirmed', { source: 'website' }],
-    ['Luis Medina', 0, 2, ['guest-room', 'cottage-6'], 'pending'],
+    ['Luis Medina', 0, 2, ['guest-room', 'full-room-5'], 'pending'],
     ['Jessa Lim', 3, 4, 'guest-room', 'confirmed'],
     ['Drew Navarro', 0, 3, 'villa', 'pending'],
     ['Mae Torres', 2, 3, 'villa', 'confirmed', { source: 'website' }],
     ['Paolo Tan', 5, 4, 'villa', 'confirmed'],
-    ['Mara Bautista', -1, 4, 'cottage-1', 'confirmed'],
-    ['Lea Mendoza', 4, 3, 'cottage-1', 'pending', { source: 'website' }],
-    ['Rafi Villanueva', 1, 3, 'cottage-2', 'confirmed'],
-    ['Tessa Garcia', 4, 4, 'cottage-2', 'confirmed'],
-    ['Sofia Rivera', 0, 2, 'cottage-3', 'pending'],
-    ['Milo Flores', 3, 3, 'cottage-4', 'confirmed'],
-    ['Isabel Ramos', 0, 4, 'cottage-5', 'confirmed', { expectedArrivalMinutes: 16 * 60 }],
-    ['Mika Ong', 4, 3, 'cottage-6', 'pending'],
+    ['Mara Bautista', 0, 0, 'cottage-1', 'confirmed'],
+    ['Lea Mendoza', 4, 0, 'cottage-1', 'pending', { source: 'website' }],
+    ['Rafi Villanueva', 1, 0, 'cottage-2', 'confirmed'],
+    ['Tessa Garcia', 4, 0, 'cottage-2', 'confirmed'],
+    ['Sofia Rivera', 0, 0, 'cottage-3', 'pending'],
+    ['Milo Flores', 3, 0, 'cottage-4', 'confirmed'],
+    ['Isabel Ramos', 0, 0, 'cottage-5', 'confirmed', { expectedArrivalMinutes: 16 * 60 }],
+    ['Mika Ong', 4, 0, 'cottage-6', 'pending'],
     ['Lian Mercado', 0, 3, 'full-room-1', 'confirmed'],
     ['Dani Velasco', 3, 2, 'full-room-1', 'pending'],
     ['Jules Romero', 1, 4, 'full-room-2', 'confirmed'],
@@ -741,8 +747,8 @@ export function sampleReservations(startDate: string): Reservation[] {
     ['Iya Valdez', 5, 3, 'couples-room-5', 'pending'],
     ['Max Soriano', 1, 5, 'couples-room-6', 'confirmed'],
     ['Mia Alcantara', 7, 3, 'guest-room', 'confirmed', { source: 'website' }],
-    ['Ben Feliciano', 7, 4, 'cottage-1', 'confirmed'],
-    ['Ana Macaraeg', 8, 4, 'cottage-3', 'pending'],
+    ['Ben Feliciano', 7, 0, 'cottage-1', 'confirmed'],
+    ['Ana Macaraeg', 8, 0, 'cottage-3', 'pending'],
     ['Lucia Reyes', 9, 4, 'full-room-3', 'confirmed'],
     ['Enzo Cruz', 10, 3, 'couples-room-1', 'confirmed'],
     ['Toni Villanueva', -2, 2, 'full-room-5', 'confirmed', { isCheckedIn: true }],
@@ -754,12 +760,15 @@ export function sampleReservations(startDate: string): Reservation[] {
   return examples.map(([name, start, length, rooms, status, details], index) => {
     const { expectedArrivalMinutes, isCheckedIn, source = 'staff' } = details ?? {};
     const roomIds = typeof rooms === 'string' ? [rooms] : rooms;
+    const schedule = length === 0 ? cottageDay : overnight;
     const units = roomIds.map((room) => {
       const type = accommodationTypes.find(({ id }) => id === room);
       if (!type) throw new Error(`Unknown sample accommodation: ${room}`);
-      return { type: type.id, name: type.name, nightlyPrice: type.nightlyPrice };
+      const rate = ratesFor(type).find(rate => rate.kind === schedule.kind);
+      if (!rate) throw new Error('Invalid sample rate for ' + room);
+      return { type: type.id, name: type.name, nightlyPrice: type.nightlyPrice, ratePrice: rate.price };
     });
-    const total = units.reduce((sum, unit) => sum + unit.nightlyPrice, 0) * length;
+    const total = units.reduce((sum, unit) => sum + unit.ratePrice, 0) * (length || 1);
     const deposit = Math.round(total / 2);
     const arrival = addDays(startDate, start);
     const checkedInAt = isCheckedIn ? new Date(`${arrival}T14:00:00+08:00`).toISOString() : undefined;
@@ -773,7 +782,8 @@ export function sampleReservations(startDate: string): Reservation[] {
       },
       source,
       arrival,
-      departure: addDays(startDate, start + length),
+      schedule,
+      departure: addDays(arrival, length),
       expectedArrivalMinutes,
       partySize: units.length * 2,
       units,
@@ -802,14 +812,16 @@ export function samplePastStays(startDate: string, bookings: Reservation[]): Res
     const { guest, guestId, units, partySize, source } = original;
     const reference = 'SAMPLE-' + String(bookings.length + index + 1).padStart(3, '0');
     const arrival = addDays(startDate, -daysAgo);
-    const departure = addDays(arrival, length);
+    const schedule = original.schedule ?? overnight;
+    const day = schedule.kind === 'day';
+    const departure = day ? arrival : addDays(arrival, length);
     const booked = new Date(addDays(arrival, -7 - index) + 'T10:30:00+08:00').toISOString();
-    const checkedInAt = new Date(arrival + 'T14:30:00+08:00').toISOString();
-    const checkedOutAt = new Date(departure + 'T10:45:00+08:00').toISOString();
-    const total = units.reduce((sum, unit) => sum + unit.nightlyPrice * length, 0);
+    const checkedInAt = new Date(arrival + (day ? 'T08:30:00+08:00' : 'T14:30:00+08:00')).toISOString();
+    const checkedOutAt = new Date(departure + (day ? 'T16:45:00+08:00' : 'T10:45:00+08:00')).toISOString();
+    const total = units.reduce((sum, unit) => sum + (unit.ratePrice ?? unit.nightlyPrice) * (day ? 1 : length), 0);
     const deposit = Math.round(total / 2);
     return {
-      reference, guest, guestId, units, partySize, source, arrival, departure, checkedInAt, checkedOutAt,
+      reference, guest, guestId, units: structuredClone(units), partySize, source, schedule, arrival, departure, checkedInAt, checkedOutAt,
       status: 'confirmed', total, deposit,
       deposits: [
         { amount: deposit, at: booked, paymentReference: reference + '-DEP' },

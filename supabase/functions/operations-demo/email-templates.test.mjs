@@ -86,7 +86,7 @@ test('stay and payment summaries keep room counts, guest counts and money separa
   const update = sampleEmail('update', day, crypto.randomUUID());
   const html = bookingEmailHtml(update);
   assert.match(html, /3 guests<\/td>/);
-  assert.match(html, /Sample Cove Villa<\/td>.*× 1<\/td>.*Sample Cottage 4<\/td>.*× 1<\/td>/s);
+  assert.match(html, /Sample Cove Villa<\/td>.*× 1<\/td>.*Sample Guest Room<\/td>.*× 1<\/td>/s);
   assert.match(html, /Payment summary.*Total<\/td>.*Paid<\/td>.*Balance<\/td>/s);
   assert.doesNotMatch(html, /border-left:3px|background:#f2f7fc/);
   const custom = { ...update, body: update.body.replace('Sample Cove Villa', 'Cove, Sea & <Villa>')
