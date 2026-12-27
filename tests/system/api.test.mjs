@@ -202,11 +202,26 @@ test('website guest link, request review, revised acceptance, cancellation and p
   const version=(await snapshot()).version;
   const responses=await Promise.all([1,2].map(()=>request(url+'operations-demo',200,{version,change:review})));
   assert.equal(responses.filter(v=>v.snapshot).length,1);
+  const waiting = await run('view');
+  assert.equal(waiting.departure,departure);
+  assert.equal(waiting.requests[0].status,'awaiting_payment');
+  const start = {id:submit.id,quote:waiting.requests[0].proposed};
+  const holding = await run('start-change',start);
+  const payment = holding.requests[0].payment;
+  assert.equal(holding.departure, departure);
+  assert.equal(payment.amount,220000);
+  assert.doesNotMatch(JSON.stringify(holding),/assignment|paymentReference|held":/);
+  assert.equal((await run('start-change',start)).requests[0].payment.id,payment.id);
+  const settle = {id:submit.id,payment:payment.id,amount:payment.amount,currency:'PHP',outcome:'success'};
+  await run('pay-change',{...settle,amount:1},409);
+  await run('pay-change',{...settle,outcome:'declined'},409);
+  assert.match((await change({kind:'cancel',reference,reason:'Guest request'})).error,/paying/);
+  await Promise.all([run('pay-change',settle),run('pay-change',settle)]);
   const updated=await run('view');
   assert.equal(updated.departure,revised.departure);
   assert.equal(updated.status,'confirmed');
   assert.equal(updated.deposit,430000);
-  assert.equal(updated.paid,210000);
+  assert.equal(updated.paid,430000);
   const report={from:date,to:addDays(date,4),source:'',status:'',room:''};
   await request(url+'operations-demo',403,{report});
   const data=await request(url+'operations-demo',200,{report},manager);
@@ -274,4 +289,81 @@ test('Spaces admin publishes, renames and withdraws an overnight listing without
   const dayRoom = (await list()).find(r => r.id === published.id);
   assert.equal(dayRoom.stayPrice,250000);
   assert.equal(dayRoom.visit.kind,'day');
+});
+
+test('extension holds protect the last night and a late receipt cannot reclaim released inventory', async t => {
+  const {origin, pool, property, admin, snapshot, loseNextSaveResponse} = await systemFixture(t);
+  const [[id, slug]] = guestCatalog;
+  const rooms = [{id, name:'Suite', capacity:1, physical:[{id:'101',name:'101'}], occupancy:2, nightlyPrice:400000}];
+  await pool.query("select save_operations_demo($1,$2,0,'seed',$3)",[property,admin,{rooms}]);
+  const url = origin+'/functions/v1/';
+  const post = (body,status=200) => request(url+'guest-checkout',status,body,demo);
+  const arrival = addDays(today('Asia/Manila').toString(),10);
+  const departure = addDays(arrival,1), extra = addDays(departure,1);
+  const token = crypto.randomUUID(), email='extension@example.test';
+  const hold = {action:'hold',token,accepted:true,arrival,departure,partySize:2,
+    guest:{name:'Guest',email,phone:'09171234567'},
+    lines:[{id:slug,quantity:1,nightly:400000,start:840,end:720}],total:400000,deposit:200000};
+  const {reference} = await post(hold);
+  await post({action:'pay',token,amount:200000,currency:'PHP',plan:'deposit',outcome:'success'});
+  const { digest } = await import('../../supabase/functions/guest-checkout/manage.ts');
+  const link = crypto.randomUUID();
+  await pool.query("select demo_guest_access($1,'issue',$2,$3,$4)",[property,await digest(link),reference,email]);
+  const {session} = await post({action:'redeem',token:link});
+  const run = (action,data={},status) => post({action,token:session,...data},status);
+  const input = {arrival,departure:extra,partySize:2,quantities:{[slug]:1},selection:{}};
+  const {reference:_,status,editable,late,requests,spaces,addons,refunded,expectedArrivalMinutes,...reserveFrom}=await run('view');
+  const {payable,immediate,reviewReason,...quote}=await run('preview',{input,explain:true});
+  assert.equal(payable,true);
+  const submit={id:crypto.randomUUID(),input,quote,reserveFrom,reason:'',accepted:true};
+  const competitor={...hold,token:crypto.randomUUID(),arrival:departure,departure:extra};
+  const available = async () => (await request(url+'guest-availability?'+new URLSearchParams({
+    arrival:departure,departure:extra}),200)).options[0].available;
+  assert.equal(await available(),1);
+  loseNextSaveResponse();
+  await run('submit',submit,503);
+  const saved = await run('submit',submit);
+  assert.equal(saved.departure,departure);
+  const payment = saved.requests[0].payment;
+  assert.ok(payment.remainingMs > 0 && payment.remainingMs <= 600000);
+  assert.equal(await available(),0);
+  await post(competitor,409);
+  const otherTab = await run('submit',{...submit,id:crypto.randomUUID()});
+  assert.equal(otherTab.requests[0].payment.id,payment.id);
+  assert.equal(otherTab.requests[0].payment.until,payment.until);
+  const manager={...json,Authorization:'Bearer qa-admin'};
+  const staffChange=async change=>request(url+'operations-demo',200,{version:(await snapshot()).version,change},manager);
+  const blocked=await staffChange({kind:'block',id,block:{arrival:departure,departure:extra,units:1,
+    kind:'maintenance',reason:'Repair',unitIds:['101']}});
+  assert.ok(blocked.error);
+  await run('withdraw',{id:submit.id});
+  assert.equal(await available(),1);
+  const contested = {...submit,id:crypto.randomUUID(),action:'submit',token:session};
+  const rival = {...competitor,token:crypto.randomUUID()};
+  const race = await Promise.all([contested,rival].map(body=>fetch(url+'guest-checkout',{
+    method:'POST',headers:demo,body:JSON.stringify(body)
+  })));
+  assert.deepEqual(race.map(r=>r.status).sort(),[200,409]);
+  if (race[0].ok) await run('withdraw',{id:contested.id});
+  else await post({action:'cancel',token:rival.token});
+  const next = {...submit,id:crypto.randomUUID()};
+  const second = await run('submit',next);
+  const attempt = second.requests[0].payment;
+  assert.notEqual(attempt.id,payment.id);
+  // Move just the stored deadline past the clock, without an expiry worker.
+  await pool.query("update operations_demo.reservations set record=jsonb_set(record,'{requests,0,payment,until}',to_jsonb(now()-interval '1 second')) where property_id=$1 and reference=$2",[property,reference]);
+  assert.equal((await run('view')).requests[0].status,'expired');
+  assert.equal(await available(),1);
+  await assert.rejects(pool.query("update operations_demo.reservations set record=jsonb_set(record,'{requests,0,status}',to_jsonb('approved'::text)) where property_id=$1 and reference=$2",[property,reference]),{code:'40001'});
+  await post(competitor);
+  const latePayment={id:next.id,payment:attempt.id,amount:attempt.amount,currency:'PHP',outcome:'success'};
+  const review=await run('pay-change',latePayment);
+  assert.equal(review.requests[0].status,'payment_review');
+  assert.equal(review.departure,departure);
+  assert.equal(review.paid,200000);
+  assert.equal(await available(),0);
+  const resolve={kind:'review',reference,id:next.id,requestType:'modify',decision:'resolve',reason:'Receipt reconciled separately.'};
+  await request(url+'operations-demo',403,{version:(await snapshot()).version,change:resolve},staff);
+  assert.ok((await staffChange(resolve)).snapshot);
+  assert.equal((await run('pay-change',latePayment)).requests[0].status,'closed');
 });
