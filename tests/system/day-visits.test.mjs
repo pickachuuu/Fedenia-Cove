@@ -129,6 +129,50 @@ test('day-only cottage, dual-use rooms and overnight bookings share one calendar
   assert.deepEqual(await stayLabels('Amihan Beach Cottage'),['Day use']);
   assert.deepEqual(await stayLabels('Pearl Garden Room'),['Overnight','Day use']);
   assert.deepEqual(await stayLabels('Coral Family Loft'),['Overnight']);
+  await t.test('mobile wordmark stays visually still at fractional device scales', async () => {
+    for (const deviceScaleFactor of [1.482,1.366]) {
+      const phone = await browser.newPage({
+        viewport:{width:440,height:956}, deviceScaleFactor, isMobile:true, hasTouch:true,
+      });
+      try {
+        await phone.route('**/*', route => new URL(route.request().url()).origin === site ? route.continue() : route.abort());
+        await phone.goto(site+'/accommodation/');
+        const wordmark = phone.locator('.site-wordmark');
+        await wordmark.waitFor();
+        await phone.evaluate(() => document.fonts.ready);
+        // A stable CSS bounding box can still hide a one-pixel shift in the painted glyphs.
+        const clip = await wordmark.boundingBox();
+        const initial = await phone.screenshot({clip});
+        for (const y of [1,7,66,556,1137,1911,2222,3410]) {
+          await phone.evaluate(top => window.scrollTo(0,top),y);
+          const frame = await phone.screenshot({clip});
+          assert.ok(frame.equals(initial),`Wordmark moved at scroll ${y}, scale ${deviceScaleFactor}`);
+        }
+      } finally {
+        await phone.close();
+      }
+    }
+  });
+  await t.test('mobile navigation keeps the catalog in place and releases it on close', async () => {
+    await page.setViewportSize({width:390,height:844});
+    const card = page.getByRole('article',{name:'Sunset Cove Villa'});
+    await card.evaluate(el => el.scrollIntoView({block:'start'}));
+    const position = await page.evaluate(() => scrollY);
+    assert.ok(position > 0);
+    assert.ok(await card.evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
+    const menu = page.locator('.menu-toggle');
+    await menu.click();
+    const locked = () => page.evaluate(() => ['hidden','clip'].includes(getComputedStyle(document.documentElement).overflowY));
+    assert.ok(await locked());
+    await page.mouse.move(190,700);
+    await page.mouse.wheel(0,180);
+    await page.locator('.site-nav summary').click();
+    assert.equal(await page.evaluate(() => scrollY),position);
+    await menu.click();
+    assert.equal(await locked(),false);
+    assert.equal(await page.evaluate(() => scrollY),position);
+    await page.setViewportSize({width:1200,height:860});
+  });
   await stayType.click();
   await page.getByRole('option',{name:'Overnight',exact:true}).click();
   assert.equal(await results.count(),5);

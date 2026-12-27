@@ -205,12 +205,12 @@ import { bookingLabel, bookingLink } from '../lib/booking-access';
       transition: opacity 360ms ease-in-out;
     }
 
-    .site-wordmark {
+    .overlay .site-wordmark {
       transform: translateY(-5px);
       transition: opacity 280ms ease, transform 320ms ease, visibility 280ms;
     }
 
-    .site-header[data-past-hero] .site-wordmark {
+    .overlay[data-past-hero] .site-wordmark {
       transform: translateY(0);
     }
 
@@ -380,6 +380,27 @@ import { bookingLabel, bookingLink } from '../lib/booking-access';
   }
 
   @media (max-width: 68rem) {
+    /* A sticky header rounds its text against fractional scroll offsets on mobile.
+       Reserve the nav row in the page and paint the header relative to the viewport. */
+    :global(body.inner-page) {
+      --nav-row: max(2.75rem, 52px);
+      --header-scroll-offset: calc(var(--nav-row) + 1.25rem);
+      padding-block-start: var(--header-scroll-offset);
+    }
+    .site-header:not(.overlay) .site-nav { min-block-size: var(--nav-row); }
+    :global(html:has(.menu-toggle[aria-expanded="true"])) {
+      overflow: hidden;
+      scrollbar-gutter: stable;
+    }
+    .site-header {
+      --nav-tint: #102c48;
+      --nav-blur: none;
+      position: fixed;
+    }
+    /* Paint beyond fractional viewport edges without widening the page or moving the links. */
+    .site-header::after {
+      box-shadow: inset 0 -1px rgb(255 255 255 / 16%), 0 -2px 0 2px var(--nav-tint);
+    }
     .menu-toggle { display: inline-flex; }
     .site-menu {
       position: absolute;
@@ -389,19 +410,20 @@ import { bookingLabel, bookingLink } from '../lib/booking-access';
       visibility: hidden;
       pointer-events: none;
       opacity: 0;
-      clip-path: inset(0 0 100%);
+      clip-path: inset(0 -2px 100%);
       padding: 0 clamp(1.5rem, 5vw, 7rem) 1.5rem;
-      max-height: calc(100dvh - 100%);
+      max-height: calc(100svh - 100%);
       overflow-y: auto;
       overscroll-behavior: contain;
-      background: #102c48;
+      background: var(--nav-tint);
+      box-shadow: 0 0 0 2px var(--nav-tint);
       font-size: 1.125rem;
     }
     .menu-toggle[aria-expanded="true"] + .site-menu {
       visibility: visible;
       pointer-events: auto;
       opacity: 1;
-      clip-path: inset(0);
+      clip-path: inset(-1px -2px 0);
     }
     .menu-toggle path { transform-origin: center; }
     .menu-toggle[aria-expanded="true"] path:first-child { transform: rotate(45deg) translateY(3px); }
@@ -448,6 +470,7 @@ import { bookingLabel, bookingLink } from '../lib/booking-access';
   }
 
   @media (max-width: 42rem), (max-height: 30rem) {
+    :global(body.inner-page) { --nav-row: 2.75rem; }
     .site-header { padding-block: 0.75rem; }
     .site-logo, .site-header[data-scrolled] .site-logo { width: 2.75rem; }
     .site-wordmark-name { font-size: 1rem; }
@@ -459,6 +482,7 @@ import { bookingLabel, bookingLink } from '../lib/booking-access';
 </style>
 
 <script>
+  import Lenis from 'lenis';
   import { onPage } from '../lib/page';
 
   const header = document.querySelector<HTMLElement>('.site-header')!;
@@ -466,8 +490,20 @@ import { bookingLabel, bookingLink } from '../lib/booking-access';
   const menu = header.querySelector<HTMLElement>('.site-menu')!;
   const mobile = matchMedia('(max-width: 68rem)');
   const services = header.querySelector('details')!;
+  let pausedScroll: Lenis | undefined;
   const setExpanded = (expanded: boolean) => {
-    if (!expanded) services.open = false;
+    if (expanded) {
+      // Native overflow locking alone cannot stop an in-flight smooth scroll.
+      const scroll = Lenis.get(document.documentElement);
+      if (scroll && !scroll.isStopped) {
+        scroll.stop();
+        pausedScroll = scroll;
+      }
+    } else {
+      services.open = false;
+      pausedScroll?.start();
+      pausedScroll = undefined;
+    }
     toggle.setAttribute('aria-expanded', String(expanded));
     menu.inert = mobile.matches && !expanded;
   };
