@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 type Month = { unavailable: Set<string>; expires: number };
 
-export function useRoomCalendar(room: string | undefined, arrivalMonth: string, day = false, interval?: { start: number; end: number }) {
+export function useRoomCalendar(room: string | undefined, arrivalMonth: string, day = false, interval?: { start: number; end: number }, arrival?: string) {
   const [visibleMonth, setMonth] = useState('');
   const [retry, setRetry] = useState(0);
   const [result, setResult] = useState<{ key: string; unavailable?: Set<string> }>();
@@ -10,7 +10,7 @@ export function useRoomCalendar(room: string | undefined, arrivalMonth: string, 
   // Warm the initial month while the booking page loads. A stay quote always
   // performs its own live inventory check, independent of these calendar hints.
   const month = visibleMonth || arrivalMonth;
-  const key = room ? new URLSearchParams({ room, month, ...(day ? { mode: 'day' } : {}),
+  const key = room ? new URLSearchParams({ room, month, ...(day ? { mode: 'day' } : arrival ? { arrival } : {}),
     ...(day && interval ? { start: String(interval.start), end: String(interval.end) } : {}) }).toString() : '';
 
   useEffect(() => {
