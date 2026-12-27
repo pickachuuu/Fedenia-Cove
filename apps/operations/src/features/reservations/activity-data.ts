@@ -8,15 +8,23 @@ export type HistoryEntry = Omit<Activity, 'actor'> & {
   deposit?: Deposit;
 };
 
-export function reservationHistory({ activity, deposits }: Reservation): HistoryEntry[] {
+export function reservationHistory({ activity, deposits, reference, requests }: Reservation): HistoryEntry[] {
+  const history: HistoryEntry[] = [];
   const depositsByTime = new Map<string, Deposit[]>();
   for (const deposit of deposits) {
+    // Separate simulated receipts before matching desk events by timestamp.
+    const receipt = deposit.paymentReference;
+    const checkout = receipt === `SIM-${reference}`;
+    if (checkout || requests?.some(request => request.payment && !request.desk && receipt === `SIM-CHANGE-${request.payment.id}`)) {
+      const message = checkout ? 'Simulated website payment' : 'Simulated booking change payment';
+      history.push({ key: `deposit-${receipt}`, message, at: deposit.at, deposit });
+      continue;
+    }
     const matching = depositsByTime.get(deposit.at);
     if (matching) matching.push(deposit);
     else depositsByTime.set(deposit.at, [deposit]);
   }
 
-  const history: HistoryEntry[] = [];
   for (const [index, event] of activity.entries()) {
     if (event.message === sampleLoadedMessage) continue;
 
