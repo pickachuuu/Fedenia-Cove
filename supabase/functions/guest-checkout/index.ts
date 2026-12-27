@@ -72,6 +72,7 @@ Deno.serve(async req => {
         async () => {
           const saved = await admin.rpc('save_operations_demo',{...ids,p_version:data.version,
             p_action:action?'guest-request':'website-checkout',p_changes:change.changes});
+          if (saved.error?.code === '40001') return false;
           if (saved.error) throw saved.error;
           return saved.data === true;
         },
