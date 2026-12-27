@@ -306,13 +306,16 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
   await page.getByRole('timer').waitFor();
   await press('Cancel changes');
   await page.getByText(/Changes cancelled/).waitFor();
-  await press('Edit dates and guests');
-  await press('Add guest');
-  await press('Check revised price');
-  await page.getByText('Add a message to the resort').click();
-  await page.getByLabel('Message to the resort').fill('Please check');
-  await press('Accept quote and submit');
-  await press('Withdraw request');
+  for (const [step, guests] of [['Remove guest', '1 guest'], ['Add guest', '3 guests']]) {
+    await press('Edit dates and guests');
+    await press(step);
+    await press('Check revised price');
+    await page.getByText('Add a message to the resort').click();
+    await page.getByLabel('Message to the resort').fill('Please check');
+    await press('Accept quote and submit');
+    await page.locator('details[open] .quote-detail').getByText(new RegExp('· ' + guests + '$')).waitFor();
+    await press('Withdraw request');
+  }
   await editor.getByText('Extras', { exact: true }).click();
   await press('Add one Breakfast');
   await press('Check revised price');

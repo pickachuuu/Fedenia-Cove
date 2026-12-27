@@ -46,7 +46,7 @@ function Amounts({
         <>
           <p>
             {dateLabel(q.arrival)} · {time(q.start ?? 840)} → {q.arrival !== q.departure && dateLabel(q.departure) + ' · '}{time(q.end ?? 720)} ·{' '}
-            {q.partySize} guests
+            {q.partySize} {q.partySize === 1 ? 'guest' : 'guests'}
           </p>
           <p>{q.rooms.map((a) => a.quantity + ' × ' + a.name).join(', ')}</p>
         </>
