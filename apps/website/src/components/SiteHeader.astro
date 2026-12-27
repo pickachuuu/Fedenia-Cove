@@ -20,7 +20,10 @@ import { bookingLabel, bookingLink } from '../lib/booking-access';
     <button class="menu-toggle" type="button" aria-controls="site-menu" aria-expanded="false">
       Menu
       <svg width="20" height="16" viewBox="0 0 20 16" fill="none" aria-hidden="true">
-        <path d="M1 5h18M1 11h18" stroke="currentColor" stroke-width="1.5" />
+        <g stroke="currentColor" stroke-width="1.5">
+          <path d="M1 5h18" />
+          <path d="M1 11h18" />
+        </g>
       </svg>
     </button>
     <div class="site-menu" id="site-menu" data-lenis-prevent>
@@ -95,7 +98,8 @@ import { bookingLabel, bookingLink } from '../lib/booking-access';
   }
 
   /* Keep the blur off the parent so menus can sample the page behind them. */
-  .site-header:is([data-past-hero], :has(.menu-toggle[aria-expanded="true"]))::after {
+  .site-header::after {
+    opacity: 0;
     content: '';
     position: absolute;
     inset: 0;
@@ -105,6 +109,10 @@ import { bookingLabel, bookingLink } from '../lib/booking-access';
     -webkit-backdrop-filter: var(--nav-blur);
     backdrop-filter: var(--nav-blur);
     box-shadow: inset 0 -1px rgb(255 255 255 / 16%);
+  }
+
+  .site-header:is([data-past-hero], :has(.menu-toggle[aria-expanded="true"]))::after {
+    opacity: 1;
   }
 
   .site-nav {
@@ -128,6 +136,7 @@ import { bookingLabel, bookingLink } from '../lib/booking-access';
   }
 
   .site-home {
+    position: relative;
     display: inline-flex;
     flex: none;
     align-items: center;
@@ -136,13 +145,23 @@ import { bookingLabel, bookingLink } from '../lib/booking-access';
     text-decoration: none;
   }
 
+  /* Keep the hidden wordmark outside the logo's clickable area. */
+  .site-header:not([data-past-hero]) .site-wordmark {
+    position: absolute;
+    inset-inline-start: calc(100% + clamp(0.5rem, 1.4vw, 0.875rem));
+    pointer-events: none;
+  }
+
   .site-wordmark {
-    display: none;
+    display: grid;
+    gap: 0.25rem;
+    visibility: hidden;
+    opacity: 0;
   }
 
   .site-header[data-past-hero] .site-wordmark {
-    display: grid;
-    gap: 0.25rem;
+    visibility: visible;
+    opacity: 1;
   }
 
   .site-wordmark-name {
@@ -178,15 +197,25 @@ import { bookingLabel, bookingLink } from '../lib/booking-access';
 
   @media (prefers-reduced-motion: no-preference) {
     .site-header {
-      transition: padding-block 220ms ease, background-color 220ms ease;
+      transition: padding-block 280ms ease;
     }
 
-    .site-header::before {
-      transition: opacity 220ms ease;
+    .site-header::before,
+    .site-header::after {
+      transition: opacity 360ms ease-in-out;
+    }
+
+    .site-wordmark {
+      transform: translateY(-5px);
+      transition: opacity 280ms ease, transform 320ms ease, visibility 280ms;
+    }
+
+    .site-header[data-past-hero] .site-wordmark {
+      transform: translateY(0);
     }
 
     .site-logo {
-      transition: width 220ms ease;
+      transition: width 280ms ease;
     }
   }
 
@@ -243,7 +272,7 @@ import { bookingLabel, bookingLink } from '../lib/booking-access';
     .site-menu a:not(.booking-cta), summary {
       transition: translate 180ms ease-out;
     }
-    @media (hover: hover) {
+    @media (hover: hover) and (width > 68rem) {
       .site-menu a:not(.booking-cta):hover, summary:hover {
         translate: 0 -2px;
       }
@@ -355,20 +384,56 @@ import { bookingLabel, bookingLink } from '../lib/booking-access';
     .site-menu {
       position: absolute;
       inset: 100% 0 auto;
-      display: none;
+      display: block;
+      box-sizing: border-box;
+      visibility: hidden;
+      pointer-events: none;
+      opacity: 0;
+      clip-path: inset(0 0 100%);
       padding: 0 clamp(1.5rem, 5vw, 7rem) 1.5rem;
       max-height: calc(100dvh - 100%);
       overflow-y: auto;
       overscroll-behavior: contain;
-      background: var(--menu-tint);
-      -webkit-backdrop-filter: var(--nav-blur);
-      backdrop-filter: var(--nav-blur);
+      background: #102c48;
       font-size: 1.125rem;
     }
-    .menu-toggle[aria-expanded="true"] + .site-menu { display: block; }
-    .site-menu > a, summary { border-top: 1px solid #ffffff38; }
+    .menu-toggle[aria-expanded="true"] + .site-menu {
+      visibility: visible;
+      pointer-events: auto;
+      opacity: 1;
+      clip-path: inset(0);
+    }
+    .menu-toggle path { transform-origin: center; }
+    .menu-toggle[aria-expanded="true"] path:first-child { transform: rotate(45deg) translateY(3px); }
+    .menu-toggle[aria-expanded="true"] path:last-child { transform: rotate(-45deg) translateY(-3px); }
+
+    @media (prefers-reduced-motion: no-preference) {
+      /* Reveal from the header edge without moving the links or the page. */
+      .site-header::after { transition: opacity 220ms ease; }
+      .menu-toggle path { transition: transform 220ms ease; }
+      .site-menu {
+        transition: clip-path 220ms ease-in, opacity 220ms ease, visibility 220ms;
+      }
+      .menu-toggle[aria-expanded="true"] + .site-menu {
+        transition: clip-path 340ms cubic-bezier(.22,.75,.25,1), opacity 220ms ease;
+      }
+    }
+    /* The header already draws the top edge. Only divide adjacent menu rows. */
+    .site-menu > a:not(:first-child, .booking-cta),
+    .site-menu > details { border-top: 1px solid #ffffff38; }
+    .menu-toggle:focus-visible { outline-offset: -2px; }
+    .site-menu :is(a, summary):focus-visible { outline-offset: -4px; }
+    .site-menu .booking-cta:focus-visible { outline-color: #102c48; }
+    .site-menu a:not(.booking-cta), summary {
+      padding-inline: .75rem;
+      margin-inline: -.75rem;
+    }
+    .site-menu > details { margin-inline: -.75rem; padding-inline: .75rem; }
+    @media (hover: hover) {
+      .site-menu a:not(.booking-cta):hover, summary:hover { color: #c7e3ff; }
+    }
     .site-menu a:not(.booking-cta)::before, summary::before {
-      left: -0.75rem;
+      left: 0;
       top: 50%;
     }
     .services {
@@ -389,7 +454,7 @@ import { bookingLabel, bookingLink } from '../lib/booking-access';
     .site-wordmark-location { font-size: 0.625rem; }
   }
   @media (max-width: 23rem) {
-    .site-header[data-past-hero] .site-wordmark { display: none; }
+    .site-wordmark { display: none; }
   }
 </style>
 
@@ -398,14 +463,17 @@ import { bookingLabel, bookingLink } from '../lib/booking-access';
 
   const header = document.querySelector<HTMLElement>('.site-header')!;
   const toggle = header.querySelector('button')!;
+  const menu = header.querySelector<HTMLElement>('.site-menu')!;
+  const mobile = matchMedia('(max-width: 68rem)');
   const services = header.querySelector('details')!;
-  const close = () => {
-    services.open = false;
-    toggle.setAttribute('aria-expanded', 'false');
+  const setExpanded = (expanded: boolean) => {
+    if (!expanded) services.open = false;
+    toggle.setAttribute('aria-expanded', String(expanded));
+    menu.inert = mobile.matches && !expanded;
   };
+  const close = () => setExpanded(false);
   toggle.addEventListener('click', () => {
-    if (toggle.getAttribute('aria-expanded') === 'true') close();
-    else toggle.setAttribute('aria-expanded', 'true');
+    setExpanded(toggle.getAttribute('aria-expanded') !== 'true');
   });
   document.addEventListener('click', event => {
     if (!(event.target instanceof Element)) return;
@@ -424,7 +492,7 @@ import { bookingLabel, bookingLink } from '../lib/booking-access';
       toggle.focus();
     }
   });
-  matchMedia('(max-width: 68rem)').addEventListener('change', close);
+  mobile.addEventListener('change', close);
 
   document.addEventListener('astro:before-swap', ({ newDocument }) => {
     close();
