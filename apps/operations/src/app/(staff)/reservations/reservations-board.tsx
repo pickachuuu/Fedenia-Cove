@@ -50,7 +50,7 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
   const [currentPage, setCurrentPage] = useState<number>();
   const [day, setDay] = useState<string>();
   const [requestedWeek, setWeekStart] = useState<string>();
-  const [openingReference] = useState(initialReference);
+  const [openingReference, setOpeningReference] = useState(initialReference);
   const initialBooking = !requestedWeek && openingReference ? reservations.find(({ reference }) => reference === openingReference) : undefined;
   const weekStart = requestedWeek ?? weekBeginning(initialBooking && !isClosedBooking(initialBooking.status) ? initialBooking.arrival : propertyDate);
   const [accommodation, setAccommodation] = useState(allAccommodations.id);
@@ -66,6 +66,19 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
   const { containerRef: boardRef, capturePanels } = useStaffPanelMotion();
   const selectedReservation = canViewRegister ? reservations.find(({ reference }) => reference === selectedReference) : undefined;
   const operationReservation = reservations.find(({ reference }) => reference === operation?.reference);
+  // A tab switch clears the URL reference. Keep the calendar target and week
+  // mounted, but still handle a new deep link while the board is open.
+  if (openingReference !== initialReference) {
+    setOpeningReference(initialReference);
+    if (!mobile && initialReference) {
+      setSelectedReference(initialReference);
+      setWeekStart(undefined);
+      setDay(undefined);
+      setCalendarFilter(undefined);
+      setAccommodation(allAccommodations.id);
+    }
+  }
+
   const browsingHeading = showCalendar ? 'weekly-availability-heading' : 'booking-register-heading';
 
   useEffect(() => {
@@ -82,7 +95,7 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
 
   function revealCalendarBooking({ arrival, departure, units, wholeResort, reference }: Reservation, focus: boolean) {
     if (day) setDay(arrival);
-    if (departure <= weekStart || arrival >= addDays(weekStart, daysInWeek)) setWeekStart(weekBeginning(arrival));
+    if (focus || openingReference || departure <= weekStart || arrival >= addDays(weekStart, daysInWeek)) setWeekStart(weekBeginning(arrival));
 
     const category = categoryFilters(policy, rooms).find(({ id }) => id === accommodation);
     if (!wholeResort && accommodation !== allAccommodations.id &&
