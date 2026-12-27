@@ -136,36 +136,6 @@
   font-size: .8125rem;
   color: #496075;
 }
-.guest-extras .promo-code {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  column-gap: .625rem;
-  padding: .5rem .875rem;
-  border: 1px solid #a5b9ce;
-  border-radius: .75rem;
-  background: #fff;
-  color: #102c48;
-  font-size: .8125rem;
-  font-weight: 600;
-}
-.promo-code svg { grid-row: span 2; color: var(--blue); }
-.guest-extras .promo-code input {
-  min-width: 0;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: #102c48;
-  font: 500 1rem/1.5 Manrope, system-ui, sans-serif;
-}
-.promo-code input::placeholder { color: #425a70; opacity: 1; }
-.guest-extras .promo-code:focus-within {
-  border-color: var(--blue);
-  box-shadow: 0 0 0 3px #1256a018;
-}
-
 .room-picker, .chosen-rooms, .room-choices {
   display: grid;
   gap: .875rem;
@@ -561,3 +531,14 @@ main:has(.manage-booking.editing) {
   .booking-skeleton { animation: booking-pulse 1s ease-in-out infinite alternate; }
 }
 @keyframes booking-pulse { to { opacity: .48; } }
+
+.change-payment {
+  display: grid;
+  gap: .6rem;
+  padding: 1rem;
+  background: #edf5fc;
+  color: #10385f;
+  border-radius: 12px;
+}
+.change-payment [role="timer"] { font-weight: 700; font-variant-numeric: tabular-nums; }
+.change-payment .actions { flex-wrap: wrap; }

@@ -11,7 +11,7 @@ import { manilaToday, validateSearch, type Room } from '../lib/booking-preview';
 import { money, time } from '../lib/room-details';
 
 type Booking = ReturnType<typeof publicBooking>;
-type Preview = Summary & { immediate?: boolean; reviewReason?: string };
+type Preview = Summary & { payable?: boolean; immediate?: boolean; reviewReason?: string };
 function currentQuote(booking: Booking) {
   const { reference, status, editable, late, requests, spaces, addons, refunded, expectedArrivalMinutes, ...original } = booking;
   return original;
@@ -486,6 +486,7 @@ function StayView({
     </span>
   );
   const instant = preview?.immediate && !reason.trim();
+  const payable = preview?.payable && !reason.trim();
   const difference = preview ? preview.total - booking.total : 0;
   return (
     <div className="stay-editor">
@@ -612,7 +613,6 @@ function StayView({
                 <details className="edit-extras">
                   <summary>Extras</summary>
                   <GuestExtras
-                    showPromo={false}
                     addons={booking.addons}
                     rooms={selected}
                     value={draft.selection}
@@ -687,6 +687,7 @@ function StayView({
                   <Amounts data={preview} />
                 </div>
               </details>
+              {payable && <p>Continue to hold the rooms for up to 10 minutes. Your original booking stays confirmed until payment succeeds.</p>}
               {preview.reviewReason && <p>{preview.reviewReason}</p>}
               <details
                 className="edit-message"
@@ -696,7 +697,7 @@ function StayView({
               >
                 <summary>{reason ? 'Edit your message' : 'Add a message to the resort'}</summary>
                 <div className="guest-fields">
-                  {preview.immediate && <small>Adding a message sends the entire change to staff for review.</small>}
+                  {(preview.immediate || preview.payable) && <small>Adding a message sends the entire change to staff for review.</small>}
                   <textarea
                     aria-label="Message to the resort"
                     rows={2}
@@ -721,7 +722,7 @@ function StayView({
                 {notice ||
                   warning ||
                   (preview
-                    ? instant
+                    ? payable ? 'Availability is checked again before payment.' : instant
                       ? 'Your booking will update as soon as you confirm.'
                       : 'Your booking stays the same until staff approve your request.'
                     : changes.length
@@ -756,7 +757,7 @@ function StayView({
                       ? 'Sending…'
                       : 'Checking…'
                     : preview
-                      ? instant ? 'Confirm changes' : 'Accept quote and submit'
+                      ? payable ? 'Continue to payment' : instant ? 'Confirm changes' : 'Accept quote and submit'
                       : 'Check revised price'}
                 </button>
               </div>
@@ -854,6 +855,40 @@ export default function ManageBooking() {
   return <BookingAccess key={access.id} link={access.link} />;
 }
 
+function ChangePayment({ payment, pending, pay, refresh }: {
+  payment: NonNullable<Booking['requests'][number]['payment']>;
+  pending: boolean;
+  pay(outcome: 'success' | 'declined'): void;
+  refresh(): void;
+}) {
+  const [deadline] = useState(() => Date.now() + payment.remainingMs);
+  const [seconds, setSeconds] = useState(() => Math.ceil(payment.remainingMs / 1000));
+  const refreshed = useRef(false);
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setSeconds(left);
+      if (!left) window.clearInterval(timer);
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [deadline]);
+  useEffect(() => {
+    if (!seconds && !pending && !refreshed.current) {
+      refreshed.current = true;
+      refresh();
+    }
+  }, [seconds, pending, refresh]);
+  return <section className="change-payment" aria-label="Change payment">
+    <strong>Additional deposit · {money(payment.amount)}</strong>
+    <p>Rooms held for <span role="timer">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span></p>
+    <small>Demo payment only. Your original stay remains confirmed until payment succeeds.</small>
+    <div className="actions">
+      <button disabled={pending || !seconds} onClick={() => pay('success')}>Simulate payment</button>
+      <button className="secondary" disabled={pending || !seconds} onClick={() => pay('declined')}>Simulate decline</button>
+    </div>
+  </section>;
+}
+
 function BookingAccess({ link }: { link: string }) {
   const [booking, setBooking] = useState<Booking>();
   const [cancelling, setCancelling] = useState(false);
@@ -870,7 +905,7 @@ function BookingAccess({ link }: { link: string }) {
   const [opening, setOpening] = useState(accessEnabled && !!(link || session));
   const active = useRef(true);
   const b = booking;
-  const current = b?.requests.find((q) => ['pending', 'reconfirm'].includes(q.status));
+  const current = b?.requests.find((q) => ['pending', 'reconfirm', 'awaiting_payment', 'paying'].includes(q.status));
   function reset() {
     setCancelling(false);
     setPriced(undefined);
@@ -912,10 +947,16 @@ function BookingAccess({ link }: { link: string }) {
         const data = await guestAction<Booking>({ ...body, token });
         setBooking(data);
         if (body.action === 'arrival') setNotice('Expected arrival saved. Your reserved hours are unchanged.');
-        if (body.action === 'submit')
-          setNotice(data.requests.some(q => q.id === body.id && q.status === 'approved')
-            ? 'Booking updated. Your changes are confirmed.'
-            : 'Request sent. Your booking stays the same until staff approve it.');
+        const saved = data.requests.find(q => q.id === body.id);
+        if (body.action === 'view' && current?.status === 'paying' &&
+            data.requests.some(q => q.id === current.id && q.status === 'expired'))
+          setNotice('Payment hold expired. Your original booking is unchanged.');
+        if (body.action === 'submit' || body.action === 'pay-change' || body.action === 'start-change') {
+          if (saved?.status === 'approved') setNotice('Booking updated. Your changes are confirmed.');
+          if (saved?.status === 'pending') setNotice('Request sent. Your booking stays the same until staff approve it.');
+          if (saved?.status === 'payment_review') setNotice(saved.response ?? 'Payment needs staff review.');
+        }
+        if (body.action === 'withdraw' && saved?.status === 'withdrawn') setNotice('Changes cancelled. Your original booking is unchanged.');
         reset();
       }
     } catch (e) {
@@ -1014,7 +1055,7 @@ function BookingAccess({ link }: { link: string }) {
 
           {!cancelling && (
             <>
-              {b.editable && b.arrival === b.departure && b.start != null && b.end != null &&
+              {b.editable && current?.status !== 'paying' && b.arrival === b.departure && b.start != null && b.end != null &&
                 <EditArrival key={[b.reference,b.arrival,b.start,b.end,b.expectedArrivalMinutes].join('-')}
                   start={b.start} end={b.end} saved={b.expectedArrivalMinutes} pending={pending}
                   save={minutes => run({action:'arrival', date:b.arrival, minutes:minutes ?? null})} />}
@@ -1024,17 +1065,30 @@ function BookingAccess({ link }: { link: string }) {
                   <details key={q.id} open={current === q}>
                     <summary>
                       {q.type === 'cancel' ? 'Cancellation' : 'Change'} ·{' '}
-                      {q.status === 'reconfirm' ? 'Review new quote' : q.status}
+                      {q.status === 'reconfirm' ? 'Review new quote' : q.status === 'paying' ? 'Payment in progress' : q.status.replaceAll('_', ' ')}
                     </summary>
                     <div className="quote-detail">
                       <small>{new Date(q.at).toLocaleString()}</small>
                       <p>{q.reason}</p>
                       <p>{q.response}</p>
+                      {q.desk && q.status === 'paying' && <p>Please complete the extension at the front desk.</p>}
+                      {!q.desk && q.status === 'paying' && q.payment && (
+                        <ChangePayment key={q.payment.id} payment={q.payment} pending={pending}
+                          refresh={() => run({ action: 'view' })}
+                          pay={outcome => run({ action: 'pay-change', id: q.id, payment: q.payment!.id,
+                            amount: q.payment!.amount, currency: 'PHP', outcome })} />
+                      )}
+                      {q.status === 'awaiting_payment' && <p>Staff approved the quote. Rooms are reserved only when you start payment.</p>}
                       {q.proposed && (
                         <Amounts data={q.proposed} mode={b.editable && current === q ? 'current' : 'history'} />
                       )}
                       {b.editable && current === q && (
                         <div className="actions">
+                          {q.status === 'awaiting_payment' && (
+                            <button disabled={pending} onClick={() => run({ action: 'start-change', id: q.id, quote: q.proposed })}>
+                              Continue to payment
+                            </button>
+                          )}
                           {q.status === 'reconfirm' && (
                             <button
                               disabled={pending}
@@ -1048,7 +1102,7 @@ function BookingAccess({ link }: { link: string }) {
                             disabled={pending}
                             onClick={() => run({ action: 'withdraw', id: q.id })}
                           >
-                            Withdraw request
+                            {q.status === 'paying' ? 'Cancel changes' : 'Withdraw request'}
                           </button>
                         </div>
                       )}
@@ -1106,13 +1160,14 @@ function BookingAccess({ link }: { link: string }) {
           }}
           submit={() => {
             if (!preview) return;
-            const { immediate, reviewReason, ...quote } = preview;
+            const { immediate, reviewReason, payable, ...quote } = preview;
             void run({
               action: 'submit',
               input: draft,
               reason,
               id: crypto.randomUUID(),
               quote,
+              reserveFrom: payable && !reason.trim() ? currentQuote(b) : undefined,
               applyFrom: immediate && !reason.trim() ? currentQuote(b) : undefined,
               accepted: true,
             });
