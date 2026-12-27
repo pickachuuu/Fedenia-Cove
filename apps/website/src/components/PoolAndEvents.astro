@@ -11,7 +11,6 @@ import lamplight from '../assets/evening-detail.webp';
       <svg width="72" height="32" viewBox="0 0 72 32" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
         {[7,16,25].map(y => <path d={`M3 ${y} q5.5 -5 11 0t11 0t11 0t11 0t11 0t11 0`} />)}
       </svg>
-      <p class="kicker">Things to do</p>
       <h2>By the <em>pool</em></h2>
       <p>Slip into the water before sunset. Stay for the first golden reflections of the evening.</p>
       <a href="/activities">Explore activities</a>
@@ -24,7 +23,6 @@ import lamplight from '../assets/evening-detail.webp';
         <path d="M36 2Q36 20 20 20Q36 20 36 38Q36 20 52 20Q36 20 36 2Z" />
         <path d="M10 12v16M3 20h14m45-8v16m-7-8h14" />
       </svg>
-      <p class="kicker">The function hall</p>
       <h2>Private <em>events</em></h2>
       <p>Bring friends and family together for a birthday, a reunion or a private dinner in our function hall.</p>
       <p>Planning a wedding? Ask us whether the hall would suit your celebration.</p>
@@ -79,19 +77,13 @@ import lamplight from '../assets/evening-detail.webp';
     background: radial-gradient(ellipse at center, #20140dbd, #20140d91 50%, #20140d42);
   }
 
-  svg { width: clamp(3rem, 4vw, 5rem); height: auto; }
-  .kicker {
-    margin: 1rem 0 1.5rem;
-    font-size: clamp(0.6875rem, 0.8vw, 0.9375rem);
-    letter-spacing: 0.22em;
-    text-transform: uppercase;
-  }
+  svg { display: block; margin: 0 auto 1.25rem; width: clamp(3rem, 4vw, 5rem); height: auto; }
   h2 {
     margin: 0 0 1.75rem;
     font: 400 min(11vw, 19svh)/0.95 'Instrument Serif', Georgia, serif;
     letter-spacing: -0.035em;
   }
-  p:not(.kicker) { margin: 0.8em auto 0; max-width: 38ch; text-wrap: balance; }
+  p { margin: 0.8em auto 0; max-width: 38ch; text-wrap: balance; }
   a {
     display: inline-flex;
     align-items: center;

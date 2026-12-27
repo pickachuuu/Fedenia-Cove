@@ -69,7 +69,6 @@ const heroSrcSet = [
     </picture>
     <section class="hero-copy" aria-labelledby="welcome-title">
       <div class="hero-heading">
-        <p class="hero-location">Minglanilla, Cebu</p>
         <h1 id="welcome-title" class="hero-name"><span>Fedenia</span> <span>Cove</span></h1>
       </div>
       <div class="hero-actions">
@@ -77,7 +76,6 @@ const heroSrcSet = [
         <a class="booking-cta hero-booking" {...bookingLink}>{bookingLabel}</a>
       </div>
     </section>
-    <a class="hero-explore" href="#stay">Scroll to explore</a>
   </div>
   <section id="stay" class="stay-section" aria-labelledby="stay-title">
     <CoveStory />
@@ -124,45 +122,6 @@ const heroSrcSet = [
     background: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' width='160' height='160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23grain)' opacity='.055' d='M0 0h160v160H0z'/%3E%3C/svg%3E");
   }
 
-  .hero-explore {
-    position: absolute;
-    top: min(100svh, 100%);
-    transform: translateY(-100%);
-    left: 0;
-    z-index: 4;
-    display: flex;
-    gap: 1rem;
-    align-items: center;
-    padding: 2rem var(--page-gutter);
-    color: white;
-    background: radial-gradient(ellipse at center, #071e3999, transparent 70%);
-    font: 600 0.6875rem/1.5 Manrope, system-ui, sans-serif;
-    letter-spacing: 0.17em;
-    text-transform: uppercase;
-    text-decoration: none;
-    text-shadow: 0 1px 4px #071e39;
-  }
-
-  .hero-explore::before {
-    content: '';
-    height: 2.75rem;
-    width: 1px;
-    background: currentColor;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .hero-explore::before { animation: explore-line 2.6s ease-in-out infinite; }
-  }
-
-  @keyframes explore-line {
-    0%, 100% { transform: translateY(-6px) scaleY(0.65); }
-    50% { transform: translateY(6px); }
-  }
-
-  @media (max-height: 36rem), (min-aspect-ratio: 2/1) {
-    .hero-explore { display: none; }
-  }
-
   .hero-image,
   .hero-foreground {
     position: absolute;
@@ -198,13 +157,6 @@ const heroSrcSet = [
     z-index: 1;
   }
 
-  .hero-location {
-    margin: 0 0 clamp(0.875rem, 1.5vw, 1.75rem);
-    font: 600 clamp(0.6875rem, 0.9vw, 1rem)/1.4 system-ui, sans-serif;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-  }
-
   .hero-name span {
     display: inline-block;
   }
@@ -234,7 +186,6 @@ const heroSrcSet = [
       animation: hero-pull-back 3.2s cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
     }
 
-    .hero-location,
     .hero-name span,
     .hero-actions {
       animation: hero-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) 300ms backwards;
@@ -379,12 +330,6 @@ const heroSrcSet = [
       margin-inline: var(--page-gutter);
       margin-block-start: clamp(6.75rem, 16svh, 10rem);
       padding-block-end: 1.5rem;
-    }
-
-    .hero-location {
-      margin-block-end: 0.75rem;
-      color: #e5efff;
-      letter-spacing: 0.16em;
     }
 
     .hero-name {

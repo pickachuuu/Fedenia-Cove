@@ -15,7 +15,6 @@ import terrace from '../assets/stay-terrace.webp';
         <path d="M21 62q6-4 13 0t13 0 13 0 13 0 13 0 13 0M34 70q6-4 13 0t13 0 13 0 13 0" />
       </g>
     </svg>
-    <p class="eyebrow">The story of Fedenia Cove</p>
     <h2 id="stay-title"><span>From Santorini</span> <em>to Cebu</em></h2>
     <p class="story-text">Our owner’s love of vintage design led to a fascination with Santorini. A blue dome above a whitewashed wall. A glimpse of the sea through an arch.</p>
     <p class="story-text">Those details are finding a new home at Fedenia Cove, now taking shape in Minglanilla, Cebu.</p>
@@ -48,13 +47,7 @@ import terrace from '../assets/stay-terrace.webp';
   }
 
   .story-copy { grid-area: copy; }
-  .sun { width: clamp(4.5rem, 6.5vw, 8rem); }
-  .eyebrow {
-    margin: 1.25rem 0 1.75rem;
-    font: 600 clamp(0.65rem, 0.78vw, 0.875rem)/1.4 Manrope, sans-serif;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-  }
+  .sun { display: block; margin: 0 auto 1.25rem; width: clamp(4.5rem, 6.5vw, 8rem); }
   h2 {
     margin: 0 0 clamp(1.75rem, 2.5vw, 3rem);
     font: 400 7.1vw/0.94 'Instrument Serif', Georgia, serif;

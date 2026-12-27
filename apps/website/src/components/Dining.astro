@@ -13,7 +13,6 @@ import spritz from '../assets/citrus-spritz.webp';
         <ellipse cx="59" cy="28" rx="4.6" ry="7.6" transform="rotate(28 59 28)"/>
         <ellipse cx="86" cy="57" rx="5" ry="8" transform="rotate(-32 86 57)"/>
       </svg>
-      <p class="label">Dining &amp; Bar</p>
       <h2 id="dining-title">A taste of the <em>Mediterranean</em></h2>
     </div>
     <div class="photographs">
@@ -53,8 +52,7 @@ import spritz from '../assets/citrus-spritz.webp';
   .intro { grid-area: intro; align-self: end; }
   .olive { display: block; width: clamp(5rem, 7vw, 8rem); margin-bottom: 1.75rem; color: #6e7955; }
   p { margin: 0; text-wrap: pretty; }
-  .label { font-size: clamp(0.6875rem, 0.8vw, 0.875rem); font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; }
-  h2 { margin: 1.125rem 0 0; font: 400 min(6.7vw, 8.25rem)/0.98 'Instrument Serif', Georgia, serif; letter-spacing: -0.035em; }
+  h2 { margin: 0; font: 400 min(6.7vw, 8.25rem)/0.98 'Instrument Serif', Georgia, serif; letter-spacing: -0.035em; }
   em { display: block; }
   .copy { grid-area: copy; color: #233f56; max-width: 35ch; padding-top: 1.75rem; }
   a {
@@ -84,7 +82,7 @@ import spritz from '../assets/citrus-spritz.webp';
     .layout { grid-template-columns: 1fr; grid-template-areas: 'intro' 'photos' 'copy'; }
     .intro, .copy { text-align: center; justify-self: center; }
     .olive { margin: 0 auto 1.25rem; width: 4rem; }
-    h2 { font-size: min(15vw, 6rem); margin: 0.75rem 0 2rem; }
+    h2 { font-size: min(15vw, 6rem); margin: 0 0 2rem; }
     .photographs { width: 100%; }
     a { margin-top: 1.5rem; }
   }
