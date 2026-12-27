@@ -115,7 +115,7 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
   assert.equal(await page.locator('aside figure img').count(),3);
   await press('Retry');
   await page.getByText(website.description).waitFor();
-  const cached = await page.evaluate(key => JSON.parse(sessionStorage.getItem(key)), 'cove:spaces:v1:' + system.origin);
+  const cached = await page.evaluate(key => JSON.parse(sessionStorage.getItem(key)), 'cove:spaces:v2:' + system.origin);
   assert.equal(cached.spaces.length, 1);
   assert.ok(!['available', 'stayPrice', 'nightly', 'prices'].some(key => key in cached.spaces[0]));
   await press('Filters');
@@ -131,7 +131,7 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
       const snapshot = JSON.parse(sessionStorage.getItem(key));
       snapshot.time -= 60_000;
       sessionStorage.setItem(key, JSON.stringify(snapshot));
-    }, 'cove:spaces:v1:' + system.origin);
+    }, 'cove:spaces:v2:' + system.origin);
     const gate = Promise.withResolvers();
     const sent = Promise.withResolvers();
     await page.route(endpoint, async route => {
@@ -170,7 +170,25 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
   await page.getByText('Rain shower · Balcony').waitFor();
   await page.goto(site + '/book/');
   await page.getByText(website.description).waitFor();
+  // Extend the one-night default for the two-night checkout and refund scenario.
+  await press(/Choose stay dates/);
+  const firstNight = page.locator('[role=gridcell] [data-selected=true]').first();
+  await page.locator('.arrival-key').filter({hasText:/check-in/}).waitFor();
+  await firstNight.click();
+  await page.locator('.arrival-key').filter({hasText:/check-out/}).waitFor();
+  // Focus may reset as the calendar switches from arrival to checkout availability.
+  // Choose the intended date explicitly, including stays across a month boundary.
+  const arrival = await page.evaluate(() => JSON.parse(sessionStorage.getItem('guest-stay')).search.arrival);
+  const checkout = new Date(Date.parse(arrival) + 2 * 86400000);
+  const label = checkout.toLocaleDateString('en-US', {timeZone:'UTC',month:'long',day:'numeric',year:'numeric'});
+  if (checkout.toISOString().slice(0,7) !== arrival.slice(0,7)) {
+    await page.getByRole('button',{name:/Next month/i}).click();
+    await page.locator('.arrival-key').filter({hasText:/check-out/}).waitFor();
+  }
+  await page.getByRole('gridcell').getByRole('button',{name:new RegExp(label)}).click();
+  await page.locator('.stay-length',{hasText:'2 nights'}).waitFor();
   await press('Add to stay, Loft');
+  await press(/View trip/);
   assert.equal(await page.getByText('Sky Bike', { exact: true }).count(), 0);
   const addBreakfast = page.getByRole('button', { name: 'Add one Breakfast' });
   if (await addBreakfast.isVisible()) await addBreakfast.click();
@@ -182,6 +200,7 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
   await page.getByRole('link', { name: /Rooms & villas/ }).click();
   await page.locator('.room-media').waitFor();
   assert.ok(await booking.evaluate(el => el === document.querySelector('astro-island')));
+  await press(/View trip/);
   await press('Continue to booking');
   await page.getByLabel('Full name').fill('Demo Guest');
   await page.getByLabel('Email address').fill('guest@example.test');
@@ -249,7 +268,7 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
   await press('Edit rooms');
   await press('Add one Loft');
   await press('Check revised price');
-  await page.getByText('Staff need to verify the additional deposit.').waitFor();
+  await page.getByText(/Continue to hold the rooms|within the cancellation window/).waitFor();
   assert.deepEqual(await page.getByRole('row', { name: /Loft/ }).locator('td').allTextContents(), ['1', '2']);
   await press('Edit');
   await press('Edit rooms');
@@ -265,6 +284,19 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
   await press('Check revised price');
   await page.getByRole('heading', { name: 'Review your changes' }).waitFor();
   assert.deepEqual(await page.getByRole('row', { name: /Guests/ }).locator('td').allTextContents(), ['2', '3']);
+  await press('Continue to payment');
+  await page.getByRole('timer').waitFor();
+  await press('Simulate decline');
+  await page.getByText(/Demo payment declined/).waitFor();
+  await page.reload();
+  await page.getByRole('timer').waitFor();
+  await press('Cancel changes');
+  await page.getByText(/Changes cancelled/).waitFor();
+  await press('Edit dates and guests');
+  await press('Add guest');
+  await press('Check revised price');
+  await page.getByText('Add a message to the resort').click();
+  await page.getByLabel('Message to the resort').fill('Please check');
   await press('Accept quote and submit');
   await press('Withdraw request');
   await editor.getByText('Extras', { exact: true }).click();
@@ -300,8 +332,8 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
   await page.locator('.booking-tools summary').click();
   await press('Refresh booking');
   await page.getByText('No deposit or balance is due.').waitFor();
-  await page.getByText('Change · withdrawn').click();
-  await page.getByText('Past quote ₱9,800', { exact: false }).waitFor();
+  await page.getByText('Change · withdrawn').first().click();
+  await page.locator('details[open]').getByText('Past quote ₱9,800', { exact: false }).first().waitFor();
   for (const [amount, label] of [
     [0, '₱0'],
     [100000, '₱1,000'],
