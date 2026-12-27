@@ -12,3 +12,7 @@ Read the [PMS foundation and reservations plan](docs/booking-system-plan.md) bef
 - Use the Fedenia Cove Santorini palette in Operations. Pair Santorini blue (`#1256A0`) with white (`#FFFFFF`), using the white brand mark on a blue background. Use flat surfaces and place decorative icons directly on them. Reserve icon button backgrounds for interactive controls and use a straight underline for active tabs.
 - Use the system sans-serif font throughout the Operations dashboard, including headings, navigation, and metrics.
 - Implement only the slice requested for the current task.
+
+## Supabase access
+
+For authorized Supabase work, use the existing `SUPABASE_ACCESS_TOKEN`. The main checkout stores it in the ignored `.env.supabase.local`, which linked worktrees do not inherit. If the variable is unset, load it in a subshell with `set -a` and `source "$(git rev-parse --path-format=absolute --git-common-dir)/../.env.supabase.local"` before running the CLI. Verify the target project against the app configuration. Try this token before asking for a login. Never print the token, commit it, or expose it to the browser.
