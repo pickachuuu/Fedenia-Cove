@@ -1,3 +1,4 @@
+import { addDays } from '../../supabase/functions/_shared/demo/preview-data.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, firefox, webkit } from 'playwright';
@@ -44,12 +45,21 @@ for (const engine of (process.env.UI_BROWSERS || 'chromium').split(',')) {
       await page.getByRole('heading', { name: 'Dashboard' }).waitFor();
     });
     await t.test('Review overnight cottage bookings without changing inventory', async () => {
-      await go('/reservations');
-      const review = page.getByRole('tab', { name: /Needs relocation/ });
-      await review.click();
-      await page.getByText(/Arrange a sleeping space/).waitFor();
-      assert.ok(await page.getByText(/Cottage/).count());
-      await page.getByRole('tab', { name: /All bookings/ }).click();
+      const { reservations } = state.store.getState();
+      const cottage = reservations.find(r => r.units[0].type === 'cottage-1' && r.arrival >= state.day && r.status === 'confirmed');
+      const legacy = { ...cottage, departure: addDays(cottage.arrival, 1), schedule: undefined };
+      state.store.setState({ reservations: reservations.map(r => r === cottage ? legacy : r) });
+      try {
+        await go('/reservations');
+        const review = page.getByRole('tab', { name: /Needs relocation/ });
+        await review.click();
+        await page.getByText(/Arrange a sleeping space/).waitFor();
+        assert.ok(await page.getByText(/Cottage/).count());
+        await page.getByRole('tab', { name: /All bookings/ }).click();
+        assert.deepEqual(state.changes, []);
+      } finally {
+        state.store.setState({ reservations });
+      }
       await go('/');
     });
     await t.test('Connection details and continuity links stay inside Profile', async () => {
@@ -213,6 +223,10 @@ for (const engine of (process.env.UI_BROWSERS || 'chromium').split(',')) {
         await page.setViewportSize(desktop);
       }
     });
+    // Leave room for both new stays and the desktop reassignment.
+    state.store.setState(({ reservations }) => ({
+      reservations: reservations.filter(r => r.status !== 'pending' || !r.units.some(unit => unit.type === 'guest-room')),
+    }));
     await t.test('Keyboard opens and dismisses creation, dirty form keeps draft or discards',async () => {
       await go('/');
       const open = button(page,'New reservation');
@@ -227,7 +241,7 @@ for (const engine of (process.env.UI_BROWSERS || 'chromium').split(',')) {
       await open.click();
       await button(dialog,'Continue').click();
       await button(dialog,'Add Guest Room').click();
-      await page.keyboard.press('Escape');
+      await button(dialog,'Remove Guest Room').press('Escape');
       await button(page,'Keep editing').click();
       await button(dialog,'Remove Guest Room').waitFor();
       assert.ok(await button(dialog,'Remove Guest Room').isEnabled());
