@@ -17,6 +17,8 @@ export function calendarQuery(params: URLSearchParams) {
   const day = params.get('mode') === 'day';
   if (!room || !month || !readDate(month + '-01') || month >= '9999-12') return;
   if (params.size === 2) return { month, room };
+  const arrival = params.get('arrival');
+  if (params.size === 3 && arrival && readDate(arrival)) return { month, room, arrival };
   if (!day) return;
   if (params.size === 3) return { month, room, day };
   const start = params.get('start'), end = params.get('end');
@@ -29,8 +31,8 @@ function activeBookings(snapshot: Snapshot, now: number) {
     !(r.status === 'pending' && r.holdUntil && Date.parse(r.holdUntil) <= now));
 }
 
-// Only report check-in dates. Unit assignments and inventory counts stay private.
-export function unavailableArrivals(snapshot: Snapshot, query: {month: string; room: string; day?: boolean; start?: number; end?: number}, now = Date.now()) {
+// With an arrival, report unavailable checkout dates for the entire stay. Unit assignments and inventory counts stay private.
+export function unavailableArrivals(snapshot: Snapshot, query: {month: string; room: string; arrival?: string; day?: boolean; start?: number; end?: number}, now = Date.now()) {
   const candidates = snapshot.rooms.flatMap(room => {
     const id = listedId(room);
     if (!id || (query.room !== 'any' && id !== query.room)) return [];
@@ -47,18 +49,26 @@ export function unavailableArrivals(snapshot: Snapshot, query: {month: string; r
   const today = new Date(now + 8 * 3600000).toISOString().slice(0, 10);
   const bookings = activeBookings(snapshot, now);
   const unavailable: string[] = [];
-  for (let arrival = query.month + '-01'; arrival.startsWith(query.month); arrival = addDays(arrival, 1)) {
-    if (arrival < today) continue;
+  for (let date = query.month + '-01'; date.startsWith(query.month); date = addDays(date, 1)) {
+    if (date < today || (query.arrival && date <= query.arrival)) continue;
+    const arrival = query.arrival ?? date;
     const open = candidates.some(({ room, schedule }) => {
-      const stay = { arrival, departure: query.day ? arrival : addDays(arrival, room.minimumNights ?? 1), schedule };
-      return (!query.day || begins(stay) > localMinute(now)) && !bookingRestriction(stay, terms, today) && availableUnits(room, stay, bookings) > 0;
+      const departure = query.arrival ? date : query.day ? arrival : addDays(arrival, room.minimumNights ?? 1);
+      const stay = { arrival, departure, schedule };
+      return (!query.day || begins(stay) > localMinute(now)) && !bookingRestriction(stay, terms, today)
+        && availableForStay(room, stay, bookings) > 0;
     });
-    if (!open) unavailable.push(arrival);
+    if (!open) unavailable.push(date);
   }
   return unavailable;
 }
 
 type Search = { arrival: string; departure: string };
+
+function availableForStay(room: AccommodationType, stay: Search & { schedule: Schedule }, bookings: Reservation[]) {
+  if (stay.schedule.kind === 'overnight' && nights(stay) < (room.minimumNights ?? 1)) return 0;
+  return availableUnits(room, stay, bookings);
+}
 
 function scheduleFor(rate: Rate, dates: Search): Schedule | undefined {
   if (dates.arrival !== dates.departure) {
@@ -86,7 +96,7 @@ export function guestAvailability(snapshot: Snapshot, dates: Search,
       const stay = { arrival: dates.arrival, departure: dates.departure, schedule };
       const timed = schedule.kind !== 'overnight';
       const minimum = timed ? 0 : room.minimumNights ?? 1;
-      const available = restriction || (timed && begins(stay) <= localMinute(now)) || nights(stay) < minimum ? 0 : availableUnits(room, stay, bookings);
+      const available = restriction || (timed && begins(stay) <= localMinute(now)) ? 0 : availableForStay(room, stay, bookings);
       const quote = available ? quoteStay(stay, 1, { [room.id]: 1 }, bookings, undefined, undefined, [room], snapshot.policy, today) : null;
       if (quote && 'error' in quote) throw Error('Rate unavailable');
       const ids = listingPhotos(room).filter(id => /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id));
