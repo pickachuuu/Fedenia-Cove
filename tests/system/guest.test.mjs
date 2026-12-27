@@ -69,6 +69,26 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
   await page.route('**/*', (route) =>
     [site, system.origin].includes(new URL(route.request().url()).origin) ? route.continue() : route.abort()
   );
+  await t.test('the homepage photo reveal plays once per tab and respects reduced motion', async () => {
+    const home = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'no-preference' });
+    home.setDefaultTimeout(5000);
+    try {
+      await home.route('**/*', route => new URL(route.request().url()).origin === site ? route.continue() : route.abort());
+      await home.goto(site + '/', { waitUntil: 'domcontentloaded' });
+      await home.locator('.cove-intro.ready').waitFor();
+      await home.locator('.cove-intro.opening').waitFor();
+      await home.locator('.cove-intro').waitFor({ state: 'detached' });
+      await home.reload();
+      assert.equal(await home.locator('.cove-intro').count(), 0);
+      await home.evaluate(() => sessionStorage.clear());
+      await home.emulateMedia({ reducedMotion: 'reduce' });
+      await home.reload();
+      assert.equal(await home.locator('.cove-intro').count(), 0);
+      assert.equal(await home.locator('.hero-name span').first().evaluate(el => getComputedStyle(el).opacity), '1');
+    } finally {
+      await home.close();
+    }
+  });
   await t.test('Services and Book Now share the ink transition on desktop and mobile', async () => {
     const nav = await browser.newPage({ reducedMotion: 'no-preference' });
     nav.setDefaultTimeout(8000);
