@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
-import { systemFixture } from './fixture.mjs';
+import { systemFixture, websitePort } from './fixture.mjs';
 
 test('mobile website checkout and private reservation requests', { timeout: 60000 }, async (t) => {
   const system = await systemFixture(t);
@@ -35,10 +35,10 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
     system.admin,
     { policy: { start: 840, end: 720, cleaning: 0, catalog } },
   ]);
-  const site = 'http://127.0.0.1:4695';
+  const site = 'http://127.0.0.1:' + websitePort;
   const server = spawn(
     process.execPath,
-    ['../../node_modules/astro/bin/astro.mjs', 'dev', '--host', '127.0.0.1', '--port', '4695'],
+    ['../../node_modules/astro/bin/astro.mjs', 'dev', '--host', '127.0.0.1', '--port', websitePort],
     {
       cwd: 'apps/website',
       env: {

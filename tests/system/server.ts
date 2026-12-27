@@ -1,10 +1,10 @@
 // Only the disposable SQL adapter and local HTTP listener are reachable.
-const [address, property] = Deno.args;
+const [address, property, websitePort] = Deno.args;
 if (!/^127\.0\.0\.1:\d+$/.test(address)) throw Error('Local database adapter required');
 const config: Record<string,string> = {
   SUPABASE_URL: 'http://' + address, SUPABASE_SERVICE_ROLE_KEY: 'mock',
   RESEND_BOOKINGS_API_KEY: 'mock',
-  DEMO_WEBSITE_ORIGIN: 'http://127.0.0.1:4695',
+  DEMO_WEBSITE_ORIGIN: 'http://127.0.0.1:' + websitePort,
   OPERATIONS_PROPERTY_ID: property, DEMO_CHECKOUT_KEY: 'test-checkout',
 };
 Deno.env.get = key => config[key];

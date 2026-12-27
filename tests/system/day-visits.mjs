@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { guestCatalog } from '../../supabase/functions/_shared/demo/guest-catalog.ts';
 import { sampleListings } from '../../supabase/functions/_shared/demo/listing-defaults.ts';
-import { systemFixture } from './fixture.mjs';
+import { systemFixture, websitePort } from './fixture.mjs';
 
 // Disposable PostgreSQL and loopback-only Edge Functions, with captured email.
 export async function visitPreview(t) {
@@ -35,8 +35,8 @@ export async function visitPreview(t) {
   });
   rooms.sort((a, b) => a.nightlyPrice - b.nightlyPrice);
   await system.pool.query("select save_operations_demo($1,$2,0,'seed',$3)", [system.property,system.admin,{rooms}]);
-  const site = 'http://127.0.0.1:4695';
-  const server = spawn(process.execPath, ['../../node_modules/astro/bin/astro.mjs','dev','--host','127.0.0.1','--port','4695'], {
+  const site = 'http://127.0.0.1:' + websitePort;
+  const server = spawn(process.execPath, ['../../node_modules/astro/bin/astro.mjs','dev','--host','127.0.0.1','--port',websitePort], {
     cwd:'apps/website', stdio:'inherit',
     env:{ ...process.env, PUBLIC_SUPABASE_URL:system.origin, PUBLIC_SUPABASE_PUBLISHABLE_KEY:'mock', DEMO_CHECKOUT_KEY:'test-checkout' },
   });
