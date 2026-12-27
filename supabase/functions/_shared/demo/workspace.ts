@@ -84,8 +84,25 @@ export function createWorkspace(startDate: string, actor: string, preview: boole
     }
 
     function expireHolds() {
-      const { reservations } = get();
       const now = Date.now();
+      const source = get().reservations;
+      // Availability checks also evaluate deadlines on read. Persist the
+      // transition on staff refresh so no scheduler is required to free rooms.
+      if (source.some(r => r.requests?.some(q => q.status === 'paying' && q.payment && Date.parse(q.payment.until) <= now))) {
+        const at = new Date(now).toISOString();
+        set({ reservations: source.map(r => {
+          const expired = r.requests?.filter(q => q.status === 'paying' && q.payment && Date.parse(q.payment.until) <= now);
+          if (!expired?.length) return r;
+          return { ...r, requests: r.requests?.map(q => {
+            if (!expired.includes(q) || !q.payment) return q;
+            const { id, until, amount } = q.payment;
+            return { ...q, status: 'expired' as const, updatedAt: at, payment: { id, until, amount },
+              response: 'The payment hold expired. Your original booking is unchanged.',
+              history: [...(q.history ?? []), { at, actor: 'System', status: 'expired' as const }] };
+          }), activity: [{ at, actor: 'System', message: 'Change payment hold expired' }, ...r.activity] };
+        }) });
+      }
+      const { reservations } = get();
       const expired = reservations.filter(({ status, holdUntil }) => status === 'pending' && holdUntil && Date.parse(holdUntil) <= now);
       if (!expired.length) return;
 

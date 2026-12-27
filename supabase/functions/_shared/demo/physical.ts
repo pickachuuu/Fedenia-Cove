@@ -16,6 +16,14 @@ export function assignmentLabel(line: Unit, rooms: AccommodationType[]) {
 }
 
 type Span = { start: number; end: number; label: string; reference?: string };
+// A modification owns the union of both stays until payment. Keep the
+// proposal inside its parent so it never counts as a second sale or guest.
+export function modificationHold(r: Reservation, now = Date.now()) {
+  if (r.status !== 'confirmed') return;
+  if (r.inventoryHold && Date.parse(r.inventoryHold.until) > now) return r.inventoryHold;
+  return r.requests?.find(q => q.status === 'paying' && q.payment && Date.parse(q.payment.until) > now)?.payment;
+}
+
 function occupancy(r: Reservation) {
   const inHouse = r.checkedInAt && !r.checkedOutAt;
   const start = r.checkedInAt ? Math.min(begins(r), localMinute(Date.parse(r.checkedInAt))) : begins(r);
@@ -31,6 +39,10 @@ export function commitments(room: AccommodationType, id: string, reservations: R
   }
   for (const r of reservations) {
     if (!activeBooking(r) || r.reference === skip) continue;
+    const held = modificationHold(r)?.held;
+    const heldLine = held?.units.find(u => u.type === room.id && u.assignment?.unitId === id);
+    if (held && heldLine) spans.push({ start: begins(held), end: ends(held) + (heldLine.cleaning ?? 0),
+      reference: r.reference, label: 'Change payment hold' });
     const line = r.units.find(u => u.type === room.id && (!u.assignment || u.assignment.unitId === id));
     if (!line && !r.wholeResort) continue;
     const { start, end: checkout, inHouse } = occupancy(r);
@@ -115,6 +127,7 @@ export function suggestMove(room: AccommodationType, start: number, end: number,
     const ref = conflicts[0]?.reference;
     if (!ref || conflicts.some(s => s.reference !== ref)) continue;
     const booking = reservations.find(r => r.reference === ref)!;
+    if (modificationHold(booking)) continue;
     const lines = booking.units.filter(l => l.type === room.id);
     const line = lines.find(l => l.assignment?.unitId === unit.id);
     if (!line?.lineId || line.assignment?.locked || booking.wholeResort || booking.checkedInAt || begins(booking) <= localMinute()) continue;

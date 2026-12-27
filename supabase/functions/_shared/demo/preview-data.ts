@@ -1,7 +1,7 @@
 import { dayOnly } from './catalog.ts';
 import { normalize, quoteAddons, calculateExtras, emptyCatalog, sameSelection, type Purchase, type Selection } from './commerce.ts';
 export * from './commerce.ts';
-import { localMinute, blockStart, blockEnd, freeUnits } from './physical.ts';
+import { modificationHold, localMinute, blockStart, blockEnd, freeUnits } from './physical.ts';
 export * from './physical.ts';
 import { adjustedRate, bookingRestriction, defaultTerms, type BookingTerms, type Charge, defaultPolicy, resortSchedule, type ResortPolicy, begins, dayMinute, duration, ends, matchesRate, overnight, rateLabels, ratesFor, sameSchedule, validSchedule, type Rate, type Schedule } from './rates.ts';
 export * from './rates.ts';
@@ -114,6 +114,8 @@ export type CancellationReason = typeof cancellationReasons[number];
 export type Reservation = Stay & Quote & {
   companionReference?: string;
   cancellationReason?: CancellationReason;
+  // Calendar-only projection, without guest messages, prices or receipts.
+  inventoryHold?: { until: string; held: Stay & { units: Unit[] } };
   requests?: import('./requests.ts').GuestRequest[];
   createdAt?: string;
   emailScheduleStartedAt?: string;
@@ -323,6 +325,12 @@ export function wholeResortConflict(stay: Stay, reservations: Reservation[], edi
   const cleaning = new Map(rooms.map(room => [room.id, room.cleaning ?? 0]));
   for (const reservation of reservations) {
     if (reservation.reference === editingReference || isClosedBooking(reservation.status)) continue;
+    const held = modificationHold(reservation)?.held;
+    if (held && begins(held) < ends(stay) + Math.max(0, ...held.units.map(u => cleaning.get(u.type) ?? 0)) &&
+        ends(held) + Math.max(0, ...held.units.map(u => u.cleaning ?? 0)) > begins(stay)) {
+      const date = held.arrival > stay.arrival ? held.arrival : stay.arrival;
+      if (!firstConflict || date < firstConflict) firstConflict = date;
+    }
     const cleanup = reservation.wholeResort ? Math.max(0, ...cleaning.values())
       : Math.max(0, ...reservation.units.map(unit => cleaning.get(unit.type) ?? 0));
     const buffer = Math.max(0, ...reservation.units.map(unit => unit.cleaning ?? 0));

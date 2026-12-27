@@ -1,6 +1,16 @@
+import { modificationHold } from './physical.ts';
+import type { Reservation } from './preview-data.ts';
 import type { DemoSnapshot } from './commands.ts';
 import type { WorkspaceState } from './workspace.ts';
 import type { StaffPermission } from '../staff-permissions.ts';
+
+function inventoryHold(r: Reservation) {
+  const payment = modificationHold(r);
+  if (!payment?.held) return;
+  const { arrival, departure, schedule, units } = payment.held;
+  return { until: payment.until, held: { arrival, departure, schedule,
+    units: units.map(unit => ({ ...unit, nightlyPrice: 0, ratePrice: 0 })) } };
+}
 
 // Never serialize the workspace wholesale. Preview sessions use the same projection as the Edge Function.
 export function staffSnapshot(state: WorkspaceState, version: number, permissions: readonly StaffPermission[]): DemoSnapshot {
@@ -16,11 +26,15 @@ export function staffSnapshot(state: WorkspaceState, version: number, permission
       : bookings && permissions.includes('reservations.notes.view')),
     communications: bookings && permissions.includes('communications.view') ? communications : [],
     notifications: bookings ? notifications : [],
-    reservations: bookings ? reservations : !inventory ? [] : reservations.map(({ reference, status, arrival, departure, schedule, units, checkedInAt, checkedOutAt, wholeResort }) => ({
-      reference, status, arrival, departure, schedule, checkedInAt, checkedOutAt, wholeResort,
-      units: units.map(unit => ({ ...unit, nightlyPrice: 0, ratePrice: 0 })),
-      guest: { name: 'Reserved', email: '', phone: '' },
-      partySize: 0, total: 0, deposit: 0, deposits: [], activity: [], source: 'staff',
-    })),
+    reservations: bookings ? reservations : !inventory ? [] : reservations.map(r => {
+      const { reference, status, arrival, departure, schedule, units, checkedInAt, checkedOutAt, wholeResort } = r;
+      return {
+        inventoryHold: inventoryHold(r),
+        reference, status, arrival, departure, schedule, checkedInAt, checkedOutAt, wholeResort,
+        units: units.map(unit => ({ ...unit, nightlyPrice: 0, ratePrice: 0 })),
+        guest: { name: 'Reserved', email: '', phone: '' },
+        partySize: 0, total: 0, deposit: 0, deposits: [], activity: [], source: 'staff',
+      };
+    }),
   };
 }
