@@ -3,15 +3,23 @@ import { isActivity, type Addon, type Selection } from '../../../../supabase/fun
 import { money } from '../lib/room-details';
 import '../styles/manage.css';
 
-export async function guestAction<T>(body: object): Promise<T> {
-  const response = await fetch('/api/demo-checkout', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    cache: 'no-store',
-    signal: AbortSignal.timeout(20000),
-  });
-  const result = await response.json();
+export async function guestAction<T>(body: Record<string, unknown>): Promise<T> {
+  let response: Response;
+  let result;
+  try {
+    response = await fetch('/api/demo-checkout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(20000),
+    });
+    result = await response.json();
+  } catch {
+    throw new Error(body.action === 'pay-change'
+      ? 'We couldn’t verify your payment. Reconnect and refresh your booking before trying again.'
+      : 'We couldn’t reach the booking service. Check your connection and try again.');
+  }
   if (!response.ok) throw Error(result.error ?? 'Please try again.');
   return result;
 }

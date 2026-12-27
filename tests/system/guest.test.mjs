@@ -286,6 +286,20 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
   assert.deepEqual(await page.getByRole('row', { name: /Guests/ }).locator('td').allTextContents(), ['2', '3']);
   await press('Continue to payment');
   await page.getByRole('timer').waitFor();
+  const beforeInterruption = (await system.snapshot()).reservations[0];
+  await page.context().setOffline(true);
+  try {
+    await press('Simulate payment');
+    await page.getByText(/Reconnect and refresh your booking before trying again/).waitFor();
+    assert.equal(await page.getByText(/Failed to fetch/).count(), 0);
+  } finally {
+    await page.context().setOffline(false);
+  }
+  await page.reload();
+  await page.getByRole('timer').waitFor();
+  const resumed = (await system.snapshot()).reservations[0];
+  assert.deepEqual(resumed.deposits, beforeInterruption.deposits);
+  assert.equal(resumed.requests[0].payment.until, beforeInterruption.requests[0].payment.until);
   await press('Simulate decline');
   await page.getByText(/Demo payment declined/).waitFor();
   await page.reload();
