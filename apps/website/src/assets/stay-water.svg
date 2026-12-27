@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 185" preserveAspectRatio="none">
+  <path fill="#e4eef5" d="M0 138 Q100 122 191 139 T390 141 Q555 129 686 140 T965 140 Q1100 143 1200 111 V185H0Z"/>
+  <path fill="#cedfec" d="M0 138 Q166 163 311 151 T616 158 T915 151 Q1050 140 1200 158V185H0Z"/>
+  <path fill="#b4cfe4" d="M0 166 Q160 155 330 173 T635 170 Q773 160 953 174 T1200 160V185H0Z"/>
+  <path stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" d="M56 159h92m-50 7h28m205-8h75m-25 6h45m321-1h89m-47 6h23m142-9h94m-53 7h30m37-10h71"/>
+</svg>

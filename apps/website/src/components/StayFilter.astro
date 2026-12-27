@@ -32,14 +32,14 @@ const { id, label, accessibleName, options } = Astro.props;
 </div>
 
 <style>
-  .stay-filter { position: relative; min-width: 0; }
-  .stay-filter + .stay-filter { border-left: 1px solid #1256a035; }
+  .stay-filter { position: relative; min-width: 0; border-left: 1px solid #1256a035; }
   button {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     width: 100%;
-    padding: 0 1.25rem;
+    gap: 4px;
+    padding: .375rem clamp(.625rem, 1vw, 1rem);
     border: 0;
     background: transparent;
     color: var(--santorini-blue);
@@ -53,8 +53,13 @@ const { id, label, accessibleName, options } = Astro.props;
     text-transform: uppercase;
     letter-spacing: .12em;
   }
-  .value { color: #233f56; }
-  button:is(:hover, [aria-expanded=true]) .value { color: inherit; }
+  .value {
+    font: var(--filter-text);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  button:is(:hover, [aria-expanded=true]) { background: #edf4fa; border-radius: .625rem; }
   button[aria-expanded=true] svg { rotate: 180deg; }
   button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: .5rem; }
   ul {
@@ -89,13 +94,15 @@ const { id, label, accessibleName, options } = Astro.props;
   li[aria-selected=true] { color: var(--santorini-blue); font-weight: 600; background: #edf4fc; }
   li[aria-selected=false] svg { visibility: hidden; }
   li.active { background: var(--santorini-blue); color: white; }
-  @media (max-width: 42rem) {
-    .stay-filter + .stay-filter { min-width: 6.5rem; }
-  }
   @media (max-width: 60rem) {
+    .stay-filter:has(#room-type) { border-left: 0; }
     button { padding-inline: .5rem; }
     button span:first-child { font-size: .6rem; letter-spacing: .07em; }
     ul { inset-inline-start: 0; width: max(100%, 9rem); }
-    .stay-filter + .stay-filter ul { inset-inline: auto 0; }
+    .stay-filter:not(:has(#room-type)) ul { inset-inline: auto 0; }
+  }
+  @media (max-width: 23rem) {
+    button { padding-inline: .25rem; gap: 2px; }
+    button span:first-child { letter-spacing: .02em; }
   }
 </style>

@@ -1,0 +1,6 @@
+.cove-search {
+  --shoreline:
+    url('../assets/stay-sail.svg') left bottom / var(--art) auto no-repeat,
+    url('../assets/stay-village.svg') right bottom / var(--art) auto no-repeat,
+    url('../assets/stay-water.svg') center bottom / 100% 143px no-repeat;
+}
