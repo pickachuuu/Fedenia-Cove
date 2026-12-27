@@ -1,20 +1,27 @@
 import { bookingClosed } from './booking-access';
 import { conceptSpaces } from './concept-spaces';
-import { addDays, manilaToday, type Room, type Listing } from './booking-preview';
+import { addDays, manilaToday, type Visit, type Room, type Listing } from './booking-preview';
 
-export type Space = Pick<Room, 'id' | 'name' | 'photos' | 'sleeps'> & Partial<Pick<Room, 'minimum' | 'start' | 'end' | 'visit'>> & { listing: Listing };
+export type Space = Pick<Room, 'id' | 'name' | 'photos' | 'sleeps'> & Partial<Pick<Room, 'minimum' | 'start' | 'end' | 'visit'>> & { listing: Listing; overnight: boolean; dayUse: boolean; dayHours?: Visit };
 
 const url = import.meta.env.PUBLIC_SUPABASE_URL;
-const cacheKey = 'cove:spaces:v1:' + url;
+const cacheKey = 'cove:spaces:v2:' + url;
 // Reuse recent public details during rapid navigation. Older snapshots
 // can still render while staff edits are checked in the background.
 const freshFor = 30_000;
 const maxAge = 5 * 60_000;
 
 // Only public display data crosses pages. Booking prices and inventory stay live.
-export function rememberSpaces(options: Room[], maintenance?: string): Space[] {
-  const spaces = options.map(({ id, name, photos, sleeps, minimum, start, end, visit, listing }) => ({
+export function rememberSpaces(options: Room[], maintenance?: string, visits: Room[] = []): Space[] {
+  const dayRooms = new Map(visits.map(room => [room.id, room]));
+  const spacesById = new Map(options.map(room => [room.id, room]));
+  for (const [id, room] of dayRooms) {
+    if (!spacesById.has(id)) spacesById.set(id, room);
+  }
+  const spaces = Array.from(spacesById.values(), ({ id, name, photos, sleeps, minimum, start, end, visit, listing }) => ({
     id, name, photos, sleeps, minimum, start, end, visit,
+    overnight: !visit, dayUse: !!visit || dayRooms.has(id),
+    dayHours: visit ?? dayRooms.get(id)?.visit,
     listing: listing ?? { category: '', description: '', heading: '', story: '', captions: [], features: [] },
   }));
   try {
@@ -32,16 +39,17 @@ async function fetchSpaces(signal: AbortSignal) {
     { headers: { apikey }, cache: 'no-store', signal });
   if (!response.ok) throw new Error('Catalog unavailable');
   const { options, maintenance, modes } = await response.json();
-  if (modes?.day.some((id: string) => !modes.overnight.includes(id))) {
+  let dayRooms: Room[] = [];
+  if (modes?.day.length) {
     dates.set('departure', arrival);
     const visits = await fetch(url + '/functions/v1/guest-availability?' + dates,
       { headers: { apikey }, cache: 'no-store', signal });
     if (!visits.ok) throw Error('Day catalog unavailable');
     const day = await visits.json();
-    options.push(...day.options.filter((room: Room) => !modes.overnight.includes(room.id)));
+    dayRooms = day.options;
   }
   signal.throwIfAborted();
-  return { spaces: rememberSpaces(options, maintenance), maintenance };
+  return { spaces: rememberSpaces(options, maintenance, dayRooms), maintenance };
 }
 
 export function watchSpaces(lifetime: AbortSignal, render: (spaces: Space[]) => void, failed: () => void, requestedId?: string | null) {

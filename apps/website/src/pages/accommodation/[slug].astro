@@ -84,7 +84,13 @@ export function getStaticPaths() {
       article.id = room.id;
       article.querySelector<HTMLAnchorElement>('.back')!.href = '/accommodation#' + room.id;
       const check = article.querySelector<HTMLAnchorElement>('a.check');
-      if (check) check.href = roomPath('book', room.id);
+      const mode = new URLSearchParams(location.search).get('mode');
+      const visit = room.visit ?? (mode === 'day' ? room.dayHours : undefined);
+      if (check) {
+        const url = new URL(roomPath('book', room.id), location.href);
+        if (mode === 'day' || mode === 'overnight') url.searchParams.set('mode', mode);
+        check.href = url.href;
+      }
       setTitle(article.querySelector('h1')!, room);
       function text(selector: string, value: string) {
         const el = article.querySelector<HTMLElement>(selector)!;
@@ -98,11 +104,12 @@ export function getStaticPaths() {
       text('#features dd', listing.features.join(' · '));
       document.getElementById('features')!.hidden = !listing.features.length;
       if (room.start != null && room.end != null) {
-        text('#hours dt', room.visit ? 'Visit hours' : 'Check-in / Checkout');
-        text('#hours dd', time(room.start) + ' / ' + time(room.end));
+        text('#hours dt', visit ? 'Visit hours' : 'Check-in / Checkout');
+        text('#hours dd', visit ? time(visit.start) + ' – ' + time(visit.end) : time(room.start) + ' / ' + time(room.end));
         document.getElementById('hours')!.hidden = false;
       }
-      if (room.minimum && !room.visit) {
+      document.getElementById('minimum')!.hidden = true;
+      if (room.minimum && !visit) {
         text('#minimum dd', room.minimum + (room.minimum === 1 ? ' night' : ' nights'));
         document.getElementById('minimum')!.hidden = false;
       }
