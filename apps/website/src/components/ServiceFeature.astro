@@ -15,7 +15,6 @@ const { id, label, photo, print, href, action } = Astro.props;
 ---
 <section id={id} class:list={['feature', { stacked: print }]} aria-labelledby={id + '-title'}>
   <div class="copy">
-    <p class="label">{label}</p>
     <h2 id={id + '-title'}><slot name="title" /></h2>
     <slot />
     <a href={href}>{action}</a>
@@ -60,9 +59,8 @@ const { id, label, photo, print, href, action } = Astro.props;
   .copy { max-width: 44ch; justify-self: center; }
   .copy :global(p) { margin: 0; text-wrap: pretty; }
   .copy :global(p + p) { margin-top: 1em; }
-  .label { color: var(--santorini-blue); text-transform: uppercase; font-size: .75rem; letter-spacing: .18em; }
   h2 {
-    margin: 1rem 0 1.5rem;
+    margin: 0 0 1.5rem;
     font: 400 clamp(3rem, 6.3vw, 6.5rem)/.98 'Instrument Serif', Georgia, serif;
     color: var(--santorini-blue);
     letter-spacing: -.035em;
