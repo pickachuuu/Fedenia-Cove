@@ -15,13 +15,16 @@ const guest = z.strictObject({
   email: z.email().max(254),
   phone: z.string().trim().regex(/^\+?[\d ()-]{7,24}$/).refine(s => s.replace(/\D/g, '').length >= 7),
 });
+const booking = z.strictObject({
+  visit: visitSchema.optional(), expectedArrivalMinutes: z.int().optional(), version: amount.optional(),
+  arrival: z.string().refine(readDate), departure: z.string().refine(readDate), partySize: amount,
+  lines: z.array(z.strictObject({ id: z.string().max(80), quantity: amount.max(999), nightly: amount,
+    start: z.int(), end: z.int() })).min(1).max(999),
+  selection:selectionSchema.optional(), total:z.int().nonnegative(), deposit:z.int().nonnegative(),
+});
+type Booking = z.infer<typeof booking>;
 export const command = z.discriminatedUnion('action', [
-  z.strictObject({ action: z.literal('hold'), visit: visitSchema.optional(), expectedArrivalMinutes: z.int().optional(), token, version: amount.optional(), guest, accepted: z.literal(true),
-    arrival: z.string().refine(readDate), departure: z.string().refine(readDate), partySize: amount,
-    lines: z.array(z.strictObject({ id: z.string().max(80), quantity: amount.max(999), nightly: amount,
-      start: z.int(), end: z.int() })).min(1).max(999),
-    selection:selectionSchema.optional(), total:z.int().nonnegative(), deposit:z.int().nonnegative(),
-  }),
+  booking.extend({ action: z.literal('hold'), token, guest, accepted: z.literal(true), dayVisit: booking.optional() }),
   z.strictObject({ action: z.literal('pay'), token, amount, currency: z.literal('PHP'),
     plan: z.enum(['deposit','full']), outcome: z.enum(['success','declined']) }),
   z.strictObject({ action: z.enum(['cancel','status']), token }),
@@ -38,25 +41,31 @@ async function referenceFor(value: string) {
   return 'WEB-' + Array.from(new Uint8Array(digest).slice(0,10), b => b.toString(16).padStart(2,'0')).join('').toUpperCase();
 }
 
-function receipt(r: Reservation) {
-  return { reference:r.reference, status:r.status, total:r.total, deposit:r.deposit, holdUntil:r.holdUntil,
-    paid:r.deposits.reduce((sum,p) => sum + p.amount,0) };
+function receipt(records: Reservation[]) {
+  const [stay, visit] = records;
+  return {
+    reference: stay.reference, visitReference: visit?.reference, status: stay.status, holdUntil: stay.holdUntil,
+    total: records.reduce((sum, r) => sum + r.total, 0),
+    deposit: records.reduce((sum, r) => sum + r.deposit, 0),
+    paid: records.flatMap(r => r.deposits).reduce((sum, p) => sum + p.amount, 0),
+  };
 }
 
-function changes(r: Reservation, action: string, profile?: GuestProfile) {
-  r = retainRedemption(r);
-  const paid = r.status === 'confirmed';
-  return { result:receipt(r), changes:{
-    reservations:[r], guests:profile ? [profile] : [],
-    communications:paid ? [makeConfirmation(r,actor,'automatic',crypto.randomUUID())] : [],
-    notifications:r.status === 'cancelled' ? [] : [reservationNotification(r,{
+function changes(records: Reservation[], action: string, profile?: GuestProfile) {
+  const reservations = records.map(r => retainRedemption(r));
+  const paid = reservations[0].status === 'confirmed';
+  return { result: receipt(reservations), changes: {
+    reservations, guests: profile ? [profile] : [],
+    communications: paid ? reservations.map(r => makeConfirmation(r,actor,'automatic',crypto.randomUUID())) : [],
+    notifications: reservations.filter(r => r.status !== 'cancelled').map(r => reservationNotification(r,{
       kind: paid ? 'deposit_received' : r.status === 'expired' ? 'hold_expired' : 'created', at:r.activity[0].at,
-    })],
-    events:[{module:paid ? 'payments' : 'reservations', action, target:r.reference, details:['Website demo']}],
+    })),
+    events: reservations.map(r => ({module:paid ? 'payments' : 'reservations', action, target:r.reference, details:['Website demo']})),
   }};
 }
 
-function createHold(input: Extract<Request,{action:'hold'}>, state: State, reference: string, today: string, now: number) {
+function createHold(input: Booking, state: State, reference: string, today: string, now: number,
+  profile: GuestProfile, needsPayment: boolean, companionReference?: string): Reservation | { error: string } {
   const blocked = activityError(state.policy, input.selection);
   if (blocked) return blocked;
   if (input.arrival < today || input.arrival > input.departure || (input.arrival === input.departure) !== !!input.visit) return conflict;
@@ -80,36 +89,74 @@ function createHold(input: Extract<Request,{action:'hold'}>, state: State, refer
   const units = assignLines(quote.units,stay,state.rooms,bookings,undefined,{},true);
   if (typeof units === 'string') return conflict;
   const at = new Date(now).toISOString();
-  const guestId = crypto.randomUUID();
-  const r: Reservation = { ...stay, ...quote, units, reference, guestId, guest:input.guest, expectedArrivalMinutes:input.expectedArrivalMinutes, partySize:input.partySize,
-    source:'website', createdAt:at, status:quote.total ? 'pending' : 'confirmed', holdUntil:quote.total ? new Date(now + 10 * 60_000).toISOString() : undefined, deposits:[],
-    activity:[{actor, at, message:quote.total ? 'Website checkout started · 10-minute hold' : 'No payment required · Booking confirmed'}] };
-  return changes(r,'Held rooms for website checkout',{ ...input.guest, id:guestId, actor, createdAt:at, updatedAt:at });
+  const message = needsPayment ? 'Website checkout started · 10-minute hold' : 'No payment required · Booking confirmed';
+  return { ...stay, ...quote, units, reference, companionReference, guestId:profile.id,
+    guest:{ name:profile.name, email:profile.email, phone:profile.phone },
+    expectedArrivalMinutes:input.expectedArrivalMinutes, partySize:input.partySize,
+    source:'website', createdAt:at, status:needsPayment ? 'pending' : 'confirmed',
+    holdUntil:needsPayment ? new Date(now + 10 * 60_000).toISOString() : undefined, deposits:[],
+    activity:[{actor, at, message: companionReference ? message + ' · Linked booking ' + companionReference : message}] };
+}
+
+function matchesHold(input: Booking, r: Reservation) {
+  return r.arrival === input.arrival && r.departure === input.departure &&
+    (!input.visit && r.arrival !== r.departure || sameSchedule(r, { ...input, schedule: input.visit })) &&
+    r.expectedArrivalMinutes === input.expectedArrivalMinutes && r.partySize === input.partySize &&
+    r.total === input.total && r.deposit === input.deposit;
 }
 
 export async function checkout(input: Request, state: State, today: string, now = Date.now()) {
   const reference = await referenceFor(input.token);
-  const r = state.reservations.find(item => item.reference === reference);
-  if (!r) return input.action === 'hold' ? createHold(input,state,reference,today,now) : expired;
-  if (r.source !== 'website') return conflict;
-  if (r.status !== 'pending') return {result:receipt(r)};
-  if (!r.holdUntil || r.deposits.length) return conflict;
+  const first = state.reservations.find(item => item.reference === reference);
   const at = new Date(now).toISOString();
-  const activity = (message: string) => [{actor,at,message},...r.activity];
-  if (Date.parse(r.holdUntil) <= now || r.arrival < today || (r.arrival === r.departure && begins(r) <= localMinute(now))) {
-    return changes({...r,status:'expired',activity:activity('Website hold expired')},'Expired website hold');
+  if (!first) {
+    if (input.action !== 'hold') return expired;
+    const day = input.dayVisit;
+    if (day && (input.visit || !day.visit)) return conflict;
+    const profile = { ...input.guest, id:crypto.randomUUID(), actor, createdAt:at, updatedAt:at };
+    const needsPayment = input.total > 0 || !!day?.total;
+    const secondRef = day ? await referenceFor(input.token + ':day') : undefined;
+    const stay = createHold(input,state,reference,today,now,profile,needsPayment,secondRef);
+    if ('error' in stay) return stay;
+    const records = [stay];
+    if (day && secondRef) {
+      if (state.reservations.some(r => r.reference === secondRef)) return conflict;
+      // The second assignment sees the first hold, including cleaning time and promotion usage.
+      const visit = createHold(day, {...state, reservations:[...state.reservations, retainRedemption(stay)]},
+        secondRef, today, now, profile, needsPayment, reference);
+      if ('error' in visit) return visit;
+      records.push(visit);
+    }
+    // save_operations_demo persists all records in one revision-checked transaction.
+    return changes(records,'Held rooms for website checkout',profile);
+  }
+  const records = [first];
+  if (first.companionReference) {
+    const secondRef = await referenceFor(input.token + ':day');
+    const visit = state.reservations.find(r => r.reference === secondRef);
+    if (!visit || first.companionReference !== secondRef || visit.companionReference !== reference) return conflict;
+    records.push(visit);
+  }
+  if (records.some(r => r.source !== 'website' || r.status !== first.status)) return conflict;
+  if (input.action === 'hold' && (!!input.dayVisit !== (records.length === 2) ||
+      !matchesHold(input, first) || first.guest.email !== input.guest.email ||
+      (input.dayVisit && !matchesHold(input.dayVisit, records[1])))) return conflict;
+  if (first.status !== 'pending') return {result:receipt(records)};
+  if (records.some(r => !r.holdUntil || r.deposits.length)) return conflict;
+  const activity = (r: Reservation, message: string) => [{actor,at,message},...r.activity];
+  if (records.some(r => Date.parse(r.holdUntil!) <= now || r.arrival < today ||
+    (r.arrival === r.departure && begins(r) <= localMinute(now)))) {
+    return changes(records.map(r => ({...r,status:'expired',activity:activity(r,'Website hold expired')})),'Expired website hold');
   }
   if (input.action === 'cancel') {
-    return changes({...r,status:'cancelled',holdUntil:undefined,activity:activity('Website checkout cancelled')},'Released website hold');
+    return changes(records.map(r => ({...r,status:'cancelled',holdUntil:undefined,
+      activity:activity(r,'Website checkout cancelled')})),'Released website hold');
   }
-  if (input.action === 'hold' && (r.arrival !== input.arrival || r.departure !== input.departure ||
-    ((!!input.visit || r.arrival === r.departure) && !sameSchedule(r, { ...input, schedule: input.visit })) ||
-    r.expectedArrivalMinutes !== input.expectedArrivalMinutes || r.guest.email !== input.guest.email || r.partySize !== input.partySize || r.total !== input.total)) return conflict;
-  if (input.action !== 'pay') return {result:receipt(r)};
-  const amount = input.plan === 'full' ? r.total : r.deposit;
-  if (input.amount !== amount || input.currency !== 'PHP') return conflict;
+  if (input.action !== 'pay') return {result:receipt(records)};
+  const due = (r: Reservation) => input.plan === 'full' ? r.total : r.deposit;
+  if (input.amount !== records.reduce((sum,r) => sum + due(r),0) || input.currency !== 'PHP') return conflict;
   if (input.outcome === 'declined') return {error:'Demo payment declined. You can retry while the rooms are held.'};
-  const paymentReference = 'SIM-' + reference;
-  return changes({...r, status:'confirmed', emailScheduleStartedAt:at, holdUntil:undefined, deposits:[{at,amount,paymentReference}],
-    activity:activity('Simulated website payment received · Booking confirmed')},'Recorded simulated website payment');
+  return changes(records.map(r => ({...r, status:'confirmed', emailScheduleStartedAt:at, holdUntil:undefined,
+    deposits:due(r) ? [{at,amount:due(r),paymentReference:'SIM-' + r.reference}] : [],
+    activity:activity(r,'Simulated website payment received · Booking confirmed')})),'Recorded simulated website payment');
 }

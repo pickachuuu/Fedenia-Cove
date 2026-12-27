@@ -85,7 +85,7 @@ export async function saveDeliveryResult(write: () => PromiseLike<{ error: unkno
 
 // Only pass a newly created attempt. The revision winner owns the provider call.
 export async function commitWithConfirmation(
-  message: Communication | undefined,
+  message: Communication | Communication[] | undefined,
   key: string | undefined,
   mailbox: string | undefined,
   commit: () => Promise<boolean>,
@@ -93,17 +93,21 @@ export async function commitWithConfirmation(
   request: typeof fetch = fetch,
   media?: ReturnType<typeof emailMedia>,
 ) {
-  const pending = message?.status === 'simulated' && key?.trim() && configuredMailbox(mailbox) ? message : undefined;
-  if (pending) {
-    pending.status = 'pending';
-    pending.testRecipient = configuredMailbox(mailbox);
+  const pending = (Array.isArray(message) ? message : message ? [message] : [])
+    .filter(item => item.status === 'simulated' && key?.trim() && configuredMailbox(mailbox));
+  for (const item of pending) {
+    item.status = 'pending';
+    item.testRecipient = configuredMailbox(mailbox);
   }
   if (!await commit()) return { committed: false, resultSaved: false };
-  if (!pending) return { committed: true, resultSaved: false };
+  if (!pending.length) return { committed: true, resultSaved: false };
 
-  const outcome = await sendTestConfirmation(pending, key, pending.testRecipient, request, media);
-  const resultSaved = await saveDeliveryResult(() => finish(pending.id, outcome));
-  if (resultSaved) Object.assign(pending, outcome);
-  else console.error('Booking email status not saved', { id: pending.id });
-  return { committed: true, resultSaved };
+  const saved = await Promise.all(pending.map(async item => {
+    const outcome = await sendTestConfirmation(item, key, item.testRecipient, request, media);
+    const resultSaved = await saveDeliveryResult(() => finish(item.id, outcome));
+    if (resultSaved) Object.assign(item, outcome);
+    else console.error('Booking email status not saved', { id: item.id });
+    return resultSaved;
+  }));
+  return { committed: true, resultSaved: saved.every(Boolean) };
 }

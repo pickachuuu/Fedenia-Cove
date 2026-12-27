@@ -64,9 +64,11 @@ Deno.serve(async req => {
 
       if ('error' in change) return reply(change,409);
       if (!('changes' in change) || !change.changes) return reply(change.result);
-      const message = change.changes.communications[0];
-      const { committed } = await commitWithConfirmation(message,
-        Deno.env.get('RESEND_BOOKINGS_API_KEY'), message?.recipient,
+      const messages = change.changes.communications;
+      const recipient = messages[0]?.recipient;
+      if (messages.some(message => message.recipient !== recipient)) return unavailable();
+      const { committed } = await commitWithConfirmation(messages,
+        Deno.env.get('RESEND_BOOKINGS_API_KEY'), recipient,
         async () => {
           const saved = await admin.rpc('save_operations_demo',{...ids,p_version:data.version,
             p_action:action?'guest-request':'website-checkout',p_changes:change.changes});

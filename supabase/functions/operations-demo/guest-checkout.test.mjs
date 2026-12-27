@@ -413,3 +413,49 @@ test('Manage Booking adds, removes and swaps physical rooms together with dates,
   assert.match(apply(paid,swap),/cancellation window/);
   assert.match(apply(paid,{...original,arrival:'2090-01-12',departure:'2090-01-14'}),/cancellation window/);
 });
+
+test('mixed checkout holds both schedules atomically and credits each reference exactly once', async () => {
+  const visit = {kind:'day',start:480,end:1020};
+  const rates = [{kind:'overnight',start:840,end:720,price:500000},{...visit,price:200000}];
+  const single = {...room, rates};
+  const data = {...state,rooms:[{...single,capacity:2,physical:[...single.physical,{id:'room102',name:'102'}]}]};
+  const dayVisit = {arrival:date,departure:date,visit,partySize:1,expectedArrivalMinutes:600,
+    total:200000,deposit:100000,lines:[{id:slug,quantity:1,nightly:200000,start:480,end:1020}]};
+  const both = {...hold,dayVisit};
+  for (const invalid of [{total:1},{partySize:3},{expectedArrivalMinutes:1050},{visit:undefined}]) {
+    const rejected = await run({...both,dayVisit:{...dayVisit,...invalid}},data);
+    assert.ok(rejected.error);
+    assert.equal(rejected.changes,undefined);
+  }
+  const clash = await run(both,{...state,rooms:[single]});
+  assert.ok(clash.error);
+  assert.equal(clash.changes, undefined);
+  const held = await run(both,data);
+  const pending = {...data,reservations:held.changes.reservations};
+  const [night,day] = pending.reservations;
+  assert.equal(held.changes.guests.length,1);
+  assert.equal(night.guestId,day.guestId);
+  assert.equal(night.companionReference,day.reference);
+  assert.equal(day.companionReference,night.reference);
+  assert.notEqual(day.units[0].assignment.unitId,night.units[0].assignment.unitId);
+  assert.equal(held.result.total,1200000);
+  assert.equal(held.result.deposit,600000);
+  assert.equal(held.result.visitReference,day.reference);
+  assert.deepEqual(await run(both,pending),{result:held.result});
+  assert.ok((await run(hold,pending)).error);
+  assert.ok((await run(pay,pending)).error);
+  assert.ok((await run({...pay,amount:600000,outcome:'declined'},pending)).error);
+  for (const plan of ['deposit','full']) {
+    const payment = {...pay,plan,amount:plan==='deposit'?600000:1200000};
+    const paid = await run(payment,pending);
+    assert.equal(paid.result.paid,payment.amount);
+    assert.equal(paid.changes.communications.length,2);
+    assert.deepEqual(paid.changes.reservations.map(r=>r.deposits[0].amount),
+      plan==='deposit'?[500000,100000]:[1000000,200000]);
+    assert.deepEqual(await run(payment,saved(paid)),{result:paid.result});
+  }
+  const cancelled = await run({action:'cancel',token},pending);
+  assert.ok(cancelled.changes.reservations.every(r=>r.status==='cancelled'));
+  const expired = await run({action:'status',token},pending,600001);
+  assert.ok(expired.changes.reservations.every(r=>r.status==='expired'));
+});

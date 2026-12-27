@@ -112,6 +112,7 @@ export const cancellationReasons = ['Guest request', 'Change of plans', 'Duplica
 export type CancellationReason = typeof cancellationReasons[number];
 
 export type Reservation = Stay & Quote & {
+  companionReference?: string;
   cancellationReason?: CancellationReason;
   requests?: import('./requests.ts').GuestRequest[];
   createdAt?: string;
