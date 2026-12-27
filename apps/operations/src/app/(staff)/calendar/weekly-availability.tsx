@@ -193,7 +193,7 @@ export function WeeklyAvailability({ propertyDate, weekStart, day, accommodation
                           {dates.map((date, index) => {
                             const units = availability[index];
                             const closure = closures.find(({ start, end }) => start <= index && index < end);
-                            const label = closure?.blocked === type.capacity ? formatDate(date) + ' - Closed' : timedOnly ? 'Timed visits only' : `${formatDate(date)} · ${units === 0 ? 'No overnight availability' : `${units} available`}`;
+                            const label = closure?.payment ? closure.label : closure?.blocked === type.capacity ? formatDate(date) + ' - Closed' : timedOnly ? 'Timed visits only' : `${formatDate(date)} · ${units === 0 ? 'No overnight availability' : `${units} available`}`;
                             return (
                               <li key={date} title={label}>
                                 <span className={styles.visuallyHidden}>{label}</span>
@@ -209,10 +209,10 @@ export function WeeklyAvailability({ propertyDate, weekStart, day, accommodation
                         </div>
                         {!bookingFilter && closures.length > 0 ? (
                           <div className={styles.soldOutBands}>
-                            {closures.map(({ start, end, blocked, partial, label }) => (
+                            {closures.map(({ start, end, blocked, partial, payment, label }) => (
                               <span key={start} title={label} aria-label={label} className={styles.closureBand}
                                 style={{ gridColumn: `${start + 1} / ${end + 1}` }}>
-                                {blocked === type.capacity ? 'Closed' : partial ? 'Timed block' : blocked + ' blocked'}
+                                {payment ? 'Payment hold' : blocked === type.capacity ? 'Closed' : partial ? 'Timed block' : blocked + ' blocked'}
                               </span>
                             ))}
                           </div>

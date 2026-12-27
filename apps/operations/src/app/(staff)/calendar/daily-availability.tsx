@@ -108,7 +108,7 @@ export function DailyAvailability({ heading, date, today, rooms, reservations, f
                   name={compactAccommodationName(type.name)} {...selection} />)}
                 {blocks.map(block => (
                   <div key={block.id} className={styles.dayBlock} title={block.label}>
-                    <strong>{block.kind === 'maintenance' ? 'Maintenance' : 'Out of service'} · {block.units} blocked</strong>
+                    <strong>{block.kind === 'payment' ? 'Payment hold' : block.kind === 'maintenance' ? 'Maintenance' : 'Out of service'} · {block.units} blocked</strong>
                     <span>{block.label}</span>
                   </div>
                 ))}
@@ -127,7 +127,7 @@ export function DailyAvailability({ heading, date, today, rooms, reservations, f
               {occupied >= type.capacity && <span className={styles.unavailable}>No units available</span>}
               {timedBlocks.map(b => <div key={b.id} title={b.label} aria-label={b.label}
                 className={styles.dayBlock} style={position(b.start, b.end, b.lane)}>
-                <strong>{b.kind === 'maintenance' ? 'Maintenance' : 'Out of service'}</strong>
+                <strong>{b.kind === 'payment' ? 'Payment hold' : b.kind === 'maintenance' ? 'Maintenance' : 'Out of service'}</strong>
                 <span>{b.label}</span>
               </div>)}
               {bookings.map(booking => <Fragment key={booking.reservation.reference}>

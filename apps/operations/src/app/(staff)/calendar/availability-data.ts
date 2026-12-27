@@ -1,5 +1,5 @@
 import {
-  blockStart, blockEnd, unitName, activeUnits, formatArrivalTime, begins, ends, dayMinute, categoriesFor, categoryId, type ResortPolicy, type AccommodationType, accommodationTypes, addDays, overnightUnits, ratesFor, compactAccommodationName, displayDeparture, isClosedBooking, nights, quantitiesForUnits,
+  modificationHold, blockStart, blockEnd, unitName, activeUnits, formatArrivalTime, begins, ends, dayMinute, categoriesFor, categoryId, type ResortPolicy, type AccommodationType, accommodationTypes, addDays, overnightUnits, ratesFor, compactAccommodationName, displayDeparture, isClosedBooking, nights, quantitiesForUnits,
   type Guest, type Reservation,
 } from '../../../features/reservations/preview-data';
 
@@ -40,9 +40,28 @@ export function calendarInventory(rooms: AccommodationType[], reservations: Rese
   })) };
 }
 
-function dayBlocks(room: AccommodationType, day: string) {
+// Draw only the portions of the proposed assignments outside the existing
+// stay. The original reservation keeps its own bar and opens the same record.
+function paymentSpans(reservations: Reservation[]) {
+  return reservations.flatMap(r => {
+    const held = modificationHold(r)?.held;
+    if (!held) return [];
+    return held.units.flatMap(line => {
+      const unitId = line.assignment?.unitId;
+      const original = r.units.find(u => u.assignment?.unitId === unitId);
+      const from = begins(held), until = ends(held) + (line.cleaning ?? 0);
+      const spans = original ? [[from, Math.min(until, begins(r))],
+        [Math.max(from, ends(r) + (original.cleaning ?? 0)), until]] : [[from, until]];
+      return spans.filter(([start, end]) => end > start).map(([start, end]) => ({
+        id: r.reference + '-' + unitId + '-' + start, reference: r.reference, type: line.type, unitId, start, end,
+      }));
+    });
+  });
+}
+
+function dayBlocks(room: AccommodationType, day: string, holds: ReturnType<typeof paymentSpans>) {
   const midnight = dayMinute(day);
-  return (room.blocks ?? []).flatMap(b => {
+  const closures = (room.blocks ?? []).flatMap(b => {
     const start = Math.max(0, blockStart(b) - midnight), end = Math.min(1440, blockEnd(b) - midnight);
     if (end <= start) return [];
     const name = unitName(room, b.unitId) ?? room.name;
@@ -50,6 +69,14 @@ function dayBlocks(room: AccommodationType, day: string) {
     const label = name + (full ? '' : ' · ' + formatArrivalTime(start) + ' – ' + (end === 1440 ? 'midnight' : formatArrivalTime(end))) + ' · ' + b.reason;
     return [{ ...b, start, end, label, full }];
   });
+  const payments = holds.flatMap(span => {
+    if (span.type !== room.id && room.id !== 'unit:' + span.unitId) return [];
+    const start = Math.max(0, span.start - midnight), end = Math.min(1440, span.end - midnight);
+    if (end <= start) return [];
+    return [{ ...span, start, end, full: start === 0 && end === 1440, kind: 'payment' as const,
+      units: 1, label: 'Change payment hold · ' + span.reference + ' · ' + (unitName(room, span.unitId) ?? room.name) }];
+  });
+  return [...closures, ...payments];
 }
 
 export function weekBeginning(date: string) {
@@ -101,6 +128,7 @@ function soldOutRanges(availability: number[]) {
 }
 
 export function weeklyAvailability(weekStart: string, reservations: Reservation[], bookingFilter?: CalendarBookingFilter, rooms: readonly AccommodationType[] = accommodationTypes) {
+  const holds = paymentSpans(reservations);
   const weekEnd = addDays(weekStart, daysInWeek);
   const dates = Array.from({ length: daysInWeek }, (_, day) => addDays(weekStart, day));
   const stays = reservations
@@ -136,7 +164,7 @@ export function weeklyAvailability(weekStart: string, reservations: Reservation[
 
     const timedOnly = !ratesFor(type).some(rate => rate.kind === 'overnight');
     const availability = dates.map(arrival => overnightUnits(type, arrival, reservations) ?? 0);
-    const periods = dates.map(day => dayBlocks(type, day));
+    const periods = dates.map(day => dayBlocks(type, day, holds));
     const blocked = periods.map(list => list.reduce((sum,b) => sum + (b.full ? b.units : 0), 0));
     return {
       type,
@@ -145,7 +173,7 @@ export function weeklyAvailability(weekStart: string, reservations: Reservation[
       timedOnly,
       soldOut: !timedOnly && type.capacity > 1 ? soldOutRanges(availability.map((count, i) => count + blocked[i])) : [],
       closures: periods.flatMap((list, start) => list.length ? [{
-        start, end:start + 1, blocked: blocked[start], partial:list.some(b => !b.full), label:list.map(b => b.label).join(' · '),
+        start, end:start + 1, blocked: blocked[start], payment:list.some(b => b.kind === 'payment'), partial:list.some(b => !b.full), label:list.map(b => b.label).join(' · '),
       }] : []),
     };
   });
@@ -154,6 +182,7 @@ export function weeklyAvailability(weekStart: string, reservations: Reservation[
 }
 
 export function dailyAvailability(date: string, reservations: Reservation[], rooms: AccommodationType[], filter?: CalendarBookingFilter) {
+  const holds = paymentSpans(reservations);
   const midnight = dayMinute(date);
   const stays = reservations
     .filter(r => !isClosedBooking(r.status) && (!filter || matchesCalendarBooking(filter, r)))
@@ -180,7 +209,7 @@ export function dailyAvailability(date: string, reservations: Reservation[], roo
       }
       return [{ ...stay, ready, lane, count, allDay }];
     });
-    const periods = filter ? [] : dayBlocks(type, date);
+    const periods = filter ? [] : dayBlocks(type, date, holds);
     const blocks = periods.filter(b => b.full);
     const timedBlocks = periods.filter(b => !b.full).sort((a,b) => a.start - b.start).map(b => {
       let lane = lanes.findIndex(end => end <= b.start);
