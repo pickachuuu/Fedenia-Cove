@@ -1,7 +1,9 @@
 // Adapted from the Operations calendar scene.
-export function NoAvailability({ day, space, multipleHours, started }: {
+export function NoAvailability({ all, day, space, multipleHours, started, children }: {
+  all?: boolean;
   day: boolean;
   started: boolean;
+  children?: React.ReactNode;
   space: boolean;
   multipleHours: boolean;
 }) {
@@ -35,11 +37,12 @@ export function NoAvailability({ day, space, multipleHours, started }: {
         <path d="M36 69h8v10h-8z" fill="#97c9fb" />
       </g>
     </svg>
-    <h2>{started ? 'Online booking has closed for these hours' : space ? 'This space is unavailable' : day ? 'No day visits available' : 'No overnight stays available'}</h2>
+    <h2>{started ? 'Online booking has closed for these hours' : space ? 'This space is unavailable' : all ? 'No stays or day visits available' : day ? 'No day visits available' : 'No overnight stays available'}</h2>
     <p>{started ? <><a href="/contact">Contact the resort</a> for walk-in availability or choose another date.</> : multipleHours ? 'Try different visit hours or choose another date.'
       : day ? 'Choose another date to check for day visits.'
       : 'Try different dates to see what’s available.'}</p>
     <button type="button" className="room-action" onClick={changeDates}>{day ? 'Change date' : 'Change dates'}</button>
+    {children}
     {space && <a href="/book/">View other stays →</a>}
   </div>;
 }

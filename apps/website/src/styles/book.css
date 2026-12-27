@@ -571,6 +571,278 @@ aside .row { flex-wrap: wrap; }
 .room-booking .no-availability svg { width: 126px; }
 .room-booking .no-availability h2 { font-size: 1.5rem; }
 
+.no-availability .alternative-stay {
+  margin-top: 12px;
+  padding: 10px 18px;
+  border: 1px solid #b0c9e3;
+  border-radius: 24px;
+  color: var(--blue);
+  font-size: .9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.no-availability .alternative-stay:hover { background: #edf4fa; }
+
+
+/* The booking list uses the same photography and type as Accommodation. */
+body:has(#booking-title) {
+  --paper: #fcfaf5;
+  --wave-color: var(--paper);
+  background-color: var(--paper);
+}
+.page-banner:has(#booking-title) h1,
+.layout > section > h2,
+.layout article h3,
+.rate-info strong {
+  font-family: 'Instrument Serif', Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -.025em;
+}
+.page-banner:has(#booking-title) h1 { font-size: clamp(3.4rem, 7vw, 6rem); line-height: 1; }
+.cove-search ~ .notice {
+  margin: 18px 0 28px;
+  color: #526577;
+  font-size: .8125rem;
+  text-align: center;
+  text-wrap: balance;
+}
+.layout article h3 { font-size: clamp(2rem, 3.5vw, 2.5rem); line-height: 1.07; }
+.compare-stays { display: block; }
+.mix-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin: 0 0 16px;
+  font-size: .9rem;
+  text-align: center;
+  text-wrap: balance;
+}
+.mix-hint .visit-trigger {
+  display: flex;
+  gap: 10px;
+  padding: 10px 16px;
+  border-radius: 99px;
+  border: 1px solid #1256a058;
+  font-size: .875rem;
+  font-weight: 600;
+  color: var(--blue);
+  cursor: pointer;
+}
+.mix-hint .visit-trigger:is(:hover, [aria-expanded=true]) { background-color: #edf4fc; }
+.rate-action .stepper { height: 44px; }
+.rate-action .room-controls { width: 112px; }
+.compare-stays section > h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.compare-stays article {
+  display: grid;
+  grid-template-columns: 34% minmax(0, 1fr);
+  gap: 7%;
+  align-items: center;
+  border: 0;
+  padding-block: 24px;
+}
+.compare-stays article + article { margin-top: clamp(30px, 5vw, 70px); }
+.compare-stays .room-media { width: 100%; }
+.room-prints { position: relative; container-type: inline-size; aspect-ratio: 1.07; align-self: center; }
+.layout article:has(.room-prints) { border: 0; }
+@media (max-width: 580px) {
+  .layout:not(.compare-stays) .room-prints { width: min(74%, 290px); margin: 0 auto 12px; }
+}
+.room-prints .arched-window {
+  position: absolute;
+  width: 70%;
+  aspect-ratio: 4 / 5;
+  left: 4%;
+  top: 3%;
+}
+.room-prints .window-view :is(img,.photo-unavailable) { width: 100%; height: 100%; object-fit: cover; }
+.room-prints a:focus-visible { outline: 3px solid var(--blue); outline-offset: 10px; border-radius: 50% 50% 0 0; }
+.room-prints .room-gallery {
+  position: absolute;
+  width: 40%;
+  right: 3%;
+  bottom: 3%;
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+.room-prints .room-gallery .photo-print {
+  display: block;
+  background: #fffefb;
+  padding: 1.6cqw 1.6cqw 3.2cqw;
+  rotate: 8deg;
+  transition: translate .2s;
+}
+.room-gallery dialog .row { flex-wrap: wrap; }
+.room-gallery dialog .row span { flex: 1; text-align: center; min-width: 66px; }
+.room-gallery dialog button[aria-label] { padding: 0; width: 44px; font-size: 1.15rem; }
+.room-prints .more-photos {
+  position: absolute;
+  inset: 1.6cqw 1.6cqw 3.2cqw;
+  display: grid;
+  place-items: center;
+  background: #102c4899;
+  color: white;
+  font: 500 1.25rem system-ui, sans-serif;
+}
+.room-prints .photo-print + .photo-print { margin-top: -9cqw; }
+.room-prints .photo-print:nth-child(2) { rotate: -7deg; translate: -45% 0; }
+.room-prints .photo-print:nth-child(3) { rotate: 5deg; }
+.room-prints .photo-print:is(:focus-visible,:hover) { z-index: 1; translate: 0 -4px; }
+@media (prefers-reduced-motion: reduce) {
+  .room-prints .room-gallery .photo-print { transition: none; }
+}
+.room-prints .photo-print:nth-child(2):is(:focus-visible,:hover) { translate: -45% -4px; }
+.compare-stays .details { min-width: 0; display: flex; flex-direction: column; align-items: start; }
+.compare-stays .details h3 { font-size: clamp(2.6rem, 4.5vw, 3.8rem); overflow-wrap: anywhere; }
+.compare-stays .details .room-description { order: 1; margin: 16px 0 0; max-width: 60ch; line-height: 1.65; text-wrap: pretty; }
+.compare-stays .room-capacity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+  color: var(--blue);
+  font-size: .75rem;
+  text-transform: uppercase;
+  letter-spacing: .14em;
+}
+.compare-stays .placeholder-copy { align-items: stretch; }
+.compare-stays .rate-placeholder { height: 44px; width: 8rem; border-radius: 99px; }
+
+.rate-choices {
+  order: 2;
+  margin-top: 26px;
+  display: grid;
+  width: 100%;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  container-type: inline-size;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.rate-choices li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px 16px;
+  align-items: center;
+}
+.rate-choices li::before {
+  content: '';
+  grid-row: span 2;
+  width: clamp(58px, 11cqi, 75px);
+  aspect-ratio: 76 / 98;
+  background: var(--scene) center / contain no-repeat;
+}
+.night-rate { --scene: url('../assets/visit-night.svg'); }
+.day-rate { --scene: url('../assets/visit-day.svg'); }
+.rate-choices li + li { padding-left: 3cqi; border-left: 1px solid #1256a032; }
+.rate-info strong { color: var(--blue); font-size: 1.9rem; line-height: 1.05; }
+.rate-info span, .rate-choices small, .rate-status { color: #496075; font-size: .83rem; }
+.rate-info small { display: block; margin-top: 4px; }
+.rate-action { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.rate-status { display: flex; align-items: center; min-height: 44px; font-weight: 600; }
+.rate-choices li:has(.rate-status) strong { color: #496075; }
+.rate-choices li:has(.rate-status)::before { filter: saturate(.55); }
+.rate-action > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 44px;
+  padding-inline: 18px;
+  color: white;
+  background: var(--blue);
+  border-radius: 999px;
+  font-size: .95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rate-action > button:hover { background: #10385f; }
+.rate-action > button:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+@container (width < 650px) {
+  .rate-choices li:not(:only-child) .rate-action { flex-direction: column; align-items: start; }
+  .rate-choices li { column-gap: 10px; }
+  .rate-info strong { font-size: 1.7rem; }
+  .rate-action > button { padding-inline: 14px; }
+}
+@container (width < 510px) {
+  .rate-choices li:not(:only-child) {
+    grid-row: span 3;
+    grid-template-columns: 1fr;
+    grid-template-rows: subgrid;
+    justify-items: center;
+    text-align: center;
+    align-items: start;
+    padding-inline: 4px;
+  }
+  .rate-choices li:not(:only-child)::before { grid-row: auto; width: 52px; }
+  .rate-choices li:not(:only-child) .rate-action { align-items: center; }
+  .rate-info span { display: none; }
+  .rate-info small { font-size: .78rem; }
+}
+@container (width < 320px) {
+  .rate-info small { font-size: .71rem; }
+  .rate-action > button { padding-inline: 10px; font-size: .875rem; gap: 6px; }
+}
+@media (max-width: 740px) {
+  .compare-stays article { grid-template-columns: minmax(0, 1fr); gap: 28px; padding-block: 12px; }
+  .compare-stays .room-prints { width: min(82%, 340px); margin-inline: auto; }
+  .compare-stays .details { align-items: center; text-align: center; }
+  .compare-stays .details .room-description { text-wrap: balance; }
+  .rate-choices { margin-top: 20px; }
+  .compare-stays .rate-choices li:only-child { justify-self: center; grid-template-columns: auto auto; text-align: left; }
+}
+
+@media (min-height: 42rem) {
+  html:has(.stay-search.cove-search) { scroll-padding-top: calc(var(--book-header, 4.75rem) + var(--book-search, 0px) + 12px); }
+  .stay-search.cove-search {
+    position: sticky;
+    top: var(--book-header, 4.75rem);
+    z-index: 3;
+    background-color: var(--paper);
+  }
+
+}
+.saved-groups:not(:empty) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 20px;
+}
+.group-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: 99px;
+  border: 1px solid #1256a058;
+  cursor: pointer;
+  color: var(--blue);
+  font-size: .875rem;
+  font-weight: 550;
+}
+.group-action:hover { background: #edf4fa; }
+.part-heading, .part-adjustment { margin: 14px var(--gutter); font-size: .9rem; }
+.part-heading { color: var(--blue); }
+.layout.booking-options { display: block; }
+.booking-options:not(.compare-stays) > section { width: min(100%, 850px); margin-inline: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .trip-toggle, .checkout > aside { animation: ticket-in .32s ease-out both; }
+  @keyframes ticket-in {
+    from { opacity: 0; translate: 0 18px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+}
+
 /* Keep the room list stationary as selections change. */
 .trip-toggle {
   position: fixed;

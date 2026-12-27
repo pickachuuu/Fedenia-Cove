@@ -7,37 +7,28 @@ export function RoomSkeleton() {
   </div>;
 }
 
-export function ResultsSkeleton({ detail = false }) {
+export function ResultsSkeleton({ detail = false, all = false }) {
   if (detail) return <div className="room-choice row" aria-hidden="true">
     <span className="placeholder price-placeholder" />
     <span className="placeholder action-placeholder" />
   </div>;
 
-  return <div className="layout" aria-hidden="true">
+  return <div className={all ? 'layout compare-stays' : 'layout booking-options'} aria-hidden="true">
     <section>
-      <h2>Rooms &amp; villas</h2>
+      <h2>{all ? 'All accommodations' : 'Rooms & villas'}</h2>
       {[0, 1, 2].map(index => <article key={index}>
         <div className="room-media"><RoomSkeleton /></div>
         <div className="details placeholder-copy">
           <span className="placeholder title-placeholder" />
           <span className="placeholder" />
           <span className="placeholder price-placeholder" />
-          <div className="row">
+          {all ? <div className="placeholder rate-placeholder" /> : <div className="row">
             <span className="placeholder price-placeholder" />
             <span className="placeholder action-placeholder" />
-          </div>
+          </div>}
         </div>
       </article>)}
     </section>
-    <aside className="summary-skeleton">
-      <div className="folio-cover"><h2>Your stay</h2></div>
-      <div className="placeholder-copy summary-placeholder">
-        <span className="placeholder" />
-        <span className="placeholder price-placeholder" />
-        <span className="placeholder title-placeholder" />
-        <span className="placeholder" />
-      </div>
-    </aside>
   </div>;
 }
 
@@ -55,7 +46,7 @@ export default function BookingSkeleton({ detail = false }) {
       </div> : <>
         {search}
         <div className="notice"><span className="placeholder title-placeholder" /></div>
-        <ResultsSkeleton />
+        <ResultsSkeleton all />
       </>}
     </div>
   </div>;
