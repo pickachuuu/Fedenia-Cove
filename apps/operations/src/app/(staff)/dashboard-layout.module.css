@@ -65,8 +65,6 @@
 
   .arrivals .list:not(:empty) {
     flex: 1;
-    display: grid;
-    grid-auto-rows: 1fr;
   }
 }
 
