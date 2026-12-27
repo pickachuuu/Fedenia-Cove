@@ -4,14 +4,15 @@ type Props = {
   name: string;
   count: number;
   limit: number;
+  minimum?: number;
   dayVisit?: boolean;
   onChange: (button: HTMLButtonElement, next: number) => void;
 };
 
-export default function QuantityStepper({ name, count, limit, onChange }: Props) {
+export default function QuantityStepper({ name, count, minimum = 0, limit, onChange }: Props) {
   return (
     <div className="stepper" role="group" aria-label={`${name} quantity`}>
-      <button type="button" aria-label={`Remove one ${name}`} disabled={!count}
+      <button type="button" aria-label={`Remove one ${name}`} disabled={count <= minimum}
         onClick={event => onChange(event.currentTarget, count - 1)} />
       <span aria-live="polite" aria-atomic="true"><strong key={count}>{count}</strong></span>
       <button type="button" aria-label={`Add one ${name}`} disabled={count >= limit}

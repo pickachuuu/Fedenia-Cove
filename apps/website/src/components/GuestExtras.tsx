@@ -21,9 +21,7 @@ export function GuestExtras({
   rooms,
   value,
   set,
-  showPromo = true,
 }: {
-  showPromo?: boolean;
   addons: Addon[];
   rooms: string[];
   value: Selection;
@@ -32,6 +30,7 @@ export function GuestExtras({
   const eligible = addons.filter((a) => !isActivity(a) && (!a.rooms.length || a.rooms.some((id) => rooms.includes(id))));
   const extras = value.extras ?? {};
   const unavailable = addons.filter(a => !isActivity(a) && extras[a.id] && !eligible.includes(a));
+  if (!eligible.length && !unavailable.length) return null;
   return (
     <div className="guest-extras">
       {eligible.map((a) => (
@@ -62,19 +61,18 @@ export function GuestExtras({
           Clear unavailable extras
         </button>
       )}
-      {showPromo && <PromoCode value={value} set={set} />}
     </div>
   );
 }
 
-function PromoCode({ value, set }: { value: Selection; set(value: Selection): void }) {
+export function PromoCode({ value, set, group }: { value: Selection; set(value: Selection): void; group?: string }) {
   return (
     <label className="promo-code">
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
         <path d="M3 3h9l9 9-9 9-9-9Z" />
         <circle cx="8" cy="8" r="1.5" />
       </svg>
-      <span>Promotion code</span>
+      <span>Promotion code{group && ' · ' + group}</span>
       <input
         maxLength={32}
         placeholder="Enter code" autoComplete="off" spellCheck={false}
