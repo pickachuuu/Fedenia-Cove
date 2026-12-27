@@ -12,7 +12,11 @@ export function useAvailability(arrival: string, departure: string, valid: boole
   const retry = () => { setResult(undefined); setAttempt(n => n + 1); };
 
   useEffect(() => {
-    if (!dates) return;
+    if (!dates) {
+      // An inactive filter may be reopened much later. Keep its mode hints only.
+      setResult(previous => previous && { dates: '', modes: previous.modes });
+      return;
+    }
     let controller: AbortController | undefined;
     let timeout: number;
     let reconnect: number;

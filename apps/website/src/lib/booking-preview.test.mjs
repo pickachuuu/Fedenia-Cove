@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { quote, validateSearch, visitOptions } from './booking-preview.ts';
+import { groupOffers, changeMode, availableAlternative, quote, validateSearch, visitOptions } from './booking-preview.ts';
 import { calendarQuery, guestAvailability, searchDates, unavailableArrivals } from '../../../../supabase/functions/guest-availability/catalog.ts';
 import { guestCatalog } from '../../../../supabase/functions/_shared/demo/guest-catalog.ts';
 
@@ -144,4 +144,70 @@ test('day calendars respect the exact published session, closing time and adjace
   assert.equal(results.options[0].started,true);
   assert.equal(results.options[0].available,0);
   assert.ok(unavailableArrivals(snapshot,query,atOpening).includes(today));
+});
+
+test('switching modes preserves the stay length and guest count across a date change', () => {
+  const visit = changeMode({...dates, guests:'4'}, true);
+  assert.equal(visit.departure,dates.arrival);
+  const stay = changeMode({...visit,arrival:'2027-06-17',departure:'2027-06-17'},false);
+  assert.equal(stay.departure,'2027-06-19');
+  assert.equal(stay.guests,'4');
+});
+
+test('alternatives must fit the group in one session and respect the selected room', () => {
+  const morning = {id:'one',available:1,sleeps:2,visit:{kind:'day',start:480,end:720}};
+  const afternoon = {...morning,id:'two',visit:{kind:'day',start:780,end:1020}};
+  assert.equal(availableAlternative([morning,afternoon],4),undefined);
+  assert.equal(availableAlternative([morning,afternoon],2,'missing'),undefined);
+  assert.equal(availableAlternative([morning,{...morning,id:'three'}],4).id,'three');
+  assert.equal(availableAlternative([{...morning,available:0}],1),undefined);
+});
+
+test('All groups rates by space and keeps sold-out nights separate from open visits', () => {
+  const sold = {id:'villa',available:0,stayPrice:0};
+  const stay = {id:'room',available:1,stayPrice:420000};
+  const visit = {id:'room',available:1,visit:{kind:'day',start:480,end:1020},stayPrice:300000};
+  const cottage = {...visit,id:'cottage'};
+  const groups = groupOffers([sold, stay], [visit, cottage]);
+  assert.deepEqual(groups.map(group => group.room.id), ['room','cottage','villa']);
+  assert.deepEqual(groups[0].rates,[stay,visit]);
+  assert.deepEqual(groupOffers([sold], [{...visit,id:'villa'}])[0].rates.map(rate=>rate.available), [0,1]);
+});
+
+test('checkout requires one continuous unit even when every night has inventory', () => {
+  const now = Date.parse('2026-12-23');
+  const arrival = '2027-01-14';
+  const month = { month: '2027-01', room: 'any' };
+  const snapshot = { rooms: [room], reservations: [
+    { ...stay, arrival, departure: '2027-01-15' },
+    { ...stay, arrival: '2027-01-15', departure: '2027-01-16', reference: 'second',
+      units: [{ type: id, assignment: { unitId: 'two' } }] },
+  ] };
+  assert.deepEqual(unavailableArrivals(snapshot, month, now), []);
+  const query = calendarQuery(new URLSearchParams({ ...month, arrival }));
+  assert.deepEqual(query, { ...month, arrival });
+  const closed = unavailableArrivals(snapshot, query, now);
+  assert.equal(closed.includes('2027-01-15'), false);
+  assert.equal(closed.includes('2027-01-16'), true);
+  for (let day = 15; day <= 31; day++) {
+    const departure = '2027-01-' + day;
+    const result = guestAvailability(snapshot, { arrival, departure }, 'https://local.test', now);
+    assert.equal(closed.includes(departure), !result.options.some(option => option.available), departure);
+  }
+  snapshot.rooms.push({ ...room, id: otherId });
+  assert.equal(unavailableArrivals(snapshot, query, now).includes('2027-01-16'), false);
+  assert.equal(unavailableArrivals(snapshot, { ...query, room: slug }, now).includes('2027-01-16'), true);
+});
+
+test('checkout respects minimum nights across months and permits departure on the next arrival', () => {
+  const query = { month: '2027-07', room: slug, arrival: '2027-06-30' };
+  const snapshot = { rooms: [{ ...room, minimumNights: 2, physical: room.physical.slice(0, 1) }],
+    reservations: [{ ...stay, arrival: '2027-07-02', departure: '2027-07-04' }] };
+  const closed = unavailableArrivals(snapshot, query, Date.parse(today));
+  assert.equal(closed.includes('2027-07-01'), true);
+  assert.equal(closed.includes('2027-07-02'), false);
+  assert.equal(closed.includes('2027-07-03'), true);
+  for (const patch of [{ arrival: '2027-06-31' }, { mode: 'day' }, { property: 'other' }]) {
+    assert.equal(calendarQuery(new URLSearchParams({ ...query, ...patch })), undefined);
+  }
 });
