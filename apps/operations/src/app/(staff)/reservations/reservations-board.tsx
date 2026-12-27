@@ -307,7 +307,7 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
         <Tabs.List aria-label="Reservations views" className={styles.moduleTabList}>
           <Tabs.Tab id="register" className={styles.moduleTab}>Register</Tabs.Tab>
           {canViewCalendar && <Tabs.Tab id="calendar" className={styles.moduleTab}>Calendar</Tabs.Tab>}
-          <Tabs.Tab id="requests" className={styles.moduleTab}>Requests ({reservations.reduce((n,r)=>n+(r.requests?.filter(q=>q.status==='pending').length ?? 0),0)})</Tabs.Tab>
+          <Tabs.Tab id="requests" className={styles.moduleTab}>Requests ({reservations.reduce((n,r)=>n+(r.requests?.filter(q=>q.status==='pending'||q.status==='payment_review'||(q.desk && q.status==='paying')).length ?? 0),0)})</Tabs.Tab>
         </Tabs.List>
         {createAction ?? (reserveAction && (
           <div className={styles.moduleAction} aria-hidden="true">

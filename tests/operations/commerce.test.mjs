@@ -453,3 +453,31 @@ test('request review separates added rooms from unchanged details and shows the 
   await page.getByRole('button', {name:'Keep editing'}).click();
   assert.equal(await dialog.getByLabel(/Guest reply/).inputValue(), 'Please contact reception.');
 });
+
+test('front desk verifies a held extension in Requests', async t => {
+  const { state, close } = await startFixture();
+  t.after(close);
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ignoreHTTPSErrors:true,reducedMotion:'reduce'});
+  page.setDefaultTimeout(6000);
+  const {applyChange}=await import('../../supabase/functions/operations-demo/actions.ts');
+  const {quantitiesForUnits}=await import('../../supabase/functions/_shared/demo/preview-data.ts');
+  const sample=state.store.getState().reservations.find(r=>r.status==='confirmed' && !r.wholeResort &&
+    r.units.length===1 && !r.checkedOutAt && (!r.schedule || r.schedule.kind==='overnight'));
+  const stay={...sample,checkedInAt:new Date().toISOString(),requests:[],total:1,deposit:1,deposits:[]};
+  state.store.setState({reservations:[stay]});
+  const draft={guest:stay.guest,partySize:stay.partySize,arrival:stay.arrival,departure:addDays(stay.departure,1),
+    schedule:stay.schedule,quantities:quantitiesForUnits(stay.units),expectedArrivalMinutes:stay.expectedArrivalMinutes};
+  assert.equal(applyChange(state.store,{kind:'edit',reference:stay.reference,draft}).error,undefined);
+  assert.equal(state.store.getState().reservations[0].departure,stay.departure);
+  await signIn(page);
+  await page.goto(base+'/reservations?view=requests');
+  await page.getByRole('button',{name:'Review',exact:true}).click();
+  await page.getByLabel('Verified payment reference').fill('DESK-12345');
+  await page.getByRole('button',{name:'Record payment and extend'}).click();
+  await page.getByRole('dialog').waitFor({state:'hidden'});
+  const updated=state.store.getState().reservations[0];
+  assert.equal(updated.departure,draft.departure);
+  assert.equal(updated.deposits[0].paymentReference,'DESK-12345');
+});

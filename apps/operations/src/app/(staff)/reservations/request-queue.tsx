@@ -36,7 +36,7 @@ import queue from './request-queue.module.css';
 import { Choice } from '../../../features/reservations/choice';
 import { BookingDatePicker } from '../../../features/reservations/booking-date-picker';
 import {
-  activeRequest,
+  activeRequest, effectiveRequest,
   proposedStay,
   sameQuote,
   eligible,
@@ -46,6 +46,10 @@ import {
 import page from '../staff-page.module.css';
 
 const states = {
+  awaiting_payment: 'Awaiting payment',
+  paying: 'Payment in progress',
+  payment_review: 'Payment review',
+  expired: 'Hold expired',
   pending: 'Pending',
   reconfirm: 'Awaiting guest confirmation',
   approved: 'Approved',
@@ -200,7 +204,7 @@ function useRequestCheck(booking: Reservation, request: GuestRequest, enabled: b
 
 function Status({ item: q }: { item: GuestRequest }) {
   const statusColor =
-    q.status === 'pending'
+    q.status === 'pending' || q.status === 'payment_review'
       ? 'warning'
       : q.status === 'approved'
         ? 'success'
@@ -234,14 +238,18 @@ function Decision({
   const canReview =
     permissions.includes(q.type === 'cancel' ? 'reservations.cancel' : 'reservations.edit') &&
     (!restricted || admin);
-  function decide(decision: 'approve' | 'decline') {
+  const resolving = q.status === 'payment_review' && admin && permissions.includes('reservations.record_payment');
+  const desk = q.desk && q.status === 'paying' && canReview;
+  const canCollect = permissions.includes('reservations.record_payment');
+  function decide(decision: 'approve' | 'decline' | 'resolve' | 'collect' | 'release') {
     return form.submit(async () => {
       const issue = await save({
         kind: 'review',
         reference: r.reference,
         id: q.id,
         decision,
-        reason,
+        receipt: decision === 'collect' ? reason : undefined,
+        reason: desk ? '' : reason,
         requestType: q.type,
       });
       if (!issue) {
@@ -321,6 +329,13 @@ function Decision({
               />
             </Modal.Header>
             <Modal.Body className={dialog.body + ' ' + queue.body}>
+              {q.desk && <p>Front desk extension · {q.status === 'paying' ? 'Verify payment before the hold ends.' : states[q.status]}</p>}
+              {q.status === 'awaiting_payment' && <p>Approved for payment. The original booking remains confirmed. No rooms are held yet.</p>}
+              {q.payment && <p className={queue.message}>
+                {states[q.status]} · {formatMoney(q.payment.amount)}
+                {q.status === 'paying' && ' · Held until ' + formatStayEvent(q.payment.until)}
+                {q.status === 'payment_review' && <> · SIM-CHANGE-{q.payment.id}. Verify the receipt and reconcile separately before closing. No credit was applied.</>}
+              </p>}
               {q.reason && (
                 <p className={queue.message}>
                   <b>Guest message</b> {q.reason}
@@ -425,6 +440,12 @@ function Decision({
                   )}
                 </div>
               )}
+              {desk && canCollect && <TextField value={reason} onChange={reason => update({ reason })} isRequired className={queue.reply}>
+                <Label>Verified payment reference</Label><TextArea rows={1} maxLength={128} />
+              </TextField>}
+              {resolving && <TextField value={reason} onChange={reason => update({ reason })} isRequired className={queue.reply}>
+                <Label>Resolution sent to guest</Label><TextArea rows={2} maxLength={500} />
+              </TextField>}
               {activeRequest(q) && canReview && replyMode && (
                 <TextField
                   key={replyMode}
@@ -450,6 +471,13 @@ function Decision({
                 <strong>{formatMoney(balance)}</strong>
               </div>
             )}
+            {desk && <Modal.Footer className={dialog.footer}>
+              <Button variant="outline" isDisabled={form.pending} onPress={() => decide('release')}>Release hold</Button>
+              {canCollect && <Button isDisabled={form.pending || !reason.trim()} onPress={() => decide('collect')}>Record payment and extend</Button>}
+            </Modal.Footer>}
+            {resolving && <Modal.Footer className={dialog.footer}>
+              <Button isDisabled={form.pending || !reason.trim()} onPress={() => decide('resolve')}>Close payment review</Button>
+            </Modal.Footer>}
             {activeRequest(q) && canReview && (
               <Modal.Footer className={dialog.footer + ' ' + queue.actions}>
                 {declining ? (
@@ -496,7 +524,7 @@ function Decision({
                         : eligible(r)
                           ? q.type === 'cancel'
                             ? 'Approve cancellation'
-                            : 'Approve changes'
+                            : extraDeposit > 0 ? 'Approve for payment' : 'Approve changes'
                           : 'Close request'}
                     </Button>
                   </>
@@ -540,7 +568,7 @@ export function RequestQueue() {
   const [status, setStatus] = useState('all');
   const [day, setDay] = useState('');
   const [arrival, setArrival] = useState('');
-  const requests = reservations.flatMap((r) => (r.requests ?? []).map((q) => ({ r, q })));
+  const requests = reservations.flatMap((r) => (r.requests ?? []).map((q) => ({ r, q: effectiveRequest(q) })));
   const current = requests.find(({ r, q }) => requestKey(r, q) === selected);
   const views = [
     { id: 'all', label: 'All requests', count: requests.length },
@@ -711,7 +739,7 @@ export function RequestQueue() {
                                     <Status item={q} />
                                   </span>
                                   <Button size="sm" variant="outline" aria-haspopup="dialog" onPress={open}>
-                                    {q.status === 'pending' ? 'Review' : 'View'}
+                                    {q.status === 'pending' || q.status === 'payment_review' || (q.desk && q.status === 'paying') ? 'Review' : 'View'}
                                   </Button>
                                 </Table.Cell>
                               </Table.Row>
