@@ -112,6 +112,11 @@ const passes = [
     stroke-dasharray: 100 101;
   }
   .page-ink svg.portrait { display: none; }
+  @media (max-width: 68rem) {
+    /* Cover partial device pixels around the ink and the browser's swap snapshot. */
+    .page-ink { inset: -2px; padding: 2px; }
+    :root:has(.page-ink[data-phase])::view-transition { background: #1256a0; }
+  }
   @media (max-aspect-ratio: 4/5) {
     .page-ink svg.landscape { display: none; }
     .page-ink svg.portrait { display: block; }
