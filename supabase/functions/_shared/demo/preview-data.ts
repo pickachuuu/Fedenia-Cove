@@ -720,7 +720,7 @@ export function sampleReservations(startDate: string): Reservation[] {
     ['Sam Reyes', 2, 3, 'guest-room', 'pending', { source: 'website' }],
     ['Casey Santos', 4, 2, 'guest-room', 'cancelled'],
     ['Nina Dizon', -1, 4, 'guest-room', 'confirmed', { source: 'website' }],
-    ['Luis Medina', 0, 2, ['guest-room', 'full-room-5'], 'pending'],
+    ['Luis Medina', 0, 2, ['guest-room', 'couples-room-4'], 'pending'],
     ['Jessa Lim', 3, 4, 'guest-room', 'confirmed'],
     ['Drew Navarro', 0, 3, 'villa', 'pending'],
     ['Mae Torres', 2, 3, 'villa', 'confirmed', { source: 'website' }],

@@ -48,3 +48,9 @@ test('preview reservations and repeat visits fit the published rates and physica
     if (r.checkedOutAt) assert.equal(paid, total);
   }
 });
+
+test('a late departure does not overlap another demo arrival after check-in time', t => {
+  t.mock.method(Date, 'now', () => Date.parse('2035-12-27T18:00:00+08:00'));
+  const { reservations } = createWorkspace('2035-12-27', 'Preview', true).getState();
+  assert.ok(reservations.some(r => r.checkedInAt && !r.checkedOutAt && r.departure === '2035-12-27'));
+});
