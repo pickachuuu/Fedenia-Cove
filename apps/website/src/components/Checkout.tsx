@@ -12,7 +12,7 @@ export type BookingPart = Search & Pick<Summary, 'selection'|'adjustments'> & {
   lines: { prices?: NightPrice[]; id: string; name: string; nightly: number; start: number; end: number; quantity: number; subtotal: number }[];
 };
 export type Trip = BookingPart & { dayVisit?: BookingPart };
-type Receipt = { visitReference?:string; status:'pending'|'confirmed'|'expired'|'cancelled'; reference:string; paid:number;
+type Receipt = { paymentReview?: { amount:number; closed:boolean }; visitReference?:string; status:'pending'|'confirmed'|'expired'|'cancelled'; reference:string; paid:number;
   total:number; deposit:number; holdUntil?:string };
 type Plan = 'deposit' | 'full';
 export type CheckoutDraft = {
@@ -108,7 +108,9 @@ export default function Checkout({trip,close,draft}: {trip:Trip;draft?:CheckoutD
       }
       setReceipt(data);
       setNow(Date.now());
-      if (data.status === 'confirmed') {
+      if (data.paymentReview) {
+        setStep('ended');
+      } else if (data.status === 'confirmed') {
         setStep('receipt');
         try { sessionStorage.removeItem('guest-stay'); } catch { /* Storage optional. */ }
       } else if (data.status === 'pending') {
@@ -140,7 +142,7 @@ export default function Checkout({trip,close,draft}: {trip:Trip;draft?:CheckoutD
   },[step,seconds,pending,error]);
 
   const labels = {details:'Guest details',review:trip.dayVisit ? 'Review your booking' : trip.visit ? 'Review your visit' : 'Review your stay',payment:'Demo payment',
-    receipt:'Demo booking confirmed',ended:'Booking hold ended',recover:'Check booking status'};
+    receipt:'Demo booking confirmed',ended:receipt?.paymentReview ? (receipt.paymentReview.closed ? 'Payment review closed' : 'Payment under review') : 'Booking hold ended',recover:'Check booking status'};
   const terms = [...new Set([trip.terms, trip.dayVisit?.terms].flatMap(text => text?.split(/(?<=\.)\s+/) ?? []))].join(' ');
   const references = receipt?.visitReference ? <>
     <p>Overnight stay <strong>{receipt.reference}</strong></p>
@@ -207,6 +209,13 @@ export default function Checkout({trip,close,draft}: {trip:Trip;draft?:CheckoutD
         <a href="/manage-booking/" className="checkout-back">Manage Booking</a>
         <button className="checkout-primary" onClick={leave}>Plan another stay</button>
       </>}
+      {step === 'ended' && receipt?.paymentReview && <div role="status">
+        {references}
+        <p>The hold ended before your simulated payment of {money(receipt.paymentReview.amount)} arrived.
+          Your booking was not confirmed. Please do not pay again.</p>
+        <p>{receipt.paymentReview.closed ? 'The resort completed its review. Contact the front desk with your reference for the outcome.'
+          : 'The resort will review the payment. Keep your booking reference for follow-up.'}</p>
+      </div>}
       {error && <p className="warning" role="alert">{error}</p>}
       {(step === 'ended' || (step === 'recover' && error)) && <button className="checkout-back" disabled={pending} onClick={leave}>← Back to rooms</button>}
     </section>

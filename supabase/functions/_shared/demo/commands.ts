@@ -71,7 +71,7 @@ const exclusive = z.object({
   day: z.object({ start: minute, end: minute, guests: z.int().positive(), price: amount }).optional(),
 });
 const change = z.discriminatedUnion('kind', [
-  z.object({ kind:z.literal('review'), reference:identifier, id:z.uuid(), requestType:z.enum(['modify','cancel']),
+  z.object({ kind:z.literal('review'), reference:identifier, id:z.uuid(), requestType:z.enum(['modify','cancel','checkout']),
     decision:z.enum(['approve','decline','resolve','collect','release']), receipt:text.optional(), reason:z.string().trim().max(500) }),
   z.object({ kind: z.literal('guest-edit'), id: identifier, guest: draft.shape.guest }),
   z.object({ kind: z.literal('note'), body: noteBody, target: z.union([

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
-import { systemFixture } from './fixture.mjs';
+import { systemFixture, websitePort } from './fixture.mjs';
 
 test('mobile website checkout and private reservation requests', { timeout: 60000 }, async (t) => {
   const system = await systemFixture(t);
@@ -35,10 +35,10 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
     system.admin,
     { policy: { start: 840, end: 720, cleaning: 0, catalog } },
   ]);
-  const site = 'http://127.0.0.1:4695';
+  const site = 'http://127.0.0.1:' + websitePort;
   const server = spawn(
     process.execPath,
-    ['../../node_modules/astro/bin/astro.mjs', 'dev', '--host', '127.0.0.1', '--port', '4695'],
+    ['../../node_modules/astro/bin/astro.mjs', 'dev', '--host', '127.0.0.1', '--port', websitePort],
     {
       cwd: 'apps/website',
       env: {
@@ -69,6 +69,26 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
   await page.route('**/*', (route) =>
     [site, system.origin].includes(new URL(route.request().url()).origin) ? route.continue() : route.abort()
   );
+  await t.test('the homepage photo reveal plays once per tab and respects reduced motion', async () => {
+    const home = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'no-preference' });
+    home.setDefaultTimeout(5000);
+    try {
+      await home.route('**/*', route => new URL(route.request().url()).origin === site ? route.continue() : route.abort());
+      await home.goto(site + '/', { waitUntil: 'domcontentloaded' });
+      await home.locator('.cove-intro.ready').waitFor();
+      await home.locator('.cove-intro.opening').waitFor();
+      await home.locator('.cove-intro').waitFor({ state: 'detached' });
+      await home.reload();
+      assert.equal(await home.locator('.cove-intro').count(), 0);
+      await home.evaluate(() => sessionStorage.clear());
+      await home.emulateMedia({ reducedMotion: 'reduce' });
+      await home.reload();
+      assert.equal(await home.locator('.cove-intro').count(), 0);
+      assert.equal(await home.locator('.hero-name span').first().evaluate(el => getComputedStyle(el).opacity), '1');
+    } finally {
+      await home.close();
+    }
+  });
   await t.test('Services and Book Now share the ink transition on desktop and mobile', async () => {
     const nav = await browser.newPage({ reducedMotion: 'no-preference' });
     nav.setDefaultTimeout(8000);
@@ -286,19 +306,36 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
   assert.deepEqual(await page.getByRole('row', { name: /Guests/ }).locator('td').allTextContents(), ['2', '3']);
   await press('Continue to payment');
   await page.getByRole('timer').waitFor();
+  const beforeInterruption = (await system.snapshot()).reservations[0];
+  await page.context().setOffline(true);
+  try {
+    await press('Simulate payment');
+    await page.getByText(/Reconnect and refresh your booking before trying again/).waitFor();
+    assert.equal(await page.getByText(/Failed to fetch/).count(), 0);
+  } finally {
+    await page.context().setOffline(false);
+  }
+  await page.reload();
+  await page.getByRole('timer').waitFor();
+  const resumed = (await system.snapshot()).reservations[0];
+  assert.deepEqual(resumed.deposits, beforeInterruption.deposits);
+  assert.equal(resumed.requests[0].payment.until, beforeInterruption.requests[0].payment.until);
   await press('Simulate decline');
   await page.getByText(/Demo payment declined/).waitFor();
   await page.reload();
   await page.getByRole('timer').waitFor();
   await press('Cancel changes');
   await page.getByText(/Changes cancelled/).waitFor();
-  await press('Edit dates and guests');
-  await press('Add guest');
-  await press('Check revised price');
-  await page.getByText('Add a message to the resort').click();
-  await page.getByLabel('Message to the resort').fill('Please check');
-  await press('Accept quote and submit');
-  await press('Withdraw request');
+  for (const [step, guests] of [['Remove guest', '1 guest'], ['Add guest', '3 guests']]) {
+    await press('Edit dates and guests');
+    await press(step);
+    await press('Check revised price');
+    await page.getByText('Add a message to the resort').click();
+    await page.getByLabel('Message to the resort').fill('Please check');
+    await press('Accept quote and submit');
+    await page.locator('details[open] .quote-detail').getByText(new RegExp('· ' + guests + '$')).waitFor();
+    await press('Withdraw request');
+  }
   await editor.getByText('Extras', { exact: true }).click();
   await press('Add one Breakfast');
   await press('Check revised price');

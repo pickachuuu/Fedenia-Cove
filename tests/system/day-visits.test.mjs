@@ -129,6 +129,50 @@ test('day-only cottage, dual-use rooms and overnight bookings share one calendar
   assert.deepEqual(await stayLabels('Amihan Beach Cottage'),['Day use']);
   assert.deepEqual(await stayLabels('Pearl Garden Room'),['Overnight','Day use']);
   assert.deepEqual(await stayLabels('Coral Family Loft'),['Overnight']);
+  await t.test('mobile wordmark stays visually still at fractional device scales', async () => {
+    for (const deviceScaleFactor of [1.482,1.366]) {
+      const phone = await browser.newPage({
+        viewport:{width:440,height:956}, deviceScaleFactor, isMobile:true, hasTouch:true,
+      });
+      try {
+        await phone.route('**/*', route => new URL(route.request().url()).origin === site ? route.continue() : route.abort());
+        await phone.goto(site+'/accommodation/');
+        const wordmark = phone.locator('.site-wordmark');
+        await wordmark.waitFor();
+        await phone.evaluate(() => document.fonts.ready);
+        // A stable CSS bounding box can still hide a one-pixel shift in the painted glyphs.
+        const clip = await wordmark.boundingBox();
+        const initial = await phone.screenshot({clip});
+        for (const y of [1,7,66,556,1137,1911,2222,3410]) {
+          await phone.evaluate(top => window.scrollTo(0,top),y);
+          const frame = await phone.screenshot({clip});
+          assert.ok(frame.equals(initial),`Wordmark moved at scroll ${y}, scale ${deviceScaleFactor}`);
+        }
+      } finally {
+        await phone.close();
+      }
+    }
+  });
+  await t.test('mobile navigation keeps the catalog in place and releases it on close', async () => {
+    await page.setViewportSize({width:390,height:844});
+    const card = page.getByRole('article',{name:'Sunset Cove Villa'});
+    await card.evaluate(el => el.scrollIntoView({block:'start'}));
+    const position = await page.evaluate(() => scrollY);
+    assert.ok(position > 0);
+    assert.ok(await card.evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
+    const menu = page.locator('.menu-toggle');
+    await menu.click();
+    const locked = () => page.evaluate(() => ['hidden','clip'].includes(getComputedStyle(document.documentElement).overflowY));
+    assert.ok(await locked());
+    await page.mouse.move(190,700);
+    await page.mouse.wheel(0,180);
+    await page.locator('.site-nav summary').click();
+    assert.equal(await page.evaluate(() => scrollY),position);
+    await menu.click();
+    assert.equal(await locked(),false);
+    assert.equal(await page.evaluate(() => scrollY),position);
+    await page.setViewportSize({width:1200,height:860});
+  });
   await stayType.click();
   await page.getByRole('option',{name:'Overnight',exact:true}).click();
   assert.equal(await results.count(),5);
@@ -375,4 +419,43 @@ test('one checkout reserves overnight rooms and day spaces for different groups'
     assert.ok(emails.some(m=>m.text.includes(r.reference)));
     await page.getByText(r.reference,{exact:true}).waitFor();
   }
+});
+
+test('a late checkout shows review instead of confirmation or another payment after reload', {timeout:60000}, async t => {
+  const {site, pool, property, snapshot} = await visitPreview(t);
+  for (let n=0; n<100; n++) {
+    if (await fetch(site+'/book/').then(r=>r.ok).catch(()=>false)) break;
+    await new Promise(resolve=>setTimeout(resolve,100));
+  }
+  const browser = await chromium.launch();
+  t.after(()=>browser.close());
+  const page = await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  page.setDefaultTimeout(8000);
+  const press = name => page.getByRole('button',{name}).first().click();
+  await page.goto(site+'/book/amihan-beach-cottage/');
+  await press('Add to visit, Amihan Beach Cottage');
+  await press(/View trip/);
+  await press(/Continue to booking/);
+  await page.getByLabel('Full name').fill('Sample Visitor');
+  await page.getByLabel('Email address').fill('visitor@example.test');
+  await page.getByLabel('Phone number').fill('09171234567');
+  await press('Review booking');
+  await page.getByRole('checkbox').check();
+  await press('Continue to payment');
+  await page.getByRole('button',{name:/Simulate payment/}).waitFor();
+  const [booking] = (await snapshot()).reservations;
+  // A result arrives while the browser still displays the original countdown.
+  await pool.query("update operations_demo.reservations set record=jsonb_set(record,'{holdUntil}',to_jsonb(now()-interval '1 second')) where property_id=$1 and reference=$2",[property,booking.reference]);
+  await press(/Simulate payment/);
+  for (const reload of [false,true]) {
+    if (reload) await page.reload();
+    await page.getByRole('heading',{name:'Payment under review'}).waitFor();
+    await page.getByText(booking.reference,{exact:true}).waitFor();
+    await page.getByText(/Please do not pay again/).waitFor();
+    assert.equal(await page.getByRole('button',{name:/Simulate payment/}).count(),0);
+    assert.equal(await page.getByText('Demo booking confirmed').count(),0);
+  }
+  const state = await snapshot();
+  assert.equal(state.reservations[0].requests.length,1);
+  assert.equal(state.communications.length,0);
 });

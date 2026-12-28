@@ -63,8 +63,15 @@ test('cancelling or reaching the payment deadline releases once and late retries
   for (const ended of [await run({action:'cancel',token},held),await run(pay,held,600000)]) {
     assert.ok(['cancelled','expired'].includes(ended.result.status));
     assert.equal(availableUnits(room,hold,saved(ended).reservations),1);
-    assert.deepEqual(await run(pay,saved(ended)),{result:ended.result});
-    assert.equal(ended.changes.communications.length,0);
+    const review = ended.result.paymentReview ? ended : await run(pay,saved(ended));
+    assert.deepEqual(review.result.paymentReview, { amount: pay.amount, closed: false });
+    assert.equal(review.result.status, ended.result.status);
+    assert.equal(review.result.paid, 0);
+    assert.equal(review.changes.notifications.length, 1);
+    assert.equal(review.changes.reservations[0].requests[0].type, 'checkout');
+    assert.deepEqual(await run(pay,saved(review)),{result:review.result});
+    assert.equal(review.changes.communications.length,0);
+    assert.equal(availableUnits(room,hold,saved(review).reservations),1);
   }
 });
 
@@ -458,6 +465,17 @@ test('mixed checkout holds both schedules atomically and credits each reference 
   assert.ok(cancelled.changes.reservations.every(r=>r.status==='cancelled'));
   const expired = await run({action:'status',token},pending,600001);
   assert.ok(expired.changes.reservations.every(r=>r.status==='expired'));
+  assert.ok((await run(pay,saved(expired))).error);
+  assert.equal((await run({...pay,amount:600000,outcome:'declined'},saved(expired))).changes,undefined);
+  const full = {...pay,plan:'full',amount:1200000};
+  const review = await run(full,saved(expired),600002);
+  assert.equal(review.result.paymentReview.amount,full.amount);
+  assert.equal(review.result.visitReference,day.reference);
+  assert.equal(review.changes.communications.length,0);
+  assert.equal(review.changes.notifications.length,1);
+  assert.equal(review.changes.reservations.flatMap(r=>r.requests??[]).length,1);
+  assert.ok(review.changes.reservations.every(r=>r.status==='expired' && !r.deposits.length));
+  assert.deepEqual(await run(full,saved(review)),{result:review.result});
 });
 
 test('front desk holds an occupied extension until its full increase is verified', async t => {

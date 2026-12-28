@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { startFixture, signIn, base } from './ui-fixture.mjs';
-import { availableUnits, remainingBalance } from '../../supabase/functions/_shared/demo/preview-data.ts';
+import { addDays, availableUnits, remainingBalance } from '../../supabase/functions/_shared/demo/preview-data.ts';
 
 import { button, createBooking } from './booking-steps.mjs';
 
@@ -88,6 +88,37 @@ test('Chromium stay lifecycle', async t => {
     const messages = state.store.getState().communications.filter(m=>m.reference===current().reference);
     assert.deepEqual(messages.map(m=>[m.kind,m.status]),[['confirmation','simulated']]);
     assert.deepEqual(state.changes,['create','cancel','create','payment','check-in','check-out']);
+  });
+  await t.test('direct links keep the selected stay on its calendar week and identify website payments', async () => {
+    const { reservations } = state.store.getState();
+    const original = reservations.find(r => r.status === 'confirmed' && !r.checkedInAt && r.units.length === 1 && r.departure > r.arrival);
+    const reference = 'WEB-CALENDAR';
+    const payment = { id: crypto.randomUUID(), amount: 50000, until: new Date().toISOString() };
+    const at = new Date().toISOString();
+    const booking = {
+      ...original, reference, source: 'website', arrival: addDays(state.day, 28), departure: addDays(state.day, 30),
+      requests: [{ id: crypto.randomUUID(), type: 'modify', at, status: 'approved', payment }],
+      activity: [{ at, message: 'Offline payment recorded', actor: 'Front desk' }],
+      deposits: [
+        { at, amount: payment.amount, paymentReference: 'SIM-CHANGE-' + payment.id },
+        { at, amount: 10000, paymentReference: 'DESK-PAYMENT' },
+        { at, amount: 100000, paymentReference: 'SIM-' + reference },
+      ],
+    };
+    state.store.setState({ reservations: [booking] });
+    await page.goto(base + '/reservations?reference=' + reference);
+    await button(page, 'View history').click();
+    const history = page.getByRole('list', { name: 'Reservation activity' });
+    await history.getByText('Simulated website payment', { exact: true }).waitFor();
+    await history.getByText('Simulated booking change payment', { exact: true }).waitFor();
+    await history.getByText('Offline payment recorded', { exact: true }).waitFor();
+    assert.equal(await history.getByText('Offline deposit recorded').count(), 0);
+    await button(page, 'Done').click();
+    await button(page, 'Show stay on calendar').click();
+    await page.locator('[data-booking-reference="WEB-CALENDAR"]').first().waitFor();
+    await page.getByRole('tab', { name: 'Register' }).click();
+    await button(page, 'Show stay on calendar').click();
+    await page.locator('[data-booking-reference="WEB-CALENDAR"]').first().waitFor();
   });
   assert.deepEqual(errors,[]);
 });

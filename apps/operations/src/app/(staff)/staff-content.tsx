@@ -15,7 +15,6 @@ import { CatalogSettings } from './settings/catalog-settings';
 import { Reports } from './reports/reports';
 import { ResortSettings } from './settings/resort-settings';
 import StaffLoading from './staff-loading';
-import { useMobile } from './use-mobile';
 import { useStaffRoute } from './staff-route';
 import page from './staff-page.module.css';
 
@@ -24,7 +23,6 @@ import page from './staff-page.module.css';
 type ScreenProps = { isAdmin: boolean; previewEnabled: boolean };
 
 function WorkspaceScreen({ isAdmin, previewEnabled }: ScreenProps) {
-  const mobile = useMobile();
   const { path, params } = useStaffRoute();
   const { workspace, pending, retryLoad } = useReservationPreview();
   const propertyDate = useStore(workspace, state => state.startDate);
@@ -53,7 +51,7 @@ function WorkspaceScreen({ isAdmin, previewEnabled }: ScreenProps) {
       return (
         <section className={page.page} aria-labelledby="reservations-heading">
           <h1 id="reservations-heading" className={page.title}>Reservations</h1>
-          <ReservationsBoard key={JSON.stringify([params.get('filter'), mobile ? null : params.get('reference')])}
+          <ReservationsBoard key={params.get('filter')}
             propertyDate={propertyDate}
             initialReference={register ? params.get('reference') ?? undefined : undefined} />
         </section>

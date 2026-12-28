@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { performance } from 'node:perf_hooks';
-import { accommodationTypes, addDays, matchesGuest, quoteStay } from '../../supabase/functions/_shared/demo/preview-data.ts';
+import { accommodationTypes, addDays, matchesGuest, quoteStay, ratesFor } from '../../supabase/functions/_shared/demo/preview-data.ts';
 import { makeConfirmation } from '../../supabase/functions/_shared/demo/communications.ts';
 import { staffSnapshot } from '../../supabase/functions/_shared/demo/snapshot.ts';
 
@@ -18,7 +18,11 @@ hook.deregister();
 assert.ok(global.gc, 'Run Node with --expose-gc to compare retained fixture sizes.');
 const startDate = '2028-02-28';
 const rooms = accommodationTypes.map(room => ({ ...room, capacity: 4 }));
-const selected = rooms[0];
+const rates = new Map(rooms.map(room => {
+  const offered = ratesFor(room);
+  return [room.id, offered.find(rate => rate.kind === 'overnight') ?? offered.find(rate => rate.kind === 'day')];
+}));
+const selected = rooms.find(room => rates.get(room.id).kind === 'overnight');
 const visits = { arrival: startDate, departure: addDays(startDate, 2) };
 const permissions = ['reservations.view', 'guests.view', 'communications.view'];
 
@@ -28,20 +32,24 @@ function fixture(count) {
   const communications = [];
   for (let i = 0; i < count; i++) {
     const room = rooms[i % rooms.length];
-    // One two-night booking per room type each day. Larger sets add older history.
+    // One arrival per type per day. Only overnight rooms occupy two nights.
+    const rate = rates.get(room.id);
+    const overnight = rate.kind === 'overnight';
     const arrival = addDays(startDate, 6 - Math.floor(i / rooms.length));
-    const departure = addDays(arrival, 2);
+    const departure = overnight ? addDays(arrival, 2) : arrival;
     const at = arrival + 'T00:00:00+08:00';
     const reference = 'TEST-' + i;
     const guest = { name: 'Example Guest ' + i, phone: '', email: 'sample' + i + '@example.test' };
     const guestId = 'profile-' + i;
     const actor = 'Test staff';
     guests.push({ ...guest, id: guestId, createdAt: at, updatedAt: at, actor });
-    const deposit = room.nightlyPrice;
+    const total = rate.price * (overnight ? 2 : 1);
+    const deposit = Math.round(total / 2);
     const booking = {
       reference, guestId, guest, arrival, departure, status: 'confirmed', source: 'staff', partySize: 1,
-      units: [{ type: room.id, name: room.name, nightlyPrice: deposit }],
-      deposits: [{ amount: deposit, paymentReference: reference, at }], deposit, total: 2 * deposit,
+      schedule: { kind: rate.kind, start: rate.start, end: rate.end },
+      units: [{ type: room.id, name: room.name, nightlyPrice: room.nightlyPrice, ratePrice: rate.price }],
+      deposits: [{ amount: deposit, paymentReference: reference, at }], deposit, total,
       activity: [{ actor, at, message: 'Reservation created' }],
     };
     reservations.push(booking);
@@ -80,7 +88,11 @@ function run(count) {
     result => assert.equal(result.total, 2 * selected.nightlyPrice));
   const weekMs = median(() => weeklyAvailability(startDate, data.reservations, undefined, rooms), week => {
     assert.equal(week.rows.length, rooms.length);
-    for (const row of week.rows) assert.deepEqual(row.availability, Array(7).fill(2));
+    for (const row of week.rows) {
+      const sellsNights = rates.get(row.type.id).kind === 'overnight';
+      assert.equal(row.timedOnly, !sellsNights, row.type.name);
+      assert.deepEqual(row.availability, Array(7).fill(sellsNights ? 2 : 0), row.type.name);
+    }
   });
   let bytes;
   const encodeMs = median(() => JSON.stringify(staffSnapshot(data, 1, permissions)), json => {

@@ -3,11 +3,14 @@ import { once } from 'node:events';
 import assert from 'node:assert/strict';
 import { edgeFixture } from '../database/edge-fixture.mjs';
 
+export const websitePort = process.env.TEST_WEBSITE_PORT || '4695';
+assert.match(websitePort, /^\d{1,5}$/);
+
 export async function systemFixture(t, identity) {
   const db = await edgeFixture(t,identity);
   const server = spawn(process.env.DENO_BIN || 'deno', [
     'run','--cached-only','--no-lock','--allow-net=127.0.0.1','--config','tests/database/deno.json',
-    'tests/system/server.ts',db.local,db.property,
+    'tests/system/server.ts',db.local,db.property,websitePort,
   ], {stdio:['ignore','pipe','inherit']});
   t.after(()=>server.kill());
   const port = await new Promise((resolve,reject)=>{

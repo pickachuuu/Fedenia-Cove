@@ -35,7 +35,7 @@ export type Proposal = {
 type Status = 'awaiting_payment' | 'paying' | 'expired' | 'payment_review' | 'pending' | 'reconfirm' | 'approved' | 'declined' | 'withdrawn' | 'closed';
 export type GuestRequest = {
   id: string;
-  type: 'modify' | 'cancel';
+  type: 'modify' | 'cancel' | 'checkout';
   status: Status;
   at: string;
   reason: string;
@@ -239,14 +239,14 @@ export function publicAddons(policy: ResortPolicy | undefined, rooms: Accommodat
   );
 }
 
-export function recordRequest(r: Reservation, q: GuestRequest, actor: string) {
-  const at = new Date().toISOString();
+export function recordRequest(r: Reservation, q: GuestRequest, actor: string, at = new Date().toISOString()) {
   const labels: Partial<Record<Status, string>> = {
     awaiting_payment: 'approved for payment', paying: 'payment hold started', payment_review: 'payment needs review',
     reconfirm: 'awaiting guest confirmation',
   };
-  const message =
-    (q.type === 'cancel' ? 'Cancellation' : 'Change') +
+  const message = q.type === 'checkout'
+    ? (q.status === 'closed' ? 'Checkout payment review closed' : 'Checkout payment needs review')
+    : (q.type === 'cancel' ? 'Cancellation' : 'Change') +
     ' request · ' +
     (labels[q.status] ?? q.status);
   const history = [...(q.history ?? []), { at, status: q.status, actor, message: q.response, quote: q.proposed }];
@@ -280,6 +280,7 @@ export function recordRequest(r: Reservation, q: GuestRequest, actor: string) {
           formatMoney(Math.max(0, r.deposit - amountReceived(r))) +
           '.'
         : '',
+      q.type === 'checkout' ? 'Please contact the resort with your booking reference if you have questions.' :
       q.desk ? 'Please contact the front desk about this extension.' : 'Open Manage Booking on the resort website to review your reservation.',
     ]
       .filter(Boolean)

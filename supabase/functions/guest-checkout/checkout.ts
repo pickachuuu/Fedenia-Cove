@@ -1,3 +1,4 @@
+import { recordRequest, summary } from '../_shared/demo/requests.ts';
 import { activityError } from './activities.ts';
 import { selectionSchema, visitSchema } from '../_shared/demo/commands.ts';
 import { retainRedemption } from '../_shared/demo/commerce.ts';
@@ -43,7 +44,11 @@ async function referenceFor(value: string) {
 
 function receipt(records: Reservation[]) {
   const [stay, visit] = records;
+  const review = stay.requests?.find(q => q.type === 'checkout');
   return {
+    ...(review?.payment && { paymentReview: {
+      amount: review.payment.amount, closed: review.status === 'closed',
+    } }),
     reference: stay.reference, visitReference: visit?.reference, status: stay.status, holdUntil: stay.holdUntil,
     total: records.reduce((sum, r) => sum + r.total, 0),
     deposit: records.reduce((sum, r) => sum + r.deposit, 0),
@@ -61,6 +66,25 @@ function changes(records: Reservation[], action: string, profile?: GuestProfile)
       kind: paid ? 'deposit_received' : r.status === 'expired' ? 'hold_expired' : 'created', at:r.activity[0].at,
     })),
     events: reservations.map(r => ({module:paid ? 'payments' : 'reservations', action, target:r.reference, details:['Website demo']})),
+  }};
+}
+
+// One simulated receipt per checkout, even when it covers two reservations.
+// The primary reservation owns the review. Never post this amount as a deposit.
+function reviewCheckout(records: Reservation[], amount: number, at: string) {
+  const [first, visit] = records;
+  const { booking, notification } = recordRequest(first, {
+    id: crypto.randomUUID(), type: 'checkout', status: 'payment_review', at,
+    reason: '', original: summary(first, 0),
+    payment: { id: 'SIM-' + first.reference, amount, until: first.holdUntil ?? first.activity[0]?.at ?? at },
+    response: 'The simulated payment arrived after the hold ended. No booking was confirmed.',
+  }, actor, at);
+  const reservations = visit ? [booking, visit] : [booking];
+  const action = 'Flagged late website checkout payment';
+  return { result: receipt(reservations), changes: {
+    reservations, guests: [], communications: [], notifications: [notification],
+    events: [{ module: 'payments', action, target: first.reference,
+      details: ['SIM-' + first.reference, ...(visit ? [visit.reference] : [])] }],
   }};
 }
 
@@ -141,20 +165,28 @@ export async function checkout(input: Request, state: State, today: string, now 
   if (input.action === 'hold' && (!!input.dayVisit !== (records.length === 2) ||
       !matchesHold(input, first) || first.guest.email !== input.guest.email ||
       (input.dayVisit && !matchesHold(input.dayVisit, records[1])))) return conflict;
-  if (first.status !== 'pending') return {result:receipt(records)};
-  if (records.some(r => !r.holdUntil || r.deposits.length)) return conflict;
+  const pending = first.status === 'pending';
+  const ended = first.status === 'expired' || first.status === 'cancelled';
+  if (!pending && (!ended || records.some(r => r.deposits.length))) return {result:receipt(records)};
+  if (pending && records.some(r => !r.holdUntil || r.deposits.length)) return conflict;
   const activity = (r: Reservation, message: string) => [{actor,at,message},...r.activity];
-  if (records.some(r => Date.parse(r.holdUntil!) <= now || r.arrival < today ||
+  const due = (r: Reservation) => input.action === 'pay' && input.plan === 'full' ? r.total : r.deposit;
+  if (input.action === 'pay' && (input.amount !== records.reduce((sum,r) => sum + due(r),0) ||
+    input.currency !== 'PHP')) return conflict;
+  if (ended || records.some(r => !(Date.parse(r.holdUntil!) > now) || r.arrival < today ||
     (r.arrival === r.departure && begins(r) <= localMinute(now)))) {
-    return changes(records.map(r => ({...r,status:'expired',activity:activity(r,'Website hold expired')})),'Expired website hold');
+    const released = ended ? records : records.map(r => ({...r,status:'expired' as const,
+      activity:activity(r,'Website hold expired')}));
+    if (input.action === 'pay' && input.outcome === 'success' && !first.requests?.some(q => q.type === 'checkout')) {
+      return reviewCheckout(released, input.amount, at);
+    }
+    return ended ? {result:receipt(records)} : changes(released,'Expired website hold');
   }
   if (input.action === 'cancel') {
     return changes(records.map(r => ({...r,status:'cancelled',holdUntil:undefined,
       activity:activity(r,'Website checkout cancelled')})),'Released website hold');
   }
   if (input.action !== 'pay') return {result:receipt(records)};
-  const due = (r: Reservation) => input.plan === 'full' ? r.total : r.deposit;
-  if (input.amount !== records.reduce((sum,r) => sum + due(r),0) || input.currency !== 'PHP') return conflict;
   if (input.outcome === 'declined') return {error:'Demo payment declined. You can retry while the rooms are held.'};
   return changes(records.map(r => ({...r, status:'confirmed', emailScheduleStartedAt:at, holdUntil:undefined,
     deposits:due(r) ? [{at,amount:due(r),paymentReference:'SIM-' + r.reference}] : [],

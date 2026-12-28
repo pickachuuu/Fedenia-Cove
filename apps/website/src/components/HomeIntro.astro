@@ -1,0 +1,161 @@
+---
+import { getImage } from 'astro:assets';
+import terrace from '../assets/stay-terrace.webp';
+import lounge from '../assets/evening-lounge.webp';
+
+const [west, east] = await Promise.all([terrace, lounge].map(src =>
+  getImage({ src, width: 720, height: 1080, fit: 'cover', format: 'webp', quality: 84 })
+));
+---
+
+<!-- Leave the real hero visible through the middle. Inactive templates don't fetch the side photos. -->
+<template id="home-intro">
+  <div class="cove-intro" aria-hidden="true">
+    <div class="west"><img src={west.src} alt="" /></div>
+    <div class="east"><img src={east.src} alt="" /></div>
+    <img class="mark" src="/brand/working-logo/emblem.svg" alt="" />
+  </div>
+</template>
+
+<script is:inline>
+  (() => {
+    // Only a fresh homepage entry can start the intro. Astro handles subsequent navigations.
+    const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+    if (document.readyState !== 'loading' || location.hash || navigator.connection?.saveData ||
+        performance.getEntriesByType('navigation')[0]?.type === 'back_forward' || !motion.matches) return;
+    try {
+      if (sessionStorage.getItem('cove-intro')) return;
+      sessionStorage.setItem('cove-intro', 'seen');
+    } catch { return; }
+
+    const template = document.getElementById('home-intro');
+    const intro = template.content.firstElementChild;
+    template.replaceWith(intro);
+    const controller = new AbortController();
+    const finish = () => {
+      controller.abort();
+      clearTimeout(deadline);
+      intro.remove();
+    };
+    let deadline = setTimeout(finish, 1000);
+    motion.addEventListener('change', finish, { signal: controller.signal });
+    for (const event of ['pointerdown', 'wheel', 'keydown', 'focusin', 'pagehide', 'astro:before-preparation']) {
+      window.addEventListener(event, finish, { signal: controller.signal, passive: true, capture: true });
+    }
+
+    const photos = [document.querySelector('.hero-image img'), ...intro.querySelectorAll('img')];
+    Promise.all(photos.map(photo => photo.decode())).then(() => {
+      if (!intro.isConnected) return;
+      clearTimeout(deadline);
+      deadline = setTimeout(finish, 3500);
+      intro.classList.add('ready');
+      intro.addEventListener('animationend', ({ animationName }) => {
+        if (animationName === 'sail-away') intro.classList.add('opening');
+        if (animationName === 'part-cove') finish();
+      });
+    }, finish);
+  })();
+</script>
+
+<style is:global>
+  body:has(.cove-intro) { --intro-ease: cubic-bezier(.67, 0, .16, 1); }
+  /* One continuous backdrop behind all three moving photos. */
+  body:has(.cove-intro) .hero-stage { background: #071a32; }
+  /* Bring in the grain and mobile shading with the photo, keeping the navy uniform. */
+  body:has(.cove-intro:not(.opening)) .hero-stage {
+    &::before, &::after { opacity: 0; }
+  }
+  body:has(.cove-intro.ready:not(.opening)) .hero-stage {
+    &::before, &::after {
+      opacity: 1;
+      transition: opacity 500ms ease 650ms;
+    }
+  }
+
+  body:has(.cove-intro:not(.opening)) :is(.overlay .site-nav, .hero-name span, .hero-actions, .hero-image, .hero-foreground) {
+    animation-play-state: paused;
+  }
+
+  /* Raise the actual hero and its masked roofline as a single picture. */
+  body:has(.cove-intro:not(.opening)) :is(.hero-image, .hero-foreground) {
+    translate: var(--intro-x, 0%) 110%;
+  }
+  body:has(.cove-intro.ready:not(.opening)) :is(.hero-image, .hero-foreground) {
+    translate: var(--intro-x, 0%) 0;
+    transition: translate 1050ms var(--intro-ease) 220ms;
+  }
+  @media (min-aspect-ratio: 1) {
+    body:has(.cove-intro) { --intro-x: -10%; }
+    body:has(.cove-intro.opening) :is(.hero-image, .hero-foreground) {
+      transition: translate 580ms cubic-bezier(.22, 1, .36, 1);
+    }
+  }
+
+  .cove-intro {
+    --part: 1100ms cubic-bezier(.76, 0, .18, 1) 1590ms both;
+    position: fixed;
+    inset: 0;
+    z-index: 12;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .cove-intro > div {
+    position: absolute;
+    inset-block: 0;
+    width: 31%;
+    overflow: hidden;
+  }
+  .cove-intro .west {
+    --outside: -101%;
+    left: 0;
+  }
+  .cove-intro .east {
+    --outside: 101%;
+    right: 0;
+  }
+  /* The preview and the full photo share one crop and move together during loading. */
+  .cove-intro > div img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    background: center / cover no-repeat;
+    transform: translateX(var(--outside));
+  }
+  .cove-intro .west img {
+    background-image: url('../assets/stay-terrace-preview.webp?inline');
+  }
+  .cove-intro .east img {
+    background-image: url('../assets/evening-lounge-preview.webp?inline');
+  }
+  .cove-intro .mark {
+    position: absolute;
+    left: 50%;
+    top: 20%;
+    translate: -50% -50%;
+    width: clamp(3rem, 9vmin, 6.5rem);
+    filter: brightness(0) invert(1);
+    opacity: 0;
+  }
+  .cove-intro.ready > div img { animation: enter-cove 950ms var(--intro-ease) 80ms both; }
+  .cove-intro.ready > div { animation: part-cove var(--part); }
+  .cove-intro.ready .mark {
+    animation: show-mark 360ms ease-out 910ms both, sail-away 420ms ease-in 1550ms forwards;
+  }
+  @keyframes enter-cove { to { transform: translateX(0); } }
+  @keyframes part-cove {
+    to { transform: translateX(var(--outside)); }
+  }
+  @keyframes show-mark { to { opacity: 1; } }
+  @keyframes sail-away {
+    from { opacity: 1; }
+    to { opacity: 0; transform: translateY(-15%); }
+  }
+  @media (max-aspect-ratio: 3/4) {
+    .cove-intro > div { width: 26%; }
+    .cove-intro .mark { top: 26%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cove-intro { display: none; }
+  }
+</style>

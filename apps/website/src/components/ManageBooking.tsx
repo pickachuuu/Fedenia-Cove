@@ -46,7 +46,7 @@ function Amounts({
         <>
           <p>
             {dateLabel(q.arrival)} · {time(q.start ?? 840)} → {q.arrival !== q.departure && dateLabel(q.departure) + ' · '}{time(q.end ?? 720)} ·{' '}
-            {q.partySize} guests
+            {q.partySize} {q.partySize === 1 ? 'guest' : 'guests'}
           </p>
           <p>{q.rooms.map((a) => a.quantity + ' × ' + a.name).join(', ')}</p>
         </>
@@ -1064,7 +1064,7 @@ function BookingAccess({ link }: { link: string }) {
                 .map((q) => (
                   <details key={q.id} open={current === q}>
                     <summary>
-                      {q.type === 'cancel' ? 'Cancellation' : 'Change'} ·{' '}
+                      {q.type === 'checkout' ? 'Checkout' : q.type === 'cancel' ? 'Cancellation' : 'Change'} ·{' '}
                       {q.status === 'reconfirm' ? 'Review new quote' : q.status === 'paying' ? 'Payment in progress' : q.status.replaceAll('_', ' ')}
                     </summary>
                     <div className="quote-detail">
