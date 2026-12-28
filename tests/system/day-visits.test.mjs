@@ -420,3 +420,42 @@ test('one checkout reserves overnight rooms and day spaces for different groups'
     await page.getByText(r.reference,{exact:true}).waitFor();
   }
 });
+
+test('a late checkout shows review instead of confirmation or another payment after reload', {timeout:60000}, async t => {
+  const {site, pool, property, snapshot} = await visitPreview(t);
+  for (let n=0; n<100; n++) {
+    if (await fetch(site+'/book/').then(r=>r.ok).catch(()=>false)) break;
+    await new Promise(resolve=>setTimeout(resolve,100));
+  }
+  const browser = await chromium.launch();
+  t.after(()=>browser.close());
+  const page = await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  page.setDefaultTimeout(8000);
+  const press = name => page.getByRole('button',{name}).first().click();
+  await page.goto(site+'/book/amihan-beach-cottage/');
+  await press('Add to visit, Amihan Beach Cottage');
+  await press(/View trip/);
+  await press(/Continue to booking/);
+  await page.getByLabel('Full name').fill('Sample Visitor');
+  await page.getByLabel('Email address').fill('visitor@example.test');
+  await page.getByLabel('Phone number').fill('09171234567');
+  await press('Review booking');
+  await page.getByRole('checkbox').check();
+  await press('Continue to payment');
+  await page.getByRole('button',{name:/Simulate payment/}).waitFor();
+  const [booking] = (await snapshot()).reservations;
+  // A result arrives while the browser still displays the original countdown.
+  await pool.query("update operations_demo.reservations set record=jsonb_set(record,'{holdUntil}',to_jsonb(now()-interval '1 second')) where property_id=$1 and reference=$2",[property,booking.reference]);
+  await press(/Simulate payment/);
+  for (const reload of [false,true]) {
+    if (reload) await page.reload();
+    await page.getByRole('heading',{name:'Payment under review'}).waitFor();
+    await page.getByText(booking.reference,{exact:true}).waitFor();
+    await page.getByText(/Please do not pay again/).waitFor();
+    assert.equal(await page.getByRole('button',{name:/Simulate payment/}).count(),0);
+    assert.equal(await page.getByText('Demo booking confirmed').count(),0);
+  }
+  const state = await snapshot();
+  assert.equal(state.reservations[0].requests.length,1);
+  assert.equal(state.communications.length,0);
+});
