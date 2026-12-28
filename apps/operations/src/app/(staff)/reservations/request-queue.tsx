@@ -277,7 +277,7 @@ function Decision({
   const history = q.history ?? [];
   const showHistory = history.length > 1 || !!history[0]?.message;
   const termsChanged = proposed && proposed.terms !== original.terms;
-  const title = q.type === 'modify' ? 'Change request' : 'Cancellation request';
+  const title = q.type === 'checkout' ? 'Checkout payment review' : q.type === 'modify' ? 'Change request' : 'Cancellation request';
   function dismiss() {
     if (form.pending || form.discard) return;
     if (form.dirty) form.setDiscard(true);
@@ -334,7 +334,10 @@ function Decision({
               {q.payment && <p className={queue.message}>
                 {states[q.status]} · {formatMoney(q.payment.amount)}
                 {q.status === 'paying' && ' · Held until ' + formatStayEvent(q.payment.until)}
-                {q.status === 'payment_review' && <> · SIM-CHANGE-{q.payment.id}. Verify the receipt and reconcile separately before closing. No credit was applied.</>}
+                {q.type === 'checkout' && <> · {q.payment.id}. No booking was confirmed or credited.
+                  {r.companionReference && <> This single payment also covers {r.companionReference}.</>}
+                  {q.status === 'payment_review' && ' Verify the receipt and reconcile any refund separately before closing.'}</>}
+                {q.type !== 'checkout' && q.status === 'payment_review' && <> · SIM-CHANGE-{q.payment.id}. Verify the receipt and reconcile separately before closing. No credit was applied.</>}
               </p>}
               {q.reason && (
                 <p className={queue.message}>
@@ -359,7 +362,7 @@ function Decision({
                 <h3>Payment summary</h3>
                 <dl className={queue.summary}>
                   <div>
-                    <dt>{proposed ? 'Original booking' : 'Booking total'}</dt>
+                    <dt>{q.type === 'checkout' && r.companionReference ? 'Overnight portion' : proposed ? 'Original booking' : 'Booking total'}</dt>
                     <dd>{formatMoney(original.total)}</dd>
                   </div>
                   {proposed && (
@@ -572,6 +575,9 @@ export function RequestQueue() {
   const current = requests.find(({ r, q }) => requestKey(r, q) === selected);
   const views = [
     { id: 'all', label: 'All requests', count: requests.length },
+    ...(requests.some(({ q }) => q.type === 'checkout') ? [{
+      id: 'checkout', label: 'Checkout payments', count: requests.filter(({ q }) => q.type === 'checkout').length,
+    }] : []),
     {
       id: 'modify',
       label: 'Changes',
@@ -706,7 +712,7 @@ export function RequestQueue() {
                         <Table.Body>
                           {items.map(({ r, q }) => {
                             const key = requestKey(r, q);
-                            const kind = q.type === 'modify' ? 'Change' : 'Cancellation';
+                            const kind = q.type === 'checkout' ? 'Checkout' : q.type === 'modify' ? 'Change' : 'Cancellation';
                             const difference = q.proposed ? q.proposed.total - q.original.total : 0;
                             const open = () => setSelected(key);
                             return (
