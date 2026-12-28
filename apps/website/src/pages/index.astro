@@ -477,7 +477,7 @@ const heroSrcSet = [
 
       const dining = document.getElementById('dining')!;
       const diningPhotos = dining.querySelectorAll('img');
-      gsap.fromTo(diningPhotos, { yPercent: -7 }, {
+      gsap.fromTo(dining.querySelector('.candlelight img'), { yPercent: -7 }, {
         yPercent: 0,
         ease: 'none',
         scrollTrigger: { trigger: dining, start: 'top bottom', end: 'bottom top', scrub: true },

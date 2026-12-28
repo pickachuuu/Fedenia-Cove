@@ -17,10 +17,10 @@ import chicken from '../assets/glazed-chicken.webp';
     </div>
     <div class="photographs">
       <div class="candlelight">
-        <Image src={table} alt="A wine glass on a candlelit dining table" widths={[480, 800, 1200, 1600]} sizes="(max-width: 48rem) 75vw, 46vw" loading="lazy" />
+        <Image src={table} alt="A wine glass on a candlelit dining table" widths={[480, 800, 1200, 1600, 1920]} sizes="(max-width: 48rem) 90vw, min(50vw, 60.5rem)" loading="lazy" />
       </div>
       <div class="dish">
-        <Image src={chicken} alt="Glazed chicken with cherry tomatoes and parsley on a black plate" widths={[320, 480, 720]} sizes="(max-width: 48rem) 32vw, 17vw" loading="lazy" />
+        <Image src={chicken} alt="Glazed chicken with cherry tomatoes and parsley on a black plate" widths={[320, 480, 720, 960]} sizes="(max-width: 48rem) 46vw, min(25vw, 31rem)" loading="lazy" />
       </div>
     </div>
     <div class="copy">
@@ -69,12 +69,24 @@ import chicken from '../assets/glazed-chicken.webp';
     text-decoration: none;
   }
   a:hover, a:focus-visible { background: var(--santorini-blue); color: white; }
-  .photographs { grid-area: photos; position: relative; align-self: center; aspect-ratio: 1.12; }
-  .photographs div { position: absolute; overflow: hidden; }
-  .candlelight { inset: 0 0 20% 11%; }
-  .dish { left: 0; bottom: 0; width: 35%; aspect-ratio: 4 / 5; border: clamp(6px, 0.75vw, 14px) solid var(--ivory); }
-  img { display: block; width: 100%; height: 108%; object-fit: cover; }
-  .candlelight img { object-position: 35% center; }
+  .photographs {
+    grid-area: photos;
+    align-self: center;
+    --plate-size: 46%;
+  }
+  .photographs div { position: relative; overflow: hidden; }
+  .candlelight { aspect-ratio: 3 / 2; }
+  .candlelight img { height: 108%; object-position: left center; }
+  .dish {
+    width: var(--plate-size);
+    aspect-ratio: 1;
+    margin: calc(var(--plate-size) / -2) auto 0;
+    border-radius: 50%;
+    box-shadow: 0 0 0 clamp(5px, 0.65vw, 12px) var(--ivory);
+  }
+  img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  /* The plate sits slightly right of center in the original photograph. */
+  .dish img { left: -12%; width: 112%; object-position: center 51%; }
   @media (prefers-reduced-motion: no-preference) {
     a { transition: background-color 200ms, color 200ms; }
   }
@@ -83,7 +95,6 @@ import chicken from '../assets/glazed-chicken.webp';
     .intro, .copy { text-align: center; justify-self: center; }
     .olive { margin: 0 auto 1.25rem; width: 4rem; }
     h2 { font-size: min(15vw, 6rem); margin: 0 0 2rem; }
-    .photographs { width: 100%; }
     a { margin-top: 1.5rem; }
   }
 </style>
