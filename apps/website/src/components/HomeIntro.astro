@@ -39,7 +39,14 @@ const [west, east] = await Promise.all([terrace, lounge].map(src =>
     };
     let deadline = setTimeout(finish, 1000);
     motion.addEventListener('change', finish, { signal: controller.signal });
-    for (const event of ['pointerdown', 'wheel', 'keydown', 'focusin', 'pagehide', 'astro:before-preparation']) {
+    // Native scrolling is locked in CSS. Keep Lenis from queuing wheel motion behind the reveal.
+    window.addEventListener('wheel', event => event.stopPropagation(), {
+      signal: controller.signal, passive: true, capture: true,
+    });
+    window.addEventListener('keydown', event => {
+      if (event.key === 'Escape') finish();
+    }, { signal: controller.signal });
+    for (const event of ['focusin', 'pagehide', 'astro:before-preparation']) {
       window.addEventListener(event, finish, { signal: controller.signal, passive: true, capture: true });
     }
 
@@ -58,6 +65,7 @@ const [west, east] = await Promise.all([terrace, lounge].map(src =>
 </script>
 
 <style is:global>
+  html:has(.cove-intro) { overflow: hidden; }
   body:has(.cove-intro) { --intro-ease: cubic-bezier(.67, 0, .16, 1); }
   /* One continuous backdrop behind all three moving photos. */
   body:has(.cove-intro) .hero-stage { background: #071a32; }

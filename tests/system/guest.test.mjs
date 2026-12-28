@@ -76,8 +76,13 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
       await home.route('**/*', route => new URL(route.request().url()).origin === site ? route.continue() : route.abort());
       await home.goto(site + '/', { waitUntil: 'domcontentloaded' });
       await home.locator('.cove-intro.ready').waitFor();
+      await home.mouse.wheel(0, 600);
+      await home.keyboard.press('PageDown');
       await home.locator('.cove-intro.opening').waitFor();
+      assert.equal(await home.evaluate(() => window.scrollY), 0);
       await home.locator('.cove-intro').waitFor({ state: 'detached' });
+      await home.mouse.wheel(0, 600);
+      await home.waitForFunction(() => window.scrollY > 0);
       await home.reload();
       assert.equal(await home.locator('.cove-intro').count(), 0);
       await home.evaluate(() => sessionStorage.clear());
