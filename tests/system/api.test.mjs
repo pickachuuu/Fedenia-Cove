@@ -83,6 +83,40 @@ test('guest HTTP checkout and Operations share the last unit', async t=>{
     assert.equal((await post(pay)).paid,0);
     assert.equal(await available(),1);
   });
+  await t.test('late checkout goes to one admin review after the last room is resold',async()=>{
+    const dates={arrival:addDays(arrival,6),departure:addDays(departure,6)};
+    const a=crypto.randomUUID(), b=crypto.randomUUID();
+    const {reference}=await post({...hold,...dates,token:a});
+    await pool.query("update operations_demo.reservations set record=jsonb_set(record,'{holdUntil}',to_jsonb(now()-interval '1 second')) where property_id=$1 and reference=$2",[property,reference]);
+    const rival=await post({...hold,...dates,token:b});
+    const confirmed=await post({...pay,token:b});
+    assert.equal(confirmed.status,'confirmed');
+    const late={...pay,token:a};
+    const [one,two]=await Promise.all([post(late),post(late)]);
+    assert.deepEqual(one,two);
+    assert.deepEqual(one.paymentReview,{amount:pay.amount,closed:false});
+    assert.equal(one.status,'expired');
+    assert.equal(one.paid,0);
+    assert.deepEqual(await post({action:'status',token:a}),one);
+    const data=await snapshot();
+    const original=data.reservations.find(r=>r.reference===reference);
+    assert.equal(original.requests.length,1);
+    assert.equal(original.requests[0].status,'payment_review');
+    assert.equal(original.deposits.length,0);
+    assert.equal(data.communications.filter(c=>c.reference===reference).length,0);
+    assert.equal(data.reservations.find(r=>r.reference===rival.reference).deposits.length,1);
+    const change={kind:'review',reference,id:original.requests[0].id,requestType:'checkout',
+      decision:'resolve',reason:'Verified and refunded separately.'};
+    const url=origin+'/functions/v1/operations-demo';
+    await request(url,403,{version:data.version,change},staff);
+    await request(url,200,{version:data.version,change},{...json,Authorization:'Bearer qa-admin'});
+    const closed=await snapshot();
+    assert.equal(closed.reservations.find(r=>r.reference===reference).requests[0].status,'closed');
+    assert.equal((await post(late)).paymentReview.closed,true);
+    assert.deepEqual(await post({action:'status',token:b}),confirmed);
+    await post({...hold,...dates,token:crypto.randomUUID()},409);
+    assert.deepEqual(await snapshot(),closed);
+  });
   await t.test('decline, wrong amount and concurrent retries credit once and appear in staff portal',async()=>{
     const token=crypto.randomUUID();
     const pending=await post({...hold,token});
