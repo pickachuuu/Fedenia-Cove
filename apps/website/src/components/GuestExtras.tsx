@@ -1,3 +1,4 @@
+import {checkoutRequest} from '../lib/checkout-api';
 import QuantityStepper from './QuantityStepper';
 import { isActivity, type Addon, type Selection } from '../../../../supabase/functions/_shared/demo/commerce';
 import { money } from '../lib/room-details';
@@ -7,13 +8,7 @@ export async function guestAction<T>(body: Record<string, unknown>): Promise<T> 
   let response: Response;
   let result;
   try {
-    response = await fetch('/api/demo-checkout', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      cache: 'no-store',
-      signal: AbortSignal.timeout(20000),
-    });
+    response = await checkoutRequest(body);
     result = await response.json();
   } catch {
     throw new Error(body.action === 'pay-change'

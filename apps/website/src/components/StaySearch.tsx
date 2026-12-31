@@ -62,9 +62,9 @@ export function SearchDate({ label, date, minimum, calendar, onChange, children 
   calendar?: ReturnType<typeof useRoomCalendar>;
   label: string; date: string; minimum: string; onChange(date: ReturnType<typeof parseDate>): void;
 }) {
-  const formatted = dateLabel.format(new Date(date));
-  return <DatePicker aria-label={label} value={parseDate(date)} minValue={parseDate(minimum)}
-    onOpenChange={open => calendar?.setMonth(open ? date.slice(0, 7) : '')}
+  const formatted = date ? dateLabel.format(new Date(date)) : 'Select date';
+  return <DatePicker aria-label={label} value={date ? parseDate(date) : null} minValue={parseDate(minimum)}
+    onOpenChange={open => calendar?.setMonth(open ? (date || minimum).slice(0, 7) : '')}
     onChange={value => { if (value) onChange(value); }}>
     <DateField.Group fullWidth>
       <DatePicker.Trigger className="visit-trigger" aria-label={'Choose ' + label.toLowerCase() + ', ' + formatted}>
@@ -72,7 +72,7 @@ export function SearchDate({ label, date, minimum, calendar, onChange, children 
       </DatePicker.Trigger>
     </DateField.Group>
     <DatePicker.Popover placement="bottom start">
-      <Calendar aria-label={label} onFocusChange={date => calendar?.setMonth(date.toString().slice(0, 7))}>
+      <Calendar isReadOnly={calendar?.loading} isDateUnavailable={d => !!calendar?.unavailable?.has(d.toString())} aria-label={label} onFocusChange={date => calendar?.setMonth(date.toString().slice(0, 7))}>
         <Calendar.Header>
           <Calendar.NavButton slot="previous" />
           <Calendar.Heading />
@@ -113,7 +113,8 @@ export function useOvernightCalendar(room: string | undefined, month: string) {
       ? <span className="closed-arrival">{label}<span className="sr-only"> {unavailableLabel}</span></span>
       : label,
     footer: <p className="arrival-key" role="status">
-      {calendar.failed ? 'Couldn’t load availability' : calendar.loading
+      {calendar.verifyRange ? 'Select check-out to verify dates'
+        : calendar.failed ? 'Couldn’t load availability' : calendar.loading
         ? 'Checking availability…'
         : calendar.unavailable?.size ? <><span aria-hidden="true" />{unavailableLabel}</>
         : checkIn ? 'Choose a check-out date' : 'All overnight check-in dates available'}

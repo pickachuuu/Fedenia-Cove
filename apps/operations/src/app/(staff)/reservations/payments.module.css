@@ -1,0 +1,82 @@
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  padding: clamp(1rem, 2vw, 2rem);
+  gap: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.panel h2 {
+  color: var(--accent);
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+.panel p,
+.panel dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.panel summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+  padding-block: 0.5rem;
+}
+.panel form {
+  margin-block-start: 0.75rem;
+}
+.panel details > p {
+  margin-block-end: 0.5rem;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem 1.25rem;
+}
+.row > :first-child {
+  margin-inline-end: auto;
+}
+.filters {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  align-items: end;
+}
+.filters > :first-child {
+  flex: 1 1 18rem;
+  min-inline-size: 0;
+}
+.panel section > p {
+  margin-block-end: 0.75rem;
+}
+.panel input {
+  max-inline-size: 100%;
+}
+.item .row {
+  align-items: center;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 1rem;
+}
+.metrics dd {
+  font-size: 1.125rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  padding-block: 1.25rem;
+  border-block-start: 1px solid var(--border);
+}
+.empty {
+  text-align: center;
+  padding-block: 2rem;
+}
+.panel [role='alert'] {
+  color: var(--danger);
+}

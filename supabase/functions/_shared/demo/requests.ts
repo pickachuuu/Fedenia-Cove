@@ -3,7 +3,7 @@ import {
   amountReceived,
   begins, ends,
   localMinute,
-  lateCancellation,
+  needsCancellationReview,
   quoteStay,
   ratesFor,
   matchesRate,
@@ -216,7 +216,7 @@ export function publicBooking(r: Reservation, state: BookingState) {
     status: r.status,
     editable: eligible(r),
     expectedArrivalMinutes: r.expectedArrivalMinutes,
-    late: !r.terms || lateCancellation(r),
+    late: needsCancellationReview(r),
     requests: r.requests?.map(effectiveRequest).map(({ reviewedBy: _, input: __, history: ___, payment, ...rest }) => ({
       ...rest, payment: payment && { id: payment.id, amount: payment.amount, until: payment.until, remainingMs: Math.max(0, Date.parse(payment.until) - Date.now()) },
     })) ?? [],
@@ -301,7 +301,7 @@ export function reviewRequest(state: WorkspaceState, change: Extract<DemoChange,
     return { decision };
   }
   if (!r || !q || q.type !== change.requestType || !activeRequest(q)) return { error: 'Request no longer available.' };
-  if (q.type === 'cancel' && !admin && (!r.terms || lateCancellation(r)))
+  if (q.type === 'cancel' && !admin && needsCancellationReview(r))
     return { error: 'Resort Admin review required.' };
   const decision: GuestRequest = { ...q, reviewedBy: state.actor, response: change.reason };
   if (!eligible(r) || !sameQuote({ ...q.original, paid: 0 }, { ...summary(r, 0) })) decision.status = 'closed';

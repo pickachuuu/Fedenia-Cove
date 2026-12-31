@@ -18,7 +18,7 @@ export function DevTools({ empty }: { empty: boolean }) {
         </svg>
       </Button>
       <Popover.Content placement="top end">
-        <Popover.Dialog aria-label="Dev tools" className={styles.devPanel}>
+        <Popover.Dialog aria-label="Dev tools">
           <DevSettings empty={empty} />
         </Popover.Dialog>
       </Popover.Content>

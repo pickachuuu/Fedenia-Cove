@@ -8,7 +8,7 @@ import { SearchDate, useOvernightCalendar } from './StaySearch';
 import type { useBookingQuote } from './useBookingQuote';
 import QuantityStepper from './QuantityStepper';
 import { GuestExtras, PromoCode } from './GuestExtras';
-import MayaPreview from './MayaPreview';
+import { useRoomCalendar } from './useRoomCalendar';
 import type { Trip } from './Checkout';
 
 type Quote = ReturnType<typeof useBookingQuote>;
@@ -32,13 +32,14 @@ function TripGroup({ group, today, checkoutEnabled, change, quantity, extras, cl
   const hours = group.visit ?? search.visit ?? lines[0];
   const rooms = Object.keys(group.requested).filter(id => group.requested[id] > 0);
   const calendar = useOvernightCalendar(day ? undefined : rooms.length === 1 ? rooms[0] : 'any', arrival.slice(0, 7));
+  const visitCalendar = useRoomCalendar(day && rooms.length === 1 ? rooms[0] : undefined, arrival.slice(0, 7), true, search.visit);
   return <section className="trip-group" aria-label={label}>
     <div className="trip-heading row">
       <h3 className={day ? 'trip-sun' : 'trip-moon'}>{label}</h3>
       {!day && <span>{nights} {nights === 1 ? 'night' : 'nights'}</span>}
     </div>
     <div className="trip-dates">
-      {day ? <SearchDate label="Visit date" date={arrival} minimum={today}
+      {day ? <SearchDate calendar={rooms.length === 1 ? visitCalendar : undefined} label="Visit date" date={arrival} minimum={today}
         onChange={date => change({ ...search, arrival: date.toString(), departure: date.toString() })}>
         <span>Visit date</span>
         <strong>{tripDate(arrival)}</strong>
@@ -76,7 +77,7 @@ function TripGroup({ group, today, checkoutEnabled, change, quantity, extras, cl
     {loading && <p role="status" className="trip-loading">Checking availability…</p>}
     {lines.map(line => (
       <div className="stay-item" key={line.id}>
-        <a href={roomPath('book', line.id)}>
+        <a href={roomPath('accommodation', line.id)}>
           {line.photos[0] && <img key={line.photos[0].thumbnail} loading="lazy" src={line.photos[0].thumbnail} alt=""
             onError={event => { event.currentTarget.hidden = true; }} />}
           <span>{line.name}</span>
@@ -89,11 +90,14 @@ function TripGroup({ group, today, checkoutEnabled, change, quantity, extras, cl
         </div>
       </div>
     ))}
-    {checkoutEnabled && <GuestExtras addons={group.addons} rooms={lines.map(line => line.id)}
-      value={group.extras} set={next => extras(group, next)} />}
+    {checkoutEnabled && <details className="trip-options">
+      <summary>Optional extras</summary>
+      <GuestExtras addons={group.addons} rooms={lines.map(line => line.id)}
+        value={group.extras} set={next => extras(group, next)} />
+    </details>}
     {trip.adjustments?.map((item, i) => <p className="row trip-charge" key={i}>{item.label}<b>{money(item.total)}</b></p>)}
     {!group.ready && !!group.fee && <p className="row trip-charge">Extra guests <b>{money(group.fee)}</b></p>}
-    {problem && <p className="warning" role="alert">{problem}</p>}
+    {problem && <p className="warning" role="alert">{problem} {group.retry && <button type="button" className="group-action" onClick={group.retry}>Retry</button>}</p>}
     {!loading && lines.length > 0 && (group.missing || group.limited.length > 0) &&
       <button className="group-action" type="button" onClick={() => clearUnavailable(group)}>Keep available spaces</button>}
     {!loading && <div className="trip-actions row">
@@ -121,7 +125,7 @@ export default function TripDrawer({ open, setOpen, stay, day, primary, change, 
   const title = mixed ? 'Your trip' : stay ? 'Your stay' : 'Your visit';
   const total = groups.reduce((sum, group) => sum + group.trip.total, 0);
   const deposit = groups.reduce((sum, group) => sum + group.trip.deposit, 0);
-  const loading = groups.some(group => group.loading);
+  const loading = groups.some(group => group.loading || group.checking);
   const problem = groups.some(group => group.problem);
   const ready = groups.every(group => group.ready);
   const trip: Trip = mixed ? { ...stay.trip, dayVisit: day.trip } : primary.trip;
@@ -151,8 +155,9 @@ export default function TripDrawer({ open, setOpen, stay, day, primary, change, 
               change={next => change(group, next)} remove={() => remove(group)} />)}
             {addGroup && <div className="trip-add">{addGroup}</div>}
             {props.checkoutEnabled && groups.filter(group => group === primary || group.extras.code).map(group =>
-              <PromoCode key={group === day ? 'day' : 'overnight'} value={group.extras} set={next => props.extras(group, next)}
-                group={mixed ? (group === day ? 'Day visit' : 'Overnight stay') : undefined} />)}
+              <details className="trip-options promo" key={group === day ? 'day' : 'overnight'}><summary>Promotion code{mixed && (group === day ? ' · Day visit' : ' · Overnight stay')}</summary>
+                <PromoCode value={group.extras} set={next => props.extras(group, next)}
+                group={mixed ? (group === day ? 'Day visit' : 'Overnight stay') : undefined} /></details>)}
             {!loading && !problem && <div className="folio-slip">
               {mixed && <>
                 <p className="row">Overnight stay <b>{money(stay.trip.total)}</b></p>
@@ -161,13 +166,12 @@ export default function TripDrawer({ open, setOpen, stay, day, primary, change, 
               <p className="row">Deposit due now ({trip.depositPercent}%) <b>{money(deposit)}</b></p>
               <p className="row">Balance on arrival <span>{money(total - deposit)}</span></p>
               {trip.terms && <p className="trip-terms">{trip.terms}</p>}
-              {props.checkoutEnabled && ready && <MayaPreview trip={trip} amount={deposit} />}
             </div>}
           </Drawer.Body>
           <Drawer.Footer>
             <p className="row total" aria-live="polite">{mixed ? 'Booking total' : day ? 'Visit total' : 'Stay total'} <span>{amount}</span></p>
             {props.checkoutEnabled && <button type="button" className="checkout-primary" disabled={!ready}
-              onClick={() => proceed(trip)}>Continue to booking <span aria-hidden="true">→</span></button>}
+              onClick={() => proceed(trip)}>Continue to checkout <span aria-hidden="true">→</span></button>}
           </Drawer.Footer>
         </Drawer.Dialog>
       </Drawer.Content>

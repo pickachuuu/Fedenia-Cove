@@ -12,6 +12,7 @@ const reply = (body: object, status = 200) => Response.json(body,{status,headers
 const unavailable = () => reply({error:'Could not verify checkout. Retry this request.'},503);
 
 Deno.serve(async req => {
+  if (Deno.env.get('PAYMONGO_MODE')) return reply({error:'The checkout simulator is disabled.'},403);
   const key = Deno.env.get('DEMO_CHECKOUT_KEY');
   const bytes = new TextEncoder();
   const supplied = bytes.encode(req.headers.get('X-Demo-Key') ?? '');

@@ -1,4 +1,5 @@
 import type { Summary } from '../../../../supabase/functions/_shared/demo/requests';
+import {hosted,checkoutRequest} from '../lib/checkout-api';
 import MayaPreview from './MayaPreview';
 import { useEffect, useRef, useState } from 'react';
 import { ExpectedArrival } from './DayVisit';
@@ -12,7 +13,7 @@ export type BookingPart = Search & Pick<Summary, 'selection'|'adjustments'> & {
   lines: { prices?: NightPrice[]; id: string; name: string; nightly: number; start: number; end: number; quantity: number; subtotal: number }[];
 };
 export type Trip = BookingPart & { dayVisit?: BookingPart };
-type Receipt = { paymentReview?: { amount:number; closed:boolean }; visitReference?:string; status:'pending'|'confirmed'|'expired'|'cancelled'; reference:string; paid:number;
+type Receipt = { checkoutUrl?:string;verifying?:boolean; paymentReview?: { amount:number; closed:boolean }; visitReference?:string; status:'pending'|'confirmed'|'expired'|'cancelled'; reference:string; paid:number;
   total:number; deposit:number; holdUntil?:string };
 type Plan = 'deposit' | 'full';
 export type CheckoutDraft = {
@@ -22,7 +23,7 @@ export type CheckoutDraft = {
   arrival?: number;
 };
 type Session = { token:string; trip:Trip; plan:Plan };
-const key = 'fedenia-checkout';
+const key = hosted ? 'fedenia-paymongo-test' : 'fedenia-checkout';
 
 function session(): Session | null {
   try { return JSON.parse(sessionStorage.getItem(key) ?? 'null'); } catch { return null; }
@@ -70,6 +71,8 @@ export default function Checkout({trip,close,draft}: {trip:Trip;draft?:CheckoutD
   const title = useRef<HTMLHeadingElement>(null);
   const amount = plan === 'full' ? total : deposit;
   const seconds = receipt?.holdUntil ? Math.max(0,Math.ceil((Date.parse(receipt.holdUntil)-now)/1000)) : 0;
+  const returned = hosted && new URLSearchParams(location.search).get('payment') === 'return';
+  const verifying = hosted && (returned || receipt?.verifying || !receipt?.checkoutUrl);
   const finished = step === 'receipt';
   const due = finished ? receipt!.paid : amount;
 
@@ -91,16 +94,21 @@ export default function Checkout({trip,close,draft}: {trip:Trip;draft?:CheckoutD
     setPending(true);
     setError('');
     const body = action === 'hold' ? {
-      action,token,guest,accepted:true,...holdDetails(trip, expectedArrivalMinutes),
+      action,token,guest,accepted:true,...(hosted && {plan}),...holdDetails(trip, expectedArrivalMinutes),
       dayVisit:trip.dayVisit && holdDetails(trip.dayVisit, expectedArrivalMinutes),
     } : action === 'pay' ? { action,token,amount,currency:'PHP',plan,outcome } : {action,token};
-    if (action === 'hold') remember({trip,token,plan});
     try {
-      const response = await fetch('/api/demo-checkout',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
+      if (action === 'hold') {
+        remember({trip,token,plan});
+        if (hosted && amount > 0 && session()?.token !== token) {
+          setError('Enable browser storage so we can recover your booking after payment. No rooms were held.');
+          return;
+        }
+      }
+      const response = await checkoutRequest(body);
       const data = await response.json();
       if (!response.ok) {
-        if (response.status >= 500) throw Error();
+        if (response.status >= 500 || response.status===429) throw Error();
         if (action === 'hold') remember(null);
         if (action === 'status' || (action === 'pay' && outcome !== 'declined')) setStep('ended');
         setError(data.error);
@@ -110,11 +118,14 @@ export default function Checkout({trip,close,draft}: {trip:Trip;draft?:CheckoutD
       setNow(Date.now());
       if (data.paymentReview) {
         setStep('ended');
+      } else if (hosted && data.verifying) {
+        setStep('payment');
       } else if (data.status === 'confirmed') {
         setStep('receipt');
         try { sessionStorage.removeItem('guest-stay'); } catch { /* Storage optional. */ }
       } else if (data.status === 'pending') {
         setStep('payment');
+        if (hosted && action==='hold' && data.checkoutUrl && session()?.token===token) location.assign(data.checkoutUrl);
       } else if (action === 'cancel' && data.status === 'cancelled') {
         leave();
       } else {
@@ -138,11 +149,15 @@ export default function Checkout({trip,close,draft}: {trip:Trip;draft?:CheckoutD
     return () => window.clearInterval(timer);
   },[step]);
   useEffect(() => {
+    if (hosted && step==='payment' && !pending) {
+      const timer=window.setTimeout(()=>void send('status'), verifying ? 4000 : 12000);
+      return ()=>window.clearTimeout(timer);
+    }
     if (step === 'payment' && seconds === 0 && !pending && receipt?.holdUntil && Date.now() >= Date.parse(receipt.holdUntil)) void send('status');
-  },[step,seconds,pending,error]);
+  },[step,hosted ? verifying : seconds,pending,error,receipt]);
 
-  const labels = {details:'Guest details',review:trip.dayVisit ? 'Review your booking' : trip.visit ? 'Review your visit' : 'Review your stay',payment:'Demo payment',
-    receipt:'Demo booking confirmed',ended:receipt?.paymentReview ? (receipt.paymentReview.closed ? 'Payment review closed' : 'Payment under review') : 'Booking hold ended',recover:'Check booking status'};
+  const labels = {details:'Guest details',review:trip.dayVisit ? 'Review your booking' : trip.visit ? 'Review your visit' : 'Review your stay',payment:hosted ? (verifying?'Checking payment':'Secure payment') : 'Demo payment',
+    receipt:hosted?'Test booking confirmed':'Demo booking confirmed',ended:receipt?.paymentReview ? (receipt.paymentReview.closed ? 'Payment review closed' : 'Payment under review') : 'Booking hold ended',recover:'Check booking status'};
   const terms = [...new Set([trip.terms, trip.dayVisit?.terms].flatMap(text => text?.split(/(?<=\.)\s+/) ?? []))].join(' ');
   const references = receipt?.visitReference ? <>
     <p>Overnight stay <strong>{receipt.reference}</strong></p>
@@ -155,7 +170,7 @@ export default function Checkout({trip,close,draft}: {trip:Trip;draft?:CheckoutD
         {(step === 'details' || step === 'review') && <button className="group-action" disabled={pending}
           onClick={() => close({ guest, plan, visitDate, arrival: expectedArrivalMinutes })}>Edit trip</button>}
       </div>
-      {!finished && <p className="notice">Shared demo · Use fictional details only. No money will be charged.</p>}
+      {!finished && <p className="notice">{hosted?'PayMongo test mode · Use test payment details only.':'Shared demo · Use fictional details only. No money will be charged.'}</p>}
       {step === 'details' && <form autoComplete="off" onSubmit={event => {
         event.preventDefault();
         if (!guest.name.trim() || !/^\+?[\d ()-]{7,24}$/.test(guest.phone.trim()) || guest.phone.replace(/\D/g,'').length < 7) {
@@ -184,35 +199,44 @@ export default function Checkout({trip,close,draft}: {trip:Trip;draft?:CheckoutD
       {step === 'review' && <form onSubmit={event=>{event.preventDefault(); void send('hold');}}>
         <div className="checkout-contact"><strong>{guest.name}</strong><p>{guest.email} · {guest.phone}</p></div>
         {expectedArrivalMinutes !== undefined && <p>{trip.dayVisit ? 'Day visit arrival' : 'Expected arrival'} · {time(expectedArrivalMinutes)}</p>}
-        <p>Continue to hold your {trip.dayVisit ? 'stay and day visit' : trip.visit ? 'visit' : 'rooms'} for 10 minutes. {plan==='deposit' ? 'The remaining balance is due on arrival.' : 'You selected payment in full.'}</p>
+        <p>Continue to hold your {trip.dayVisit ? 'stay and day visit' : trip.visit ? 'visit' : 'rooms'} for up to 10 minutes. {plan==='deposit' ? 'The remaining balance is due on arrival.' : 'You selected payment in full.'}</p>
         {trip.dayVisit && <p>One payment covers both reservations. Each has its own reference for changes and cancellations.</p>}
-        <p>We’ll send {trip.dayVisit ? 'two test confirmations' : 'a test confirmation'} to the email above. This does not reserve an actual stay.</p>
+        {hosted ? <p>Pay {money(amount)} through PayMongo. Test confirmations go to the configured test inbox. This does not reserve an actual stay.</p>
+          : <p>We’ll send {trip.dayVisit ? 'two test confirmations' : 'a test confirmation'} to the email above. This does not reserve an actual stay.</p>}
         {terms && <p className="checkout-terms">{terms}</p>}
         <label className="accept"><input type="checkbox" required /> I understand and agree to these demo terms.</label>
-        <button className="checkout-primary" disabled={pending}>{pending?'Checking availability…':'Continue to payment →'}</button>
-        {!pending && <MayaPreview trip={trip} amount={amount} />}
+        <button className="checkout-primary" disabled={pending}>{pending?'Checking availability…':hosted?'Continue to secure payment →':'Continue to payment →'}</button>
+        {!hosted && !pending && <MayaPreview trip={trip} amount={amount} />}
         <button type="button" disabled={pending} className="checkout-back" onClick={()=>{setStep('details');setError('');}}>Edit guest or payment</button>
       </form>}
       {step === 'payment' && <>
         {references}
+        {hosted && verifying ? <div role="status">
+          <p>We’re checking the result with PayMongo. Please don’t pay again. You can safely refresh this page.</p>
+        </div> : <>
         <p>Rooms held for {Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</p>
+        {hosted ? <button className="checkout-primary" disabled={pending||!seconds||!receipt?.checkoutUrl}
+          onClick={()=>location.assign(receipt!.checkoutUrl!)}>Resume PayMongo checkout · {money(amount)}</button> : <>
         <button className="checkout-primary" disabled={pending||!seconds} onClick={()=>send('pay')}>
           {pending?'Checking booking…':'Simulate payment of '+money(amount)}</button>
-        <button className="checkout-back" disabled={pending||!seconds} onClick={()=>send('pay','declined')}>Test declined payment</button>
+        <button className="checkout-back" disabled={pending||!seconds} onClick={()=>send('pay','declined')}>Test declined payment</button></>}
         <button className="checkout-back" disabled={pending} onClick={()=>send('cancel')}>Cancel and release rooms</button>
+        </>}
       </>}
       {step === 'recover' && <button className="checkout-primary" disabled={pending} onClick={()=>send('status')}>
         {pending?'Checking…':'Check booking status'}</button>}
       {finished && <>
         {references}
-        <p>Your simulated payment of {money(due)} was recorded. No money was charged. Check your booking email for the test confirmation.</p>
+        {hosted ? <p>Test booking credit {money(due)}. Remaining balance {money(Math.max(0,receipt!.total-due))}. No money was charged.</p> :
+        <p>Your simulated payment of {money(due)} was recorded. No money was charged. Check your booking email for the test confirmation.</p>}
         <a href="/manage-booking/" className="checkout-back">Manage Booking</a>
         <button className="checkout-primary" onClick={leave}>Plan another stay</button>
       </>}
       {step === 'ended' && receipt?.paymentReview && <div role="status">
         {references}
+        {hosted ? <p>We received a test payment that needs staff review. Please don’t pay again.</p> :
         <p>The hold ended before your simulated payment of {money(receipt.paymentReview.amount)} arrived.
-          Your booking was not confirmed. Please do not pay again.</p>
+          Your booking was not confirmed. Please do not pay again.</p>}
         <p>{receipt.paymentReview.closed ? 'The resort completed its review. Contact the front desk with your reference for the outcome.'
           : 'The resort will review the payment. Keep your booking reference for follow-up.'}</p>
       </div>}

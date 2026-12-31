@@ -1,3 +1,4 @@
+import { hosted } from '../lib/checkout-api';
 import { isActivity } from '../../../../supabase/functions/_shared/demo/commerce';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Proposal, Summary, publicBooking } from '../../../../supabase/functions/_shared/demo/requests';
@@ -817,7 +818,7 @@ function StayView({
   );
 }
 
-const accessEnabled = import.meta.env.DEV && !!import.meta.env.DEV_CHECKOUT;
+const accessEnabled = hosted || import.meta.env.DEV && !!import.meta.env.DEV_CHECKOUT;
 
 function privateLink() {
   return location.hash === '#main-content' ? '' : location.hash.slice(1);
@@ -1072,7 +1073,7 @@ function BookingAccess({ link }: { link: string }) {
                       <p>{q.reason}</p>
                       <p>{q.response}</p>
                       {q.desk && q.status === 'paying' && <p>Please complete the extension at the front desk.</p>}
-                      {!q.desk && q.status === 'paying' && q.payment && (
+                      {!hosted && !q.desk && q.status === 'paying' && q.payment && (
                         <ChangePayment key={q.payment.id} payment={q.payment} pending={pending}
                           refresh={() => run({ action: 'view' })}
                           pay={outcome => run({ action: 'pay-change', id: q.id, payment: q.payment!.id,

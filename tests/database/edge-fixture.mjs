@@ -14,7 +14,7 @@ export async function edgeFixture(t, { user=crypto.randomUUID(), token='qa-sessi
   const admin=crypto.randomUUID();
   await pool.query('insert into auth.users(id) values ($1)',[admin]);
   await pool.query("insert into staff_memberships(property_id,user_id,role,is_active) values ($1,$2,'resort_admin',true)",[property,admin]);
-  const permitted = new Set(['demo_continuity','commit_demo_attempt','demo_guest_access','demo_space_photo','demo_photo_cleanup','save_demo_space','read_operations_demo','save_operations_demo','staff_role_for_member',
+  const permitted = new Set(['payment_store','payment_report','demo_continuity','commit_demo_attempt','demo_guest_access','demo_space_photo','demo_photo_cleanup','save_demo_space','read_operations_demo','save_operations_demo','staff_role_for_member',
     'finish_demo_confirmation','demo_email_candidates','claim_demo_email','record_booking_delivery']);
   const errors=[];
   let loseResult = simulateOutage;
@@ -85,5 +85,6 @@ export async function edgeFixture(t, { user=crypto.randomUUID(), token='qa-sessi
   t.after(()=>{server.close();server.closeAllConnections();});
   const local='127.0.0.1:'+server.address().port;
   t.after(()=>assert.deepEqual(errors,[]));
-  return {pool,property,user,admin,local,concepts,loseNextSaveResponse:()=>{loseSave=true;}};
+  return {pool,property,user,admin,local,concepts,loseNextSaveResponse:()=>{loseSave=true;},
+    expectRpcFailure:pattern=>assert.match(errors.shift(),pattern)};
 }

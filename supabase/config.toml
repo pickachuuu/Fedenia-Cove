@@ -33,3 +33,17 @@ verify_jwt = false
 [functions.guest-photo]
 # Anonymous reads require an attached photo on a listed overnight room.
 verify_jwt = false
+
+# Public token-scoped guest checkout. Provider events and cron use separate signatures.
+[functions.booking-checkout]
+verify_jwt = false
+
+[functions.paymongo-webhook]
+verify_jwt = false
+
+[functions.payment-reconciliation]
+verify_jwt = false
+
+# staffEndpoint verifies the user's access token and current property permissions.
+[functions.operations-payments]
+verify_jwt = false

@@ -4,7 +4,7 @@ An npm workspaces monorepo for the resort website and Fedenia Cove Operations.
 
 ## Structure
 
-- `apps/website`: Astro resort website. The guest booking preview is at `/book`.
+- `apps/website`: Astro resort website. Guests browse and book at `/accommodation/`. The `/book/` route handles checkout and payment recovery.
 - `apps/operations`: Next.js staff portal for admins and employees. Reservations has a filterable booking register, Calendar shows weekly availability, and Team lets Resort Admins create staff accounts.
 - `packages/shared`: shared TypeScript types and utilities. Import from `@fedenia/shared` when needed.
 - `references`: original brand logo and resort theme references.
@@ -37,19 +37,23 @@ Run the website at `http://localhost:4321`:
 npm run dev
 ```
 
-For the booking preview at `/book/`, copy `apps/website/.env.example` to `apps/website/.env.local`. Fill in only the Supabase URL and publishable key from the Operations project with the indicated `PUBLIC_` prefixes. Restart Astro after configuration changes. Set the same two public variables before a hosted website build. Never put the service key, a management token or a staff session in the website.
+For guest booking at `/accommodation/`, copy `apps/website/.env.example` to `apps/website/.env.local`. Fill in only the Supabase URL and publishable key from the Operations project with the indicated `PUBLIC_` prefixes. Restart Astro after configuration changes. Set the same two public variables before a hosted website build. Never put the service key, a management token or a staff session in the website.
 
 Follow the [photo rollout](docs/space-photos.md#photo-cache-rollout) before deploying `guest-availability`. Use the repository configuration and the same server-side `OPERATIONS_PROPERTY_ID` as Operations. This anonymous read-only endpoint serves published overnight and day-use rates, scheduled availability and stable photo links for the six demo types in `supabase/functions/_shared/demo/guest-catalog.ts`. Changing that list requires redeploying both `guest-photo` and `guest-availability` and rebuilding the website for the new detail paths. Existing names, rates, saved photos and availability refresh from the shared demo on page load, date changes, tab return and every five minutes while visible. The temporary Operations workspace stays separate. The 50% estimate creates no reservation, payment or hold.
 
+### PayMongo test checkout
+
+See the [test-mode setup and reconciliation guide](docs/paymongo-integration-plan.md#staging-setup). Use an isolated Supabase project and a dedicated test website origin. The default website build keeps provider checkout disabled. Setting `PAYMONGO_MODE` on the backend disables the local payment simulator for that project.
+
 ### Local checkout simulation
 
-For shared demo testing, configure a dedicated random `DEMO_CHECKOUT_KEY` in Supabase Edge Function secrets and in the ignored `apps/website/.env.local`. Keep it server-side and never prefix it with `PUBLIC_`. Deploy `supabase functions deploy guest-checkout` to the demo project with the same property ID. Restart `npm run dev:website` and open `http://localhost:4321/book/`. The development server proxies checkout only from the same loopback origin.
+For shared demo testing, configure a dedicated random `DEMO_CHECKOUT_KEY` in Supabase Edge Function secrets and in the ignored `apps/website/.env.local`. Keep it server-side and never prefix it with `PUBLIC_`. Deploy `supabase functions deploy guest-checkout` to the demo project with the same property ID. Restart `npm run dev:website` and open `http://localhost:4321/accommodation/`. The development server proxies checkout only from the same loopback origin.
 
-Add rooms, continue to booking and use a fictional name and phone number with an email address you control. Choose a 50% deposit or full payment. Accepting the demo terms and continuing to payment creates a guest and a ten-minute hold in shared Operations. Test a decline, retry, or release the rooms. A successful simulation records a website reservation, simulated payment and confirmation in the demo. No money moves. With `RESEND_BOOKINGS_API_KEY` configured, website confirmations, private links and guest request messages go to the email on the booking. New website bookings enter the existing pre-arrival and post-stay schedules only when confirmed, including confirmations by staff. Unpaid website holds do not enter these schedules. The standalone payment preview never reserves rooms or sends email. Refresh in the same tab to recover a pending hold or receipt. The static build keeps checkout disabled.
+Choose **Book Now** on a room, select dates and guests, and continue to trip review. At checkout, use a fictional name and phone number with an email address you control. Choose a 50% deposit or full payment. Accepting the demo terms and continuing to payment creates a guest and a ten-minute hold in shared Operations. Test a decline, retry, or release the rooms. A successful simulation records a website reservation, simulated payment and confirmation in the demo. No money moves. With `RESEND_BOOKINGS_API_KEY` configured, website confirmations, private links and guest request messages go to the email on the booking. New website bookings enter the existing pre-arrival and post-stay schedules only when confirmed, including confirmations by staff. Unpaid website holds do not enter these schedules. The standalone payment preview never reserves rooms or sends email. Refresh in the same tab to recover a pending hold or receipt. The static build excludes the local simulator.
 
 To book for overnight guests and day visitors together, leave **Stay type** on **All**. Add an overnight rate and a day rate in either order. The first group uses the guest count in the search. The second starts at one guest. Use the **Day visit** date above the results to search a different day. Choose **View trip** to check or edit dates and guest counts for each group in the drawer. **Edit trip** returns to the drawer from guest details or review before payment, keeping contact details in memory. Each group keeps its own dates, extras and capacity. The demo holds both groups in one transaction and splits one simulated payment across two linked reservation references. Guests can use each reference independently in Manage Booking.
 
-For an isolated day-visit preview, run `npm run dev:visits` with PostgreSQL tools and a cached Deno runtime on PATH (or set `PG_BIN` and `DENO_BIN`). Open `http://127.0.0.1:4695/book/`. This uses a disposable local database, mock payments and captured mail. Amihan is day-only, Pearl and Habagat offer both modes, and the other spaces are overnight-only. Exit with Ctrl+C to discard the preview.
+For an isolated day-visit preview, run `npm run dev:visits` with PostgreSQL tools and a cached Deno runtime on PATH (or set `PG_BIN` and `DENO_BIN`). Open `http://127.0.0.1:4695/accommodation/`. This uses a disposable local database, mock payments and captured mail. Amihan is day-only, Pearl and Habagat offer both modes, and the other spaces are overnight-only. Exit with Ctrl+C to discard the preview.
 
 Run Operations at `http://localhost:4323`:
 

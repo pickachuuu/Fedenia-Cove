@@ -87,7 +87,7 @@ export async function startFixture(system) {
     let body = '';
     for await (const part of req) body += part;
     try {
-      if (system && (req.url === '/functions/v1/operations-demo' || req.url === '/rest/v1/rpc/staff_role_for_member')) {
+      if (system && (req.url === '/functions/v1/operations-demo' || req.url === '/functions/v1/operations-payments' || req.url === '/rest/v1/rpc/staff_role_for_member')) {
         const origin = req.url.startsWith('/functions/') ? system.origin : 'http://' + system.local;
         const response = await fetch(origin + req.url, {
           method:'POST', body, headers:{Authorization:req.headers.authorization ?? '', 'Content-Type':'application/json'},

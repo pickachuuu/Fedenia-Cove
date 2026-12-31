@@ -10,20 +10,23 @@ export type Draft = { search: Search; selection: Selection; extras: Extras };
 export type Cart = { overnight?: Draft; day?: Draft };
 
 export function useBookingQuote(search: Search, draft: Draft | undefined, result: ReturnType<typeof useAvailability>,
-  today: string, checkoutEnabled: boolean, stay?: Draft, roomId?: string) {
+  today: string, checkoutEnabled: boolean, stay?: Draft) {
   const { nights = 0, party, error } = validateSearch(search, today);
   const requested = draft?.selection ?? {};
   const extras = draft?.extras ?? {};
   const depositPercent = result.depositPercent ?? 50;
   const offers = result.options ?? [];
-  const { visits, visit, options } = search.arrival === search.departure ? visitOptions(offers, search.visit, roomId)
+  const { visits, visit, options } = search.arrival === search.departure ? visitOptions(offers, search.visit)
     : { visits: new Map<string, Visit>(), visit: undefined, options: offers };
   const limited = options.filter(room => requested[room.id] > room.available);
+  const minimum = Math.max(0, ...options.filter(room => requested[room.id]).map(room => room.minimum));
+  const tooShort = search.arrival !== search.departure && nights < minimum;
   const missing = Object.keys(requested).some(id => requested[id] && !options.some(room => room.id === id));
   const selection: Selection = Object.fromEntries(options.map(room =>
     [room.id, Math.min(requested[room.id] ?? 0, room.available)]));
   const base = quote(options, selection, depositPercent);
   const { lines, sleeps } = base;
+  const [attempt, setAttempt] = useState(0);
   const [priced, setPriced] = useState<{ key: string; data?: Summary; error?: string }>();
   const input = { visit, arrival: search.arrival, departure: search.departure, partySize: party,
     quantities: Object.fromEntries(lines.map(l => [l.id,l.quantity])), selection: extras };
@@ -31,9 +34,9 @@ export function useBookingQuote(search: Search, draft: Draft | undefined, result
     arrival:stay.search.arrival, departure:stay.search.departure, partySize:Number(stay.search.guests),
     quantities:Object.fromEntries(Object.entries(stay.selection).filter(([,count]) => count > 0)), selection:stay.extras,
   } : undefined;
-  const key = JSON.stringify([input, overnight, result.version, base.total]);
+  const key = JSON.stringify([input, overnight, result.version, base.total, attempt]);
   const requestPrice = checkoutEnabled && lines.length > 0 && !!party && sleeps >= party &&
-    !error && !result.maintenance && !missing && !limited.length;
+    !error && !tooShort && !result.maintenance && !missing && !limited.length;
   useEffect(() => {
     if (!requestPrice) return;
     let live = true;
@@ -49,6 +52,7 @@ export function useBookingQuote(search: Search, draft: Draft | undefined, result
   const total = pricedStay?.data?.total ?? base.total + fee;
   const deposit = pricedStay?.data?.deposit ?? (total ? Math.max(1, Math.round(total*depositPercent/100)) : 0);
   const problem = error || result.error || result.maintenance ||
+    (tooShort ? 'Choose at least ' + minimum + ' nights.' : undefined) ||
     (result.options && limited.length ? limited.map(room =>
       room.available ? 'Only ' + room.available + ' available for ' + room.name + '.' : room.name + ' is sold out on these dates.'
     ).join(' ') : undefined) ||
@@ -63,5 +67,6 @@ export function useBookingQuote(search: Search, draft: Draft | undefined, result
   return { search, requested, visits, visit, options, selection, limited, missing, lines,
     loading: !error && !result.options && !result.error && !result.maintenance,
     addons: result.addons ?? [], sleeps, fee, trip, extras, problem,
+    retry: result.error ? result.retry : pricedStay?.error ? () => setAttempt(n => n + 1) : undefined,
     ready: !!pricedStay?.data, checking: requestPrice && !pricedStay };
 }

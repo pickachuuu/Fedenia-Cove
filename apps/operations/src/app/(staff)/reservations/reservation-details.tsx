@@ -12,7 +12,7 @@ import { Link } from '@heroui/react/link';
 import { StaffRecordLink } from '../staff-route';
 import type { Ref } from 'react';
 import {
-  termsText, lateCancellation, refundableAmount, amountReceived, depositSummary, exceptionLabels, formatArrivalTime, formatDate, formatMoney, formatStayEvent,
+  termsText, needsCancellationReview, refundableAmount, amountReceived, depositSummary, exceptionLabels, formatArrivalTime, formatDate, formatMoney, formatStayEvent,
   nextStayAction, scheduleLabel, nights, remainingBalance, reservationExceptions, stayStatusLabel, type Reservation, type ReservationException, type StayAction,
 } from '../../../features/reservations/preview-data';
 import { canPerformReservationAction } from '../../../features/reservations/reservation-permissions';
@@ -77,7 +77,7 @@ function ReservationActionButtons({ reservation, propertyDate, onEdit, onStayAct
   const admin = useIsResortAdmin();
   const canRefund = admin && refundableAmount(reservation) > 0 && canPerformReservationAction(permissions, 'payment');
   const exceptions = reservationExceptions(reservation, propertyDate).filter(exception =>
-    canPerformReservationAction(permissions, exception) && (exception !== 'cancel' || admin || !lateCancellation(reservation)));
+    canPerformReservationAction(permissions, exception) && (exception !== 'cancel' || admin || !needsCancellationReview(reservation)));
   const { canSend, reason, resend, prepare, dialog } = useConfirmations({ reference: reservation.reference });
   const canPreview = canSend && !reason;
   if (!canEdit && !canRecordPayment && !canRefund && !action && !exceptions.length && !canPreview) return null;
@@ -153,8 +153,8 @@ function ReservationSummary({ reservation }: { reservation: Reservation }) {
 
   return (
     <Card.Content className={styles.detailsContent}>
-      {status !== 'cancelled' && (status === 'pending' || status === 'confirmed') && !reservation.checkedInAt && lateCancellation(reservation) &&
-        <p className={styles.detailsMuted}>Late cancellation requires a Resort Admin. Refunds are handled manually.</p>}
+      {status !== 'cancelled' && (status === 'pending' || status === 'confirmed') && !reservation.checkedInAt && needsCancellationReview(reservation) &&
+        <p className={styles.detailsMuted}>{reservation.terms ? "Late cancellation" : "Cancellation without saved terms"} requires a Resort Admin. Refunds are handled manually.</p>}
       <RoomAssignments key={reservation.reference} reservation={reservation} />
       <div className={`${styles.detailsGroup} ${styles.stayOverview}`}>
         <div className={styles.detailsGroupHeader}>
@@ -201,17 +201,27 @@ function ReservationSummary({ reservation }: { reservation: Reservation }) {
         <PriceBreakdown quote={reservation} collapsed />
         <dl className={styles.detailsTotals}>
           <div><dt>Stay total</dt><dd>{formatMoney(reservation.total)}</dd></div>
+          <div><dt>Required deposit</dt><dd>{formatMoney(reservation.deposit)}</dd></div>
           <div><dt>Deposit received</dt><dd>{formatMoney(received)}</dd></div>
           <div>
             <dt>Deposit due</dt>
             <dd className={due ? styles.dueAmount : undefined}>{due === null ? 'Not applicable' : formatMoney(due)}</dd>
           </div>
+          {reservation.deposits.some(p=>p.provider==='paymongo') && <>
+            <div><dt>Verified payments</dt><dd>{formatMoney(reservation.deposits.reduce((sum,p)=>sum+Math.max(p.amount,0),0))}</dd></div>
+            <div><dt>Refunded</dt><dd>{formatMoney(reservation.deposits.reduce((sum,p)=>sum-Math.min(p.amount,0),0))}</dd></div>
+            {paid>reservation.total&&<div><dt>Overpayment</dt><dd>{formatMoney(paid-reservation.total)}</dd></div>}
+          </>}
           <div className={styles.balanceTotal}>
             <dt>Balance due</dt>
             <dd className={balance ? styles.dueAmount : undefined}>{balance === null ? 'Not applicable' : formatMoney(balance)}</dd>
           </div>
         </dl>
       </div>
+      {reservation.deposits.filter(p=>p.provider==='paymongo').map(p=>
+        <p key={p.paymentReference} className={styles.detailsMuted} style={{overflowWrap:'anywhere'}}>
+          PayMongo · {p.method} · {formatStayEvent(p.at)} · {formatMoney(p.amount)} · {p.paymentReference.split(':')[1]}
+        </p>)}
       {reservation.terms && reservation.requests?.length ? (
         <div className={styles.detailsGroup}>
           <div className={styles.detailsGroupHeader}><h3>Booking terms</h3></div>

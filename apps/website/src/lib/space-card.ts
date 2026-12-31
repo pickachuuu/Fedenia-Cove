@@ -1,3 +1,4 @@
+import { attachBooking } from './booking-access';
 import { showPhoto } from './space-galleries';
 import { setTitle, type Space } from './spaces';
 import { roomPath } from './room-details';
@@ -27,7 +28,10 @@ export function createSpaceCard(template: HTMLTemplateElement, space: Space) {
     link.setAttribute('aria-label', 'Explore ' + space.name);
   }
   const book = article.querySelector<HTMLAnchorElement>('[data-book]');
-  if (book) book.href = roomPath('book', space.id);
+  if (book) {
+    book.href = roomPath('book', space.id);
+    attachBooking(book, space);
+  }
   const photos = article.querySelector<HTMLElement>('.photos')!;
   if (space.photos.length) {
     showPhoto(photos.querySelector('img')!, space, 0, 'card');

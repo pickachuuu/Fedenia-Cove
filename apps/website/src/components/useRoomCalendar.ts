@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 
-type Month = { unavailable: Set<string>; expires: number };
+type Month = { unavailable: Set<string>; expires: number; verifyRange?: boolean };
 
 export function useRoomCalendar(room: string | undefined, arrivalMonth: string, day = false, interval?: { start: number; end: number }, arrival?: string) {
   const [visibleMonth, setMonth] = useState('');
   const [retry, setRetry] = useState(0);
-  const [result, setResult] = useState<{ key: string; unavailable?: Set<string> }>();
+  const [result, setResult] = useState<{ key: string; unavailable?: Set<string>; verifyRange?: boolean }>();
   const recent = useRef(new Map<string, Month>());
   // Warm the initial month while the booking page loads. A stay quote always
   // performs its own live inventory check, independent of these calendar hints.
@@ -22,7 +22,7 @@ export function useRoomCalendar(room: string | undefined, arrivalMonth: string, 
     }
     const cached = cache.get(key);
     if (cached) {
-      setResult({ key, unavailable: cached.unavailable });
+      setResult({ key, ...cached });
       return;
     }
 
@@ -34,13 +34,16 @@ export function useRoomCalendar(room: string | undefined, arrivalMonth: string, 
         headers: { apikey: import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY },
         signal: controller.signal, cache: 'no-store',
       });
-      if (!response.ok) throw Error();
-      const data = await response.json();
-      if (!Array.isArray(data.unavailable)) throw Error();
+      // Some deployments support arrival hints only. Still reject same-day
+      // checkout and let the live range request verify the selected stay.
+      const verifyRange = response.status === 400 && !!arrival;
+      if (!response.ok && !verifyRange) throw Error();
+      const dates = verifyRange ? [arrival] : (await response.json()).unavailable;
+      if (!Array.isArray(dates)) throw Error();
       if (!active) return;
-      const unavailable = new Set<string>(data.unavailable);
-      cache.set(key, { unavailable, expires: Date.now() + 30_000 });
-      setResult({ key, unavailable });
+      const entry = { unavailable: new Set<string>(dates), verifyRange, expires: Date.now() + 30_000 };
+      cache.set(key, entry);
+      setResult({ key, ...entry });
     }
     load().catch(() => {
       if (active) setResult({ key });
@@ -62,6 +65,7 @@ export function useRoomCalendar(room: string | undefined, arrivalMonth: string, 
       setMonth(next);
     },
     unavailable: current?.unavailable,
+    verifyRange: current?.verifyRange,
     failed: current && !current.unavailable,
     loading: !current,
   };

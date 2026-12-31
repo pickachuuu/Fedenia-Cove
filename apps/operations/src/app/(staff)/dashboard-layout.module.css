@@ -36,9 +36,14 @@
   font-weight: 550;
 }
 
+.stay:hover,
 .action:hover,
 .entry:hover {
   background: var(--surface-secondary);
+}
+
+.stay .action:hover {
+  border-color: currentColor;
 }
 
 .action:focus-visible,

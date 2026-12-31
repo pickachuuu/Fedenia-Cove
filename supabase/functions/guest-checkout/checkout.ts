@@ -1,9 +1,9 @@
 import { recordRequest, summary } from '../_shared/demo/requests.ts';
 import { activityError } from './activities.ts';
 import { selectionSchema, visitSchema } from '../_shared/demo/commands.ts';
-import { retainRedemption } from '../_shared/demo/commerce.ts';
+import { retainRedemption, sameSelection } from '../_shared/demo/commerce.ts';
 import { z } from 'zod';
-import { listedId } from '../_shared/demo/guest-catalog.ts';
+import { listedId, publicId } from '../_shared/demo/guest-catalog.ts';
 import { begins, localMinute, validExpectedArrival, matchesRate, sameSchedule, type ResortPolicy, assignLines, quoteStay, ratesFor, readDate, type Reservation, type AccommodationType, type GuestProfile } from '../_shared/demo/preview-data.ts';
 import { reservationNotification } from '../_shared/demo/reservation-notifications.ts';
 import { makeConfirmation } from '../_shared/demo/communications.ts';
@@ -37,7 +37,7 @@ const conflict = { error: 'The stay has changed. Return to the rooms and check t
 const expired = { error: 'This hold has ended. Please check availability again.' };
 
 // The public reference alone cannot authorize a payment or release.
-async function referenceFor(value: string) {
+export async function referenceFor(value: string) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
   return 'WEB-' + Array.from(new Uint8Array(digest).slice(0,10), b => b.toString(16).padStart(2,'0')).join('').toUpperCase();
 }
@@ -56,16 +56,16 @@ function receipt(records: Reservation[]) {
   };
 }
 
-function changes(records: Reservation[], action: string, profile?: GuestProfile) {
+export function changes(records: Reservation[], action: string, profile?: GuestProfile, author = actor) {
   const reservations = records.map(r => retainRedemption(r));
   const paid = reservations[0].status === 'confirmed';
   return { result: receipt(reservations), changes: {
     reservations, guests: profile ? [profile] : [],
-    communications: paid ? reservations.map(r => makeConfirmation(r,actor,'automatic',crypto.randomUUID())) : [],
+    communications: paid ? reservations.map(r => makeConfirmation(r,author,'automatic',crypto.randomUUID())) : [],
     notifications: reservations.filter(r => r.status !== 'cancelled').map(r => reservationNotification(r,{
       kind: paid ? 'deposit_received' : r.status === 'expired' ? 'hold_expired' : 'created', at:r.activity[0].at,
     })),
-    events: reservations.map(r => ({module:paid ? 'payments' : 'reservations', action, target:r.reference, details:['Website demo']})),
+    events: reservations.map(r => ({module:paid ? 'payments' : 'reservations', action, target:r.reference, details:[author]})),
   }};
 }
 
@@ -88,8 +88,13 @@ function reviewCheckout(records: Reservation[], amount: number, at: string) {
   }};
 }
 
+// A visit stops accepting payment at its start, an overnight stay at the end of its arrival date.
+function paymentCutoff(input: Booking) {
+  return Date.parse(input.arrival + 'T00:00:00+08:00') + (input.visit?.start ?? 1440) * 60_000;
+}
+
 function createHold(input: Booking, state: State, reference: string, today: string, now: number,
-  profile: GuestProfile, needsPayment: boolean, companionReference?: string): Reservation | { error: string } {
+  profile: GuestProfile, holdUntil?: string, companionReference?: string): Reservation | { error: string } {
   const blocked = activityError(state.policy, input.selection);
   if (blocked) return blocked;
   if (input.arrival < today || input.arrival > input.departure || (input.arrival === input.departure) !== !!input.visit) return conflict;
@@ -113,18 +118,27 @@ function createHold(input: Booking, state: State, reference: string, today: stri
   const units = assignLines(quote.units,stay,state.rooms,bookings,undefined,{},true);
   if (typeof units === 'string') return conflict;
   const at = new Date(now).toISOString();
-  const message = needsPayment ? 'Website checkout started · 10-minute hold' : 'No payment required · Booking confirmed';
+  const message = holdUntil ? 'Website checkout started · Held for up to 10 minutes' : 'No payment required · Booking confirmed';
   return { ...stay, ...quote, units, reference, companionReference, guestId:profile.id,
     guest:{ name:profile.name, email:profile.email, phone:profile.phone },
     expectedArrivalMinutes:input.expectedArrivalMinutes, partySize:input.partySize,
-    source:'website', createdAt:at, status:needsPayment ? 'pending' : 'confirmed',
-    holdUntil:needsPayment ? new Date(now + 10 * 60_000).toISOString() : undefined, deposits:[],
+    source:'website', createdAt:at, status:holdUntil ? 'pending' : 'confirmed', holdUntil, deposits:[],
     activity:[{actor, at, message: companionReference ? message + ' · Linked booking ' + companionReference : message}] };
 }
 
 function matchesHold(input: Booking, r: Reservation) {
+  // Compare the original sale, even if the listing has since changed or been withdrawn.
+  const lines = new Map(input.lines.map(line => [line.id, {...line}]));
+  if (lines.size !== input.lines.length) return false;
+  for (const unit of r.units) {
+    const line = lines.get(publicId(unit.type));
+    if (!line || line.nightly !== (unit.ratePrice ?? unit.nightlyPrice) ||
+        line.start !== r.schedule?.start || line.end !== r.schedule.end || --line.quantity < 0) return false;
+  }
+  if ([...lines.values()].some(line => line.quantity !== 0)) return false;
   return r.arrival === input.arrival && r.departure === input.departure &&
-    (!input.visit && r.arrival !== r.departure || sameSchedule(r, { ...input, schedule: input.visit })) &&
+    (input.visit ? sameSchedule(r, { ...input, schedule: input.visit }) : r.schedule?.kind === 'overnight') &&
+    (input.version ?? 1) === (r.terms?.version ?? 1) && sameSelection(input.selection, r.selection) &&
     r.expectedArrivalMinutes === input.expectedArrivalMinutes && r.partySize === input.partySize &&
     r.total === input.total && r.deposit === input.deposit;
 }
@@ -139,15 +153,18 @@ export async function checkout(input: Request, state: State, today: string, now 
     if (day && (input.visit || !day.visit)) return conflict;
     const profile = { ...input.guest, id:crypto.randomUUID(), actor, createdAt:at, updatedAt:at };
     const needsPayment = input.total > 0 || !!day?.total;
+    const deadline = Math.min(now + 10 * 60_000, paymentCutoff(input), day ? paymentCutoff(day) : Infinity);
+    if (!(deadline > now)) return conflict;
+    const holdUntil = needsPayment ? new Date(deadline).toISOString() : undefined;
     const secondRef = day ? await referenceFor(input.token + ':day') : undefined;
-    const stay = createHold(input,state,reference,today,now,profile,needsPayment,secondRef);
+    const stay = createHold(input,state,reference,today,now,profile,holdUntil,secondRef);
     if ('error' in stay) return stay;
     const records = [stay];
     if (day && secondRef) {
       if (state.reservations.some(r => r.reference === secondRef)) return conflict;
       // The second assignment sees the first hold, including cleaning time and promotion usage.
       const visit = createHold(day, {...state, reservations:[...state.reservations, retainRedemption(stay)]},
-        secondRef, today, now, profile, needsPayment, reference);
+        secondRef, today, now, profile, holdUntil, reference);
       if ('error' in visit) return visit;
       records.push(visit);
     }
@@ -164,6 +181,7 @@ export async function checkout(input: Request, state: State, today: string, now 
   if (records.some(r => r.source !== 'website' || r.status !== first.status)) return conflict;
   if (input.action === 'hold' && (!!input.dayVisit !== (records.length === 2) ||
       !matchesHold(input, first) || first.guest.email !== input.guest.email ||
+      first.guest.name !== input.guest.name || first.guest.phone !== input.guest.phone ||
       (input.dayVisit && !matchesHold(input.dayVisit, records[1])))) return conflict;
   const pending = first.status === 'pending';
   const ended = first.status === 'expired' || first.status === 'cancelled';

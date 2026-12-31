@@ -1,4 +1,5 @@
 ---
+import BookingController from '../components/BookingController';
 import { bookingClosed } from '../lib/booking-access';
 import SpaceCard from '../components/SpaceCard.astro';
 import StayFilter from '../components/StayFilter.astro';
@@ -49,6 +50,7 @@ import '../styles/shoreline.css';
     <SpaceCard />
   </div>
   <SpaceGallery />
+  {!bookingClosed && <BookingController transition:persist="booking" transition:persist-props client:load />}
 </ResortLayout>
 
 <script>
@@ -64,6 +66,8 @@ import '../styles/shoreline.css';
     const stay = form.querySelector<HTMLSelectElement>('#stay-type')!;
     const type = form.querySelector<HTMLSelectElement>('#room-type')!;
     const party = form.querySelector<HTMLSelectElement>('#party')!;
+    const mode = new URLSearchParams(location.search).get('mode');
+    if (mode === 'overnight' || mode === 'day') stay.value = mode;
     const filters = [stay, type, party].map(select => setupStayFilter(select, signal));
     const status = document.querySelector('#filter-status')!;
     let rooms: {article: HTMLElement; text: string; guests: Element}[] = [];
@@ -106,7 +110,11 @@ import '../styles/shoreline.css';
       form.style.top = header.offsetHeight + 'px';
       form.parentElement!.style.setProperty('--sticky-height', header.offsetHeight + form.offsetHeight + 'px');
     }
-    const resize = new ResizeObserver(sizeFilters);
+    let frame = 0;
+    const resize = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(sizeFilters);
+    });
     resize.observe(header);
     resize.observe(form);
 
@@ -121,7 +129,10 @@ import '../styles/shoreline.css';
     });
     form.addEventListener('submit', event => event.preventDefault());
     window.addEventListener('pageshow', filterRooms, { signal });
-    signal.addEventListener('abort', () => resize.disconnect());
+    signal.addEventListener('abort', () => {
+      resize.disconnect();
+      cancelAnimationFrame(frame);
+    });
 
     // Preserve filters both for browser Back and the room's return link.
     document.addEventListener('astro:before-preparation', ({ sourceElement }) => {

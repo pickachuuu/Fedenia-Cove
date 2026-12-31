@@ -134,7 +134,7 @@ export type Reservation = Stay & Quote & {
   status: BookingStatus;
   checkedInAt?: string;
   checkedOutAt?: string;
-  deposits: { amount: number; paymentReference: string; at: string }[];
+  deposits: { amount: number; paymentReference: string; at: string; provider?: 'paymongo'; method?: string }[];
   activity: Activity[];
 };
 
@@ -185,13 +185,16 @@ export function scheduleLabel({ schedule = overnight }: Stay) {
 // Staff receipts and external refund references share one ledger per property.
 export function hasPaymentReference(bookings: readonly Reservation[], reference: string) {
   const key = reference.trim().toLowerCase();
+  if (/^(pm:|pay_|ref_)/.test(key)) return true; // Reserved for provider-verified transactions.
   return bookings.some(r => r.deposits.some(p => p.paymentReference.trim().toLowerCase() === key));
 }
 export const amountReceived = (reservation: Reservation) => reservation.deposits.reduce((sum, item) => sum + item.amount, 0);
 export function refundableAmount(r: Reservation) {
   const paid = amountReceived(r);
-  if (r.status === 'cancelled' || r.status === 'no_show' || r.status === 'expired') return paid;
-  return Math.max(0, paid - r.total);
+  // Only offline credits may be returned through the manual receipt form.
+  const offline = r.deposits.reduce((sum, p) => sum + (p.provider === 'paymongo' ? 0 : p.amount), 0);
+  const eligible = isClosedBooking(r.status) ? paid : paid - r.total;
+  return Math.max(0, Math.min(eligible, offline));
 }
 export const isClosedBooking = (status: BookingStatus) => status === 'cancelled' || status === 'no_show' || status === 'expired';
 
@@ -220,11 +223,17 @@ export function nextStayAction(reservation: Reservation, propertyDate: string): 
   if (isStayLocked(reservation)) return;
   if (reservation.arrival > propertyDate) return;
   if (reservation.checkedInAt) return 'check-out';
-  if (reservation.status === 'confirmed') return 'check-in';
+  // The assignment no longer covers a new arrival at or after scheduled departure.
+  if (reservation.status === 'confirmed' && ends(reservation) > Math.max(dayMinute(propertyDate), localMinute()))
+    return 'check-in';
 }
 
 export function lateCancellation(booking: Reservation, now = Date.now()) {
   return !!booking.terms && begins(booking) - localMinute(now) <= booking.terms.cutoffHours * 60;
+}
+
+export function needsCancellationReview(booking: Reservation) {
+  return !booking.terms || lateCancellation(booking);
 }
 
 export function reservationExceptions(reservation: Reservation, propertyDate: string): ReservationException[] {
@@ -505,7 +514,8 @@ export function quoteStay(stay: Stay, partySize: number, quantities: Quantities,
   }
 
   const kind = stay.schedule?.kind ?? 'overnight';
-  const savedPricing = sameStay && editing?.partySize === partySize && editing.charges?.length ? editing : undefined;
+  // Guest counts affect per-person fees, not the agreed room nights or policy.
+  const savedPricing = sameStay && editing?.charges?.length ? editing : undefined;
   const charges: Charge[] = savedPricing?.charges?.map(({ discount, ...charge }) => charge) ?? [];
   const hours = kind === 'hourly' ? duration(stay) : 1;
   const periods = kind === 'overnight' ? nights(stay) : 1;
@@ -539,7 +549,9 @@ export function quoteStay(stay: Stay, partySize: number, quantities: Quantities,
   }
   if (!Number.isSafeInteger(total * 100)) return { error: 'The stay total exceeds the supported amount.' };
   const agreedTerms = savedPricing?.terms ?? terms;
-  const deposit = requiredDeposit(total, agreedTerms, savedPricing);
+  // A revised headcount requires the agreed percentage of the new total.
+  // Extras-only edits keep a confirmed booking's original deposit target.
+  const deposit = requiredDeposit(total, agreedTerms, savedPricing?.partySize === partySize ? savedPricing : undefined);
   return { ...extras, units: savedPricing?.units ?? units, total, charges, terms: agreedTerms, deposit } satisfies Quote;
 }
 

@@ -44,6 +44,20 @@ test('a website hold consumes the final named unit and retries return the same b
   assert.equal(r.deposits.length,0);
 });
 
+test('a checkout token can only replay the same guest, rooms, rates, terms and extras', async () => {
+  const next = saved(await run(hold));
+  const [line] = hold.lines;
+  const other = [...guestCatalog.values()][1];
+  const changes = [
+    {lines:[{...line, id:other}]}, {lines:[{...line, quantity:2}]}, {lines:[line,line]},
+    {lines:[{...line, nightly:1}]}, {lines:[{...line, start:600}]},
+    {version:2}, {selection:{code:'NEW'}}, {selection:{extras:{[crypto.randomUUID()]:1}}},
+    {guest:{...hold.guest,name:'Another guest'}}, {guest:{...hold.guest,phone:'09123456789'}},
+  ];
+  for (const patch of changes) assert.ok((await run({...hold,...patch},next)).error, JSON.stringify(patch));
+  assert.ok((await run({...hold, version:1,selection:{extras:{}}},next)).result);
+});
+
 test('deposit and full payment credit once and produce one simulated confirmation',async () => {
   for (const plan of ['deposit','full']) {
     const input = {...pay,plan,amount:plan === 'full' ? hold.total : hold.deposit};
@@ -421,6 +435,13 @@ test('Manage Booking adds, removes and swaps physical rooms together with dates,
   assert.match(apply(paid,{...original,arrival:'2090-01-12',departure:'2090-01-14'}),/cancellation window/);
 });
 
+test('same-day overnight checkout never offers payment past Manila midnight', async () => {
+  const midnight = Date.parse(date+'T00:00:00+08:00') + 86400000;
+  const result = await checkout(hold,state,date,midnight-60000);
+  assert.equal(Date.parse(result.result.holdUntil),midnight);
+  assert.equal((await checkout({action:'status',token},saved(result),date,midnight)).result.status,'expired');
+});
+
 test('mixed checkout holds both schedules atomically and credits each reference exactly once', async () => {
   const visit = {kind:'day',start:480,end:1020};
   const rates = [{kind:'overnight',start:840,end:720,price:500000},{...visit,price:200000}];
@@ -429,6 +450,10 @@ test('mixed checkout holds both schedules atomically and credits each reference 
   const dayVisit = {arrival:date,departure:date,visit,partySize:1,expectedArrivalMinutes:600,
     total:200000,deposit:100000,lines:[{id:slug,quantity:1,nightly:200000,start:480,end:1020}]};
   const both = {...hold,dayVisit};
+  const cutoff = Date.parse(date+'T08:00:00+08:00');
+  const lastMinute = await checkout(both,data,date,cutoff-30000);
+  assert.deepEqual(lastMinute.changes.reservations.map(r => Date.parse(r.holdUntil)),[cutoff,cutoff]);
+  assert.ok((await checkout(both,data,date,cutoff)).error);
   for (const invalid of [{total:1},{partySize:3},{expectedArrivalMinutes:1050},{visit:undefined}]) {
     const rejected = await run({...both,dayVisit:{...dayVisit,...invalid}},data);
     assert.ok(rejected.error);

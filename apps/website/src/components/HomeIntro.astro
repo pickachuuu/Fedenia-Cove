@@ -11,8 +11,8 @@ const [west, east] = await Promise.all([terrace, lounge].map(src =>
 <!-- Leave the real hero visible through the middle. Inactive templates don't fetch the side photos. -->
 <template id="home-intro">
   <div class="cove-intro" aria-hidden="true">
-    <div class="west"><img src={west.src} alt="" /></div>
-    <div class="east"><img src={east.src} alt="" /></div>
+    <div class="west"><picture><img src={west.src} fetchpriority="high" alt="" /></picture></div>
+    <div class="east"><picture><img src={east.src} fetchpriority="high" alt="" /></picture></div>
     <img class="mark" src="/brand/working-logo/emblem.svg" alt="" />
   </div>
 </template>
@@ -37,7 +37,7 @@ const [west, east] = await Promise.all([terrace, lounge].map(src =>
       clearTimeout(deadline);
       intro.remove();
     };
-    let deadline = setTimeout(finish, 1000);
+    const deadline = setTimeout(finish, 4200);
     motion.addEventListener('change', finish, { signal: controller.signal });
     // Native scrolling is locked in CSS. Keep Lenis from queuing wheel motion behind the reveal.
     window.addEventListener('wheel', event => event.stopPropagation(), {
@@ -50,17 +50,34 @@ const [west, east] = await Promise.all([terrace, lounge].map(src =>
       window.addEventListener(event, finish, { signal: controller.signal, passive: true, capture: true });
     }
 
-    const photos = [document.querySelector('.hero-image img'), ...intro.querySelectorAll('img')];
-    Promise.all(photos.map(photo => photo.decode())).then(() => {
+    // Keep the embedded previews visible until each replacement can be painted.
+    // The hero can finish loading even after the intro has been dismissed.
+    const photos = document.querySelectorAll('.hero-image img, .hero-foreground img, .cove-intro picture img');
+    const decoded = Array.from(photos, async photo => {
+      photo.classList.add('intro-photo');
+      const reveal = () => photo.classList.add('decoded');
+      try {
+        await photo.decode();
+        reveal();
+      } catch {
+        // A responsive source can change during decode, e.g. on rotation.
+        if (photo.complete && photo.naturalWidth) reveal();
+        else photo.addEventListener('load', reveal, { once: true });
+      }
+    });
+    decoded.push(intro.querySelector('.mark').decode());
+    // Slow or failed downloads must not cancel the animation or hold the scroll lock.
+    Promise.race([
+      Promise.allSettled(decoded),
+      new Promise(resolve => setTimeout(resolve, 700)),
+    ]).then(() => {
       if (!intro.isConnected) return;
-      clearTimeout(deadline);
-      deadline = setTimeout(finish, 3500);
       intro.classList.add('ready');
       intro.addEventListener('animationend', ({ animationName }) => {
         if (animationName === 'sail-away') intro.classList.add('opening');
         if (animationName === 'part-cove') finish();
       });
-    }, finish);
+    });
   })();
 </script>
 
@@ -122,18 +139,24 @@ const [west, east] = await Promise.all([terrace, lounge].map(src =>
     right: 0;
   }
   /* The preview and the full photo share one crop and move together during loading. */
-  .cove-intro > div img {
+  .cove-intro picture, .cove-intro picture img {
     display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+  .cove-intro picture {
     background: center / cover no-repeat;
     transform: translateX(var(--outside));
   }
-  .cove-intro .west img {
+  .intro-photo:not(.decoded) { opacity: 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    .intro-photo { transition: opacity 320ms ease-out; }
+  }
+  .cove-intro .west picture {
     background-image: url('../assets/stay-terrace-preview.webp?inline');
   }
-  .cove-intro .east img {
+  .cove-intro .east picture {
     background-image: url('../assets/evening-lounge-preview.webp?inline');
   }
   .cove-intro .mark {
@@ -145,7 +168,7 @@ const [west, east] = await Promise.all([terrace, lounge].map(src =>
     filter: brightness(0) invert(1);
     opacity: 0;
   }
-  .cove-intro.ready > div img { animation: enter-cove 950ms var(--intro-ease) 80ms both; }
+  .cove-intro.ready picture { animation: enter-cove 950ms var(--intro-ease) 80ms both; }
   .cove-intro.ready > div { animation: part-cove var(--part); }
   .cove-intro.ready .mark {
     animation: show-mark 360ms ease-out 910ms both, sail-away 420ms ease-in 1550ms forwards;

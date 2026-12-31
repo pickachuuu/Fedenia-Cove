@@ -109,6 +109,7 @@ export function ReservationExceptionDialog({ reservation, action, onClose, onCon
     action={exceptionLabels[action]} cancel="Back" danger={!undo}>
     {action === 'cancel' && <Choice label="Cancellation reason" value={reason || 'none'} set={setReason}
       options={{ none: 'Unspecified', ...Object.fromEntries(cancellationReasons.map(item => [item, item])) }} />}
+    {action === 'cancel' && !reservation.terms && <p>No cancellation terms were saved. Confirming approves the exception.</p>}
     {action === 'cancel' && lateCancellation(reservation) && <p>This is a late cancellation. Confirming approves the exception.</p>}
     <p>{undo ? 'The guest will be marked Expected again.' : 'The reserved spaces will become available to book again.'}</p>
     {!undo && received > 0 && <p>The <strong>{formatMoney(received)}</strong> already received will stay on the payment record. Handle any refund separately.</p>}

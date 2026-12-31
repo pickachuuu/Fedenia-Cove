@@ -1,8 +1,7 @@
 ---
 import { bookingClosed } from '../../lib/booking-access';
 import '../../styles/book.css';
-import BookingSkeleton from '../../components/BookingSkeleton';
-import BookingPreview from '../../components/BookingPreview';
+import BookingController from '../../components/BookingController';
 import ResortLayout from '../../layouts/ResortLayout.astro';
 import { guestCatalog } from '../../../../../supabase/functions/_shared/demo/guest-catalog';
 
@@ -10,14 +9,8 @@ export function getStaticPaths() {
   if (bookingClosed) return [];
   return [undefined, ...guestCatalog.values(), 'stay'].map(slug => ({ params: { slug } }));
 }
-const detail = !!Astro.params.slug;
 ---
-<ResortLayout variant="checkout" title="Plan your stay">
-  <Fragment slot="back">{detail && <a href="/book/">← Rooms &amp; villas</a>}</Fragment>
-  <BookingPreview transition:persist="booking" transition:persist-props client:only="react">
-    <div slot="fallback">
-      <BookingSkeleton detail={detail} />
-      <noscript>Enable JavaScript to explore stays and rates.</noscript>
-    </div>
-  </BookingPreview>
+<ResortLayout variant="checkout" title="Your booking">
+  <BookingController transition:persist="booking" transition:persist-props client:load />
+  <noscript>Enable JavaScript to book a stay.</noscript>
 </ResortLayout>

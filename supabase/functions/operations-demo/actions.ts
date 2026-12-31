@@ -1,5 +1,5 @@
 import { extensionDue, summary, sameQuote, type GuestRequest, openRequest, eligible, recordRequest, reviewRequest } from '../_shared/demo/requests.ts';
-import { modificationHold, ratesFor, catalogProblem, lateCancellation, defaultTerms, validatePricing, activeUnits, activeBooking, blockStart, blockEnd, commitments, freeUnits, inventoryNames, localMinute, moveBooking, suggestMove, begins, ends } from '../_shared/demo/preview-data.ts';
+import { modificationHold, ratesFor, catalogProblem, needsCancellationReview, defaultTerms, validatePricing, activeUnits, activeBooking, blockStart, blockEnd, commitments, freeUnits, inventoryNames, localMinute, moveBooking, suggestMove, begins, ends } from '../_shared/demo/preview-data.ts';
 import { bookingCancellation, bookingUpdate, makeConfirmation, confirmationError } from '../_shared/demo/communications.ts';
 import { amountReceived, sameContact, hasPaymentReference, refundableAmount, formatMoney } from '../_shared/demo/preview-data.ts';
 import type { DemoChange } from '../_shared/demo/commands.ts';
@@ -207,8 +207,8 @@ export function applyChange(store: Workspace, change: DemoChange, canSearch = tr
   }
   if (!admin && change.kind === 'cancel') {
     const booking = before.reservations.find(r => r.reference === change.reference);
-    if (booking && lateCancellation(booking))
-      return { error: 'Late cancellation requires a Resort Admin. Refunds are handled manually.' };
+    if (booking && needsCancellationReview(booking))
+      return { error: 'This cancellation requires a Resort Admin. Refunds are handled manually.' };
   }
   if (canSearch && change.kind === 'create' && !change.draft.guestId && !change.draft.separateGuest
     && before.guests.some(item => sameContact(item, change.draft.guest))) {

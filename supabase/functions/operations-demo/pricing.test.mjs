@@ -24,6 +24,37 @@ const policy = { ...defaultPolicy, rules: [special, rule, season], terms };
 const state = { rooms: [room], policy, reservations: [] };
 const calculate = stay => quoteStay(stay, 2, { [id]: 2 }, [], undefined, undefined, [room], policy, today);
 
+test('640 staff, website and hold quotes agree across leap day, year end and odd-centavo rates', async () => {
+  const nightly = 100051;
+  const rooms = [{...room, nightlyPrice:nightly}];
+  for (const arrival of ['2027-12-31','2028-02-28','2028-02-29','2028-03-31']) {
+    const clock = Date.parse(arrival+'T23:59:50+08:00');
+    for (const nights of [1,2,7,30]) for (const percent of [-99,-10,15,1000]) {
+      const stay = {arrival,departure:addDays(arrival,nights)};
+      const rules = [{...special,date:arrival,percent}];
+      // Calculate the first night and deposit independently with integer half-up rounding.
+      const first = Math.floor((nightly*(100+percent)+50)/100);
+      for (const depositPercent of [1,35,50,99,100]) {
+        const policy = {...defaultPolicy,terms:{...defaultTerms,depositPercent},rules};
+        const data = {rooms,policy,reservations:[]};
+        const catalog = guestAvailability(data,stay,'',clock);
+        for (const quantity of [1,2]) {
+          const total = (first+nightly*(nights-1))*quantity;
+          const deposit = Math.max(1,Math.floor((total*depositPercent+50)/100));
+          const preview = quote(catalog.options,{[slug]:quantity},catalog.depositPercent);
+          const staff = quoteStay(stay,quantity,{[id]:quantity},[],undefined,undefined,rooms,policy,arrival);
+          const input = command.parse({action:'hold',token:crypto.randomUUID(),...stay,guest,accepted:true,
+            partySize:quantity,total,deposit,lines:[{id:slug,quantity,nightly,start:840,end:720}]});
+          const {result,changes} = await checkout(input,data,arrival,clock);
+          for (const q of [preview,staff,result]) assert.deepEqual([q.total,q.deposit],[total,deposit]);
+          assert.equal(Date.parse(result.holdUntil),clock+10000);
+          assert.equal(changes.reservations[0].units.length,quantity);
+        }
+      }
+    }
+  }
+});
+
 test('price each night once, preserve the checkout boundary and reject overlapping targets', () => {
   const result = calculate(dates);
   assert.deepEqual(result.charges.map(c => c.percent), [0,15,25,-10]);
@@ -63,6 +94,37 @@ test('website and staff totals match, stale terms fail and active holds keep agr
     { ...state, policy:defaultPolicy, reservations:changes.reservations }, today, now + 1000);
   assert.equal(paid.result.status, 'confirmed');
   assert.match(paid.changes.communications[0].body, /35% deposit/);
+});
+
+test('changing guest count recalculates the guest fee without repricing a confirmed room', () => {
+  const catalog = { included:{[id]:1}, fee:20000, addons:[], promotions:[] };
+  const store = createWorkspace(today, 'Desk', false);
+  store.setState({rooms:[room], policy:{...defaultPolicy,catalog}});
+  const draft = {...dates, guest, quantities:{[id]:1}, partySize:1};
+  const {reference} = store.getState().createReservation(draft);
+  assert.ifError(store.getState().recordDeposit(reference,1000000,'receipt-1'));
+  const original = store.getState().reservations[0];
+  store.setState({rooms:[{...room,nightlyPrice:800000}], policy:{...defaultPolicy,catalog,terms}});
+  assert.ifError(store.getState().updateReservation(reference,{...draft,partySize:2}));
+  const updated = store.getState().reservations[0];
+  assert.equal(updated.total,2080000);
+  assert.deepEqual(updated.charges,original.charges);
+  assert.deepEqual(updated.terms,original.terms);
+  assert.equal(updated.deposit,1040000);
+  assert.deepEqual(updated.deposits,original.deposits);
+  assert.match(store.getState().updateReservation(reference,{...draft,partySize:4}),/accommodate/);
+});
+
+test('direct cancellation of a legacy reservation without saved terms requires admin review', () => {
+  const store = createWorkspace(today, 'Desk', false);
+  store.setState({rooms:[room]});
+  const {reference} = store.getState().createReservation({...dates, guest, quantities:{[id]:1}, partySize:1});
+  const legacy = {...store.getState().reservations[0],terms:undefined};
+  store.setState({reservations:[legacy]});
+  const cancel = {kind:'cancel',reference};
+  assert.match(applyChange(store,cancel).error,/Resort Admin/);
+  assert.equal(store.getState().reservations[0],legacy);
+  assert.ifError(applyChange(store,cancel,true,true).error);
 });
 
 test('saved policy versions survive later edits and late cancellation needs admin review', () => {

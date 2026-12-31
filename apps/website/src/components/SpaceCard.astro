@@ -26,7 +26,7 @@ import { bookingClosed } from '../lib/booking-access';
         <a data-tour>Explore stay</a>
         {bookingClosed
           ? <button type="button" disabled>Coming soon</button>
-          : <a data-book>Check Availability</a>}
+          : <a data-book aria-haspopup="dialog">Book Now</a>}
       </div>
     </div>
   </article>

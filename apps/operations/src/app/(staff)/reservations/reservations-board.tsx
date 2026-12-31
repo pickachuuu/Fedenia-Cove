@@ -1,5 +1,6 @@
 'use client';
 
+import { Payments } from './payments';
 import { RequestQueue } from './request-queue';
 import { useMobile } from '../use-mobile';
 import { useRecordNavigation, RecordView } from '../mobile-records';
@@ -33,7 +34,7 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
   const canViewRegister = permissions.includes('reservations.view');
   const canViewCalendar = permissions.includes('calendar.view');
   const showCalendar = canViewCalendar && (!canViewRegister || searchParams.get('view') === 'calendar');
-  const activeTab = canViewRegister && searchParams.get('view')==='requests' ? 'requests' : showCalendar ? 'calendar' : 'register';
+  const activeTab = canViewRegister && searchParams.get('view')==='payments' ? 'payments' : canViewRegister && searchParams.get('view')==='requests' ? 'requests' : showCalendar ? 'calendar' : 'register';
   const { enabled, canCreate, workspace, dismissSaveNotice, showSaveNotice } = useReservationPreview();
   const reservations = useStore(workspace, (state) => state.reservations);
   const policy = useStore(workspace, state => state.policy);
@@ -105,7 +106,7 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
     if (focus) setCalendarTarget({ reference });
   }
 
-  function changeTab(tab: 'register' | 'calendar' | 'requests', showStayOnly = false) {
+  function changeTab(tab: 'register' | 'calendar' | 'requests' | 'payments', showStayOnly = false) {
     if (tab === activeTab) return;
 
     if (tab === 'calendar' && selectedReservation && !isClosedBooking(selectedReservation.status)) {
@@ -299,7 +300,7 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
 
   const calendarCreate = canViewCalendar && (!enabled || hasRooms);
   const reserveAction = canCreate && (calendarCreate || !emptyRegister);
-  const showCreate = canCreate && activeTab !== 'requests' && (showCalendar ? calendarCreate : !emptyRegister);
+  const showCreate = canCreate && activeTab !== 'requests' && activeTab !== 'payments' && (showCalendar ? calendarCreate : !emptyRegister);
   const createAction = showCreate ? <NewReservationButton className={styles.moduleAction} /> : null;
 
   if (!canViewRegister) {
@@ -314,21 +315,22 @@ export function ReservationsBoard({ propertyDate, initialReference }: { property
 
   return (
     <Tabs className={styles.moduleTabs} variant="secondary" selectedKey={activeTab} onSelectionChange={(key) => {
-      if (key === 'register' || key === 'calendar' || key === 'requests') changeTab(key);
+      if (key === 'register' || key === 'calendar' || key === 'requests' || key === 'payments') changeTab(key);
     }}>
       <div className={styles.moduleToolbar}>
         <Tabs.List aria-label="Reservations views" className={styles.moduleTabList}>
           <Tabs.Tab id="register" className={styles.moduleTab}>Register</Tabs.Tab>
           {canViewCalendar && <Tabs.Tab id="calendar" className={styles.moduleTab}>Calendar</Tabs.Tab>}
           <Tabs.Tab id="requests" className={styles.moduleTab}>Requests ({reservations.reduce((n,r)=>n+(r.requests?.filter(q=>q.status==='pending'||q.status==='payment_review'||(q.desk && q.status==='paying')).length ?? 0),0)})</Tabs.Tab>
+          <Tabs.Tab id="payments" className={styles.moduleTab}>Payments</Tabs.Tab>
         </Tabs.List>
-        {createAction ?? (reserveAction && (
+        {createAction ?? (reserveAction && activeTab!=='payments' && (
           <div className={styles.moduleAction} aria-hidden="true">
             <span className={buttonVariants({ className: styles.actionSpace })} />
           </div>
         ))}
       </div>
-      <Tabs.Panel id={activeTab} className={styles.moduleTabPanel}>{activeTab==='requests'?<RequestQueue/>:board}</Tabs.Panel>
+      <Tabs.Panel id={activeTab} className={styles.moduleTabPanel}>{activeTab==='payments'?<Payments today={propertyDate}/>:activeTab==='requests'?<RequestQueue/>:board}</Tabs.Panel>
     </Tabs>
   );
 }

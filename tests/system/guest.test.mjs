@@ -1,3 +1,4 @@
+import { reviewRoom } from './booking-picker.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -69,18 +70,35 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
   await page.route('**/*', (route) =>
     [site, system.origin].includes(new URL(route.request().url()).origin) ? route.continue() : route.abort()
   );
-  await t.test('the homepage photo reveal plays once per tab and respects reduced motion', async () => {
+  await t.test('the homepage reveal handles delayed photos, plays once per tab and respects reduced motion', async () => {
     const home = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'no-preference' });
     home.setDefaultTimeout(5000);
+    const photos = Promise.withResolvers();
     try {
-      await home.route('**/*', route => new URL(route.request().url()).origin === site ? route.continue() : route.abort());
+      await home.route('**/*', async route => {
+        const url = new URL(route.request().url());
+        if (url.origin !== site) return route.abort();
+        if (route.request().resourceType() === 'image' && /hero-resort-render|stay-terrace|evening-lounge/.test(url.href)) {
+          await photos.promise;
+        }
+        await route.continue();
+      });
       await home.goto(site + '/', { waitUntil: 'domcontentloaded' });
       await home.locator('.cove-intro.ready').waitFor();
       await home.mouse.wheel(0, 600);
       await home.keyboard.press('PageDown');
       await home.locator('.cove-intro.opening').waitFor();
       assert.equal(await home.evaluate(() => window.scrollY), 0);
+      const previews = await home.locator('.hero-image, .cove-intro picture').evaluateAll(panels =>
+        panels.map(panel => !panel.querySelector('img').complete && getComputedStyle(panel).backgroundImage !== 'none')
+      );
+      assert.deepEqual(previews, [true, true, true]);
+      photos.resolve();
       await home.locator('.cove-intro').waitFor({ state: 'detached' });
+      await home.waitForFunction(() => {
+        const hero = document.querySelector('.hero-image img');
+        return hero.naturalWidth > 0 && getComputedStyle(hero).opacity === '1';
+      });
       await home.mouse.wheel(0, 600);
       await home.waitForFunction(() => window.scrollY > 0);
       await home.reload();
@@ -91,6 +109,7 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
       assert.equal(await home.locator('.cove-intro').count(), 0);
       assert.equal(await home.locator('.hero-name span').first().evaluate(el => getComputedStyle(el).opacity), '1');
     } finally {
+      photos.resolve();
       await home.close();
     }
   });
@@ -119,7 +138,7 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
         assert.ok(await header.evaluate(el => el === document.querySelector('.site-header')));
       }
       await follow('Manage Booking', '/manage-booking');
-      await follow('Book Now', '/book');
+      await follow('Book Now', '/accommodation');
       await nav.setViewportSize({width:390,height:844});
       await follow('Activities', '/activities');
       await follow('Dining & Bar', '/dining');
@@ -128,7 +147,7 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
       await nav.evaluate(() => sessionStorage.clear());
       await nav.locator('.menu-toggle').click();
       await nav.locator('.site-nav .booking-cta').click();
-      await nav.waitForURL(url => url.pathname.replace(/\/$/, '') === '/book');
+      await nav.waitForURL(url => url.pathname.replace(/\/$/, '') === '/accommodation');
       assert.equal(await nav.evaluate(() => sessionStorage.getItem('draw-ink')), null);
       assert.equal(await nav.locator('.page-ink[data-phase]').count(), 0);
     } finally { await nav.close(); }
@@ -190,43 +209,21 @@ test('mobile website checkout and private reservation requests', { timeout: 6000
   await page.reload();
   await page.getByRole('link', { name: 'Explore Loft' }).click();
   await page.getByText(website.story).waitFor();
-  await page.getByRole('link', { name: 'Check Availability' }).click();
-  await page.getByText(website.story).waitFor();
   await page.getByText('Rain shower · Balcony').waitFor();
-  await page.goto(site + '/book/');
-  await page.getByText(website.description).waitFor();
-  // Extend the one-night default for the two-night checkout and refund scenario.
-  await press(/Choose stay dates/);
-  const firstNight = page.locator('[role=gridcell] [data-selected=true]').first();
-  await page.locator('.arrival-key').filter({hasText:/check-in/}).waitFor();
-  await firstNight.click();
-  await page.locator('.arrival-key').filter({hasText:/check-out/}).waitFor();
-  // Focus may reset as the calendar switches from arrival to checkout availability.
-  // Choose the intended date explicitly, including stays across a month boundary.
-  const arrival = await page.evaluate(() => JSON.parse(sessionStorage.getItem('guest-stay')).search.arrival);
-  const checkout = new Date(Date.parse(arrival) + 2 * 86400000);
-  const label = checkout.toLocaleDateString('en-US', {timeZone:'UTC',month:'long',day:'numeric',year:'numeric'});
-  if (checkout.toISOString().slice(0,7) !== arrival.slice(0,7)) {
-    await page.getByRole('button',{name:/Next month/i}).click();
-    await page.locator('.arrival-key').filter({hasText:/check-out/}).waitFor();
-  }
-  await page.getByRole('gridcell').getByRole('button',{name:new RegExp(label)}).click();
-  await page.locator('.stay-length',{hasText:'2 nights'}).waitFor();
-  await press('Add to stay, Loft');
-  await press(/View trip/);
+  await page.locator('a.check').click();
+  await reviewRoom(page, { nights: 2 });
+  await page.getByText('Optional extras').click();
   assert.equal(await page.getByText('Sky Bike', { exact: true }).count(), 0);
   const addBreakfast = page.getByRole('button', { name: 'Add one Breakfast' });
   if (await addBreakfast.isVisible()) await addBreakfast.click();
   else await page.getByLabel(/Breakfast/).fill('1');
   await page.getByText('Extra guests', { exact: false }).first().waitFor();
-  const booking = await page.locator('astro-island').elementHandle();
   await page.locator('.stay-item a').first().click();
-  await page.locator('.room-page').waitFor();
-  await page.getByRole('link', { name: /Rooms & villas/ }).click();
-  await page.locator('.room-media').waitFor();
-  assert.ok(await booking.evaluate(el => el === document.querySelector('astro-island')));
+  await page.locator('.room-tour').waitFor();
+  await page.getByRole('link', { name: /All accommodation/ }).click();
+  await page.locator('[data-book]').first().waitFor();
   await press(/View trip/);
-  await press('Continue to booking');
+  await press('Continue to checkout');
   await page.getByLabel('Full name').fill('Demo Guest');
   await page.getByLabel('Email address').fill('guest@example.test');
   await page.getByLabel('Phone number').fill('09171234567');

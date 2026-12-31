@@ -41,6 +41,28 @@ test('a room is required continuously, one approved move is atomic and respects 
   assert.ok(save(change).error);
 });
 
+test('a missed departure cannot check in over a back-to-back booking, but an in-house guest can check out late', t => {
+  t.mock.timers.enable({apis:['Date'],now:Date.parse(day(2)+'T11:59:00+08:00')});
+  const {store,room,draft,a} = fixture();
+  const desk = createWorkspace(day(2),'Manager',false);
+  store.getState().createReservation({...draft(1,2),choices:{[room.id]:[a.id]}});
+  store.getState().createReservation({...draft(2,3),choices:{[room.id]:[a.id]}});
+  const reservations = store.getState().reservations;
+  assert.equal(reservations.length,2);
+  const missed = reservations[1].reference;
+  desk.setState({rooms:[room],reservations});
+  assert.ifError(desk.getState().recordPayment(missed,500000,'cash-1'));
+  const before = desk.getState();
+  assert.ifError(before.recordStayAction(missed,'check-in'));
+  t.mock.timers.tick(60000);
+  assert.ifError(desk.getState().recordStayAction(missed,'check-out'));
+  desk.setState(before);
+  assert.ok(desk.getState().recordStayAction(missed,'check-in'));
+  t.mock.timers.tick(120*60000);
+  assert.ok(desk.getState().recordStayAction(missed,'check-in'));
+  assert.equal(desk.getState().reservations,before.reservations);
+});
+
 test('manual move preserves pricing, credits and messages and rejects occupied and checked-in units', () => {
   const {store,room,save,draft,a,b} = fixture();
   assert.ifError(save({kind:'create', draft:draft(1,3)}).error);

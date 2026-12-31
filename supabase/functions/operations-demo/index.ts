@@ -113,6 +113,7 @@ const handler = staffEndpoint(async (request, { admin, propertyId, actorId, acto
   const startDate = today('Asia/Manila').toString();
   let saved = await read();
   if (!saved) {
+    if (Deno.env.get('PAYMONGO_MODE')) throw new TeamError(503, 'Configure the test property before accepting payments.');
     const { rooms, reservations, notifications, guests, notes, communications } = createWorkspace(startDate, actor, true).getState();
     await save(0, 'seed', { rooms, reservations, notifications, guests, notes, communications });
     saved = await read();

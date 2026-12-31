@@ -7,12 +7,14 @@ export const websitePort = process.env.TEST_WEBSITE_PORT || '4695';
 assert.match(websitePort, /^\d{1,5}$/);
 
 export async function systemFixture(t, identity) {
+  let server;
+  // Stop the listener even if a later database teardown assertion fails.
+  t.after(()=>server?.kill());
   const db = await edgeFixture(t,identity);
-  const server = spawn(process.env.DENO_BIN || 'deno', [
+  server = spawn(process.env.DENO_BIN || 'deno', [
     'run','--cached-only','--no-lock','--allow-net=127.0.0.1','--config','tests/database/deno.json',
-    'tests/system/server.ts',db.local,db.property,websitePort,
+    'tests/system/server.ts',db.local,db.property,websitePort,identity?.payments?'payments':'demo',
   ], {stdio:['ignore','pipe','inherit']});
-  t.after(()=>server.kill());
   const port = await new Promise((resolve,reject)=>{
     server.once('error',reject);
     server.once('exit',code=>reject(Error('Edge server exited with code '+code)));

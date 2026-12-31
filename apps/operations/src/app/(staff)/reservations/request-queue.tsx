@@ -25,7 +25,7 @@ import {
   formatDate,
   formatArrivalTime,
   formatStayEvent,
-  lateCancellation,
+  needsCancellationReview,
   amountReceived,
   refundableAmount,
   type Reservation,
@@ -234,7 +234,7 @@ function Decision({
   const { reason } = draft;
   const [replyMode, setReplyMode] = useState<'message' | 'decline'>();
   const declining = replyMode === 'decline';
-  const restricted = q.type === 'cancel' && (!r.terms || lateCancellation(r));
+  const restricted = q.type === 'cancel' && needsCancellationReview(r);
   const canReview =
     permissions.includes(q.type === 'cancel' ? 'reservations.cancel' : 'reservations.edit') &&
     (!restricted || admin);
