@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { bookingCancellation, bookingUpdate, makeConfirmation, type Communication } from './communications.ts';
+import { bookingCancellation, bookingDetails, bookingUpdate, makeConfirmation, type Communication } from './communications.ts';
 import { emailCover } from './email-covers.ts';
-import { accommodationGroups, type AccommodationType, accommodationSummary, addDays, depositSummary, formatArrivalTime, formatDate, formatMoney,
+import { accommodationGroups, type AccommodationType, addDays, depositSummary, formatArrivalTime, formatMoney,
   formatStayEvent, nights, ratesFor, overnight, sampleReservations, type Reservation } from './preview-data.ts';
 
 export const scheduleKinds = ['pending', 'reminder', 'expired', 'upcoming', 'arrival', 'thanks', 'review'] as const;
@@ -56,15 +56,10 @@ function content(kind: AdditionalKind, b: Reservation) {
   const deadline = b.holdUntil ? 'Hold deadline: ' + formatStayEvent(b.holdUntil) : '';
   const due = 'Deposit remaining: ' + formatMoney(depositSummary(b).due ?? 0);
   const time = formatArrivalTime((b.schedule ?? overnight).start);
-  const stay = [accommodationSummary(b), formatDate(b.arrival) + ' at ' + time + ' – ' +
-    formatDate(b.departure) + ' at ' + formatArrivalTime((b.schedule ?? overnight).end)];
-  const details = ['Booking reference: ' + b.reference, ...stay];
-  if (b.schedule?.kind === 'day' && b.expectedArrivalMinutes != null)
-    details.push('Expected arrival: ' + formatArrivalTime(b.expectedArrivalMinutes));
   const payment = 'Amount: ' + formatMoney(b.deposit);
   const greeting = 'Maayong adlaw, ' + b.guest.name + '!';
   const message = (intro: string, lines: string[], closing: string) =>
-    [greeting, intro, [...details, ...lines].filter(Boolean).join('\n'), closing].join('\n\n');
+    [greeting, intro, [bookingDetails(b), ...lines].filter(Boolean).join('\n'), closing].join('\n\n');
   switch (kind) {
     case 'pending': return message('Your Fedenia Cove reservation is pending. A deposit is needed to confirm your booking.',
       [due, deadline], 'Please contact Fedenia Cove for payment instructions.');
@@ -73,11 +68,11 @@ function content(kind: AdditionalKind, b: Reservation) {
     case 'expired': return message('Your reservation hold has expired. The accommodation is no longer reserved for you.',
       [deadline], 'Please contact us to check availability before making any payment.');
     case 'upcoming': return message('We look forward to welcoming you to Fedenia Cove in two days.',
-      ['Guests: ' + b.partySize], 'Please review your stay details and contact us if anything has changed.');
+      [], 'Please review your stay details and contact us if anything has changed.');
     case 'arrival': return message(b.schedule?.kind === 'day'
       ? 'Your visit tomorrow is reserved from ' + time + ' to ' + formatArrivalTime(b.schedule.end) + '.'
       : 'We look forward to seeing you tomorrow. Your scheduled arrival time is ' + time + '.',
-      ['Guests: ' + b.partySize], 'Have your booking reference ready when you arrive. If your arrival time changes, please let us know.');
+      [], 'Have your booking reference ready when you arrive. If your arrival time changes, please let us know.');
     case 'thanks': return message('Thank you for spending time with us at Fedenia Cove.', [],
       'We hope you enjoyed your visit and look forward to welcoming you back.');
     case 'review': return message('How was your visit to Fedenia Cove?', [],

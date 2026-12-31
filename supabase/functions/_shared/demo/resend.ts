@@ -1,8 +1,8 @@
 import { Buffer } from 'node:buffer';
-import { emailCovers } from './email-covers.ts';
+import { coverChoices, loadCovers } from './email-covers.ts';
 import type { emailMedia } from './email-media.ts';
 import { z } from 'zod';
-import { bookingCove, bookingEmailHtml, bookingHeader } from './booking-email.ts';
+import { bookingEmailHtml, bookingImages } from './booking-email.ts';
 import type { Communication } from './communications.ts';
 
 export function configuredMailbox(value?: string) {
@@ -18,30 +18,27 @@ export async function sendTestConfirmation(message: Communication, key: string |
     return { status: 'failed', reason: 'Invalid test destination or status.' };
   }
   try {
-    const attachments = [bookingHeader];
+    const images = [...bookingImages];
     const covers: (string | undefined)[] = [];
     if (media) {
       // A missing or slow thumbnail must not delay the booking confirmation indefinitely.
-      const ids = emailCovers(message, media.rooms);
+      const choices = coverChoices(message, media.rooms);
       const timeout = AbortSignal.timeout(3000);
       const deadline = new Promise<undefined>(resolve => timeout.addEventListener('abort', () => resolve(undefined), { once: true }));
-      await Promise.all(ids.map(async (id, index) => {
-        if (!id) return;
-        try {
-          const bytes = await Promise.race([media.thumbnail(id), deadline]);
-          if (!bytes?.length) return;
-          const cid = 'room-' + index;
-          attachments.push({ filename: cid + '.webp', content_id: cid, content: Buffer.from(bytes).toString('base64') });
-          covers[index] = 'cid:' + cid;
-        } catch { /* Keep the room name and quantity without a broken image. */ }
-      }));
-      covers.length = ids.length;
+      const photos = await loadCovers(choices, id => Promise.race([media.thumbnail(id), deadline]), timeout);
+      photos.forEach((bytes, index) => {
+        if (!bytes?.length) return;
+        const cid = 'room-' + index;
+        images.push({ filename: cid + '.webp', content_id: cid, content: Buffer.from(bytes).toString('base64') });
+        covers[index] = 'cid:' + cid;
+      });
+      covers.length = photos.length;
     }
     const manageUrl = message.body.includes('Manage Booking') && typeof Deno !== 'undefined'
       ? new URL('/manage-booking/', Deno.env.get('DEMO_WEBSITE_ORIGIN') ?? 'http://localhost:4321').href
       : undefined;
     const html = bookingEmailHtml(message, 'email', covers, manageUrl);
-    if (html.includes(`src="cid:${bookingCove.content_id}"`)) attachments.push(bookingCove);
+    const attachments = images.filter(image => html.includes(`src="cid:${image.content_id}"`));
     const response = await request('https://api.resend.com/emails', {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000),
       headers: { Authorization: 'Bearer ' + key.trim(), 'Content-Type': 'application/json',

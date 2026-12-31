@@ -1,5 +1,4 @@
 import { emailMedia, mailRooms } from '../_shared/demo/email-media.ts';
-import { guestCatalog } from '../_shared/demo/guest-catalog.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import { timingSafeEqual } from 'node:crypto';
 import { dueEmails, scheduledMessage } from '../_shared/demo/email-templates.ts';
@@ -44,7 +43,7 @@ Deno.serve(async req => {
       if (!claimed.data) continue;
       processed++;
       if (message.status === 'skipped') continue;
-      if (!media && message.rooms?.some(room => guestCatalog.has(room.id))) {
+      if (!media && message.rooms?.length) {
         media = emailMedia(admin, property, await mailRooms(admin, property));
       }
       const outcome = await sendTestConfirmation(message, apiKey, mailbox, fetch, media);

@@ -19,13 +19,15 @@ let refuseMail=false;
 const sessions=new Map<string,{id:string;attributes:{status:string;reference_number:string;checkout_url:string;payments:unknown[]}}>();
 
 // Capture the outgoing demo messages locally so tests can follow the actual private link.
-const mail: { to: string[]; text: string }[] = [];
+const mail: { to: string[]; text: string; inlineImages:string[] }[] = [];
 const localFetch = globalThis.fetch;
 globalThis.fetch = (async (input, init) => {
   if (input === 'https://api.resend.com/emails') {
     if(refuseMail){refuseMail=false;return new Response(null,{status:429});}
-    const { to, text } = JSON.parse(String(init?.body));
-    mail.push({ to, text });
+    const { to, text, html, attachments } = JSON.parse(String(init?.body));
+    const inlineImages = attachments.filter((file: {content_id:string;content:string}) =>
+      file.content && html.includes(`src="cid:${file.content_id}"`)).map((file: {content_id:string}) => file.content_id);
+    mail.push({ to, text, inlineImages });
     return Response.json({ id: crypto.randomUUID() });
   }
   if(typeof input==='string'&&input.startsWith('https://api.paymongo.com/')){

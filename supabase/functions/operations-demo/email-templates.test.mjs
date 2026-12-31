@@ -4,7 +4,8 @@ import { dueEmails, sampleEmail, scheduledMessage, templateKinds } from '../_sha
 import { bookingEmailHtml } from '../_shared/demo/booking-email.ts';
 import { sampleReservations } from '../_shared/demo/preview-data.ts';
 import { guestCatalog } from '../_shared/demo/guest-catalog.ts';
-import { emailCovers } from '../_shared/demo/email-covers.ts';
+import { coverChoices, emailCovers } from '../_shared/demo/email-covers.ts';
+import { recordRequest } from '../_shared/demo/requests.ts';
 import { makeConfirmation } from '../_shared/demo/communications.ts';
 import { sendTestConfirmation } from '../_shared/demo/resend.ts';
 
@@ -121,10 +122,56 @@ test('stay templates preview published room covers with quantities and escaped n
     assert.match(html, /Beach Cottage/);
   }
   const message = scheduledMessage('arrival', chosen, created);
-  assert.deepEqual(emailCovers(message, spaces), [cottage.photoIds[0], villa.photoIds[0]]);
-  assert.deepEqual(emailCovers({body:message.body}, spaces), [cottage.photoIds[0], villa.photoIds[0]]);
-  assert.deepEqual(emailCovers(message, [{...villa, facility:true}, {...cottage,id:'other'}]), [undefined, undefined]);
-  assert.deepEqual(emailCovers(message, [{...cottage,name:'Renamed'}]), [cottage.photoIds[0], undefined]);
+  assert.deepEqual(coverChoices(message, spaces), [cottage.photoIds, villa.photoIds]);
+  assert.deepEqual(coverChoices({body:message.body}, spaces), [cottage.photoIds, villa.photoIds]);
+  assert.deepEqual(coverChoices(message, [{...villa, facility:true}, {...cottage,id:'other'}]), [[], []]);
+  assert.deepEqual(coverChoices(message, [{...cottage,name:'Renamed'}]), [cottage.photoIds, []]);
+});
+
+test('previously saved date ranges still display matching thumbnails and scheduled times', () => {
+  const body = 'Maayong adlaw!\n\nYour stay\n\nBooking reference: OLD-01\n2 × Beach Cottage, 1 × Villa & Spa\n' +
+    'May 6, 2027 at 2:00 PM – May 8, 2027 at 12:00 PM\nGuests: 4';
+  const message = { subject:'Upcoming stay · OLD-01', kind:'upcoming', body };
+  const ids = emailCovers(message, spaces);
+  assert.deepEqual(ids, [cottage.photoIds[0],villa.photoIds[0]]);
+  const html = bookingEmailHtml(message,'email',ids.map(id=>'cid:'+id));
+  assert.ok(ids.every(id=>html.includes('cid:'+id)));
+  assert.match(html,/2:00 PM.*12:00 PM.*4 guests/s);
+  assert.deepEqual(emailCovers(message,[...spaces,{...villa,id:'ambiguous'}]),[cottage.photoIds[0],undefined]);
+});
+
+test('all templates embed exactly the preview images in outgoing messages, including offline samples', async () => {
+  for (const kind of templateKinds) {
+    const message = sampleEmail(kind, day, crypto.randomUUID());
+    const preview = bookingEmailHtml(message, 'preview');
+    const mailbox = 'test@example.test';
+    let payload;
+    await sendTestConfirmation({ ...message, testRecipient: mailbox, status: 'pending' }, 'test', mailbox,
+      async (_, options) => {
+        payload = JSON.parse(options.body);
+        return Response.json({id:'test'});
+      });
+    const sources = [...payload.html.matchAll(/src="cid:([^"]+)"/g)].map(match => match[1]);
+    assert.deepEqual(sources, payload.attachments.map(image => image.content_id), kind);
+    assert.equal(sources.length, kind === 'access' ? 2 : 4, kind);
+    for (const {content} of payload.attachments) assert.ok(preview.includes(content));
+    assert.doesNotMatch(payload.html, /data:image|storage\/v1/);
+    if (kind !== 'access') {
+      assert.match(payload.html, /\d guests/);
+      assert.doesNotMatch(bookingEmailHtml({...message, guestId:'real'}), /cid:sample-/);
+    }
+  }
+});
+
+test('a change or cancellation decision illustrates the booked rooms, even after a rename', () => {
+  for (const type of ['modify', 'cancel']) {
+    const {communication} = recordRequest(chosen, {type, status:'declined', response:'Keep <existing> stay.'}, 'Staff');
+    assert.deepEqual(coverChoices(communication, [villa, {...cottage,name:'New'}]), [cottage.photoIds,villa.photoIds]);
+    const html = bookingEmailHtml(communication, 'preview', ['data:image/webp;base64,AAA','data:image/webp;base64,BBB']);
+    assert.match(html,/request · declined/);
+    assert.match(html,/AAA.*Beach Cottage.*BBB.*Villa &amp; Spa/s);
+    assert.match(html,/Keep &lt;existing&gt; stay/);
+  }
 });
 
 test('email attaches only selected covers, once per room type, tolerating a failed download', async () => {
@@ -137,10 +184,10 @@ test('email attaches only selected covers, once per room type, tolerating a fail
     return Response.json({ id:'sent' });
   }, { rooms:spaces, thumbnail:async id => {
     downloads.push(id);
-    if (id === villa.photoIds[0]) throw Error('missing');
+    if (villa.photoIds.includes(id)) throw Error('missing');
     return new Uint8Array([1,2,3]);
   }});
-  assert.deepEqual(downloads, [cottage.photoIds[0],villa.photoIds[0]]);
+  assert.deepEqual(downloads, [cottage.photoIds[0],...villa.photoIds]);
   assert.match(body.html, /cid:room-0[^]*Beach Cottage[^]*× 2[^]*Villa &amp; Spa/);
   assert.doesNotMatch(body.html, /cid:room-1|https:|storage\/v1/);
   assert.deepEqual(body.attachments.filter(a=>a.content_id.startsWith('room-')).map(a=>a.content), ['AQID']);

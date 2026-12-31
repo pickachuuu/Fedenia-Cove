@@ -14,6 +14,11 @@ const pending = { ...booked, status: 'pending' as const, deposits: [], holdUntil
 const mailbox = 'test@example.test';
 const property = crypto.randomUUID();
 const provider = crypto.randomUUID();
+const photo = crypto.randomUUID();
+const published = {
+  id: crypto.randomUUID(), name: 'New villa', website: { published:true }, nightlyPrice: 500000,
+  physical: [{id:crypto.randomUUID(),name:'101'}], photoIds:[crypto.randomUUID(), photo],
+};
 
 let handler: Handler | undefined;
 async function sandbox(run: (ctx: ReturnType<typeof harness>) => Promise<void>) {
@@ -42,7 +47,7 @@ function harness() {
     BOOKING_TEST_RECIPIENT: mailbox, RESEND_BOOKINGS_API_KEY: 'mock-provider',
   };
   const claimed = new Map<string, Communication>();
-  const sent: { to: string[]; tags: { value: string }[]; subject: string; html: string }[] = [];
+  const sent: { to: string[]; tags: { value: string }[]; subject: string; html: string; attachments: {content_id:string}[] }[] = [];
   const finished: { p_id: string; p_result: { status: string; providerId?: string } }[] = [];
   const unexpected: string[] = [];
   const ctx = {
@@ -58,6 +63,12 @@ function harness() {
     fetch: async (target: RequestInfo | URL, init?: RequestInit) => {
       ctx.calls++;
       const req = new Request(target, init);
+      const root = 'https://db.example.test/storage/v1/object/resort-media/' + property + '/spaces/';
+      if (req.url === root + published.photoIds[0] + '/thumbnail.webp') return Response.json({}, {status:404});
+      if (req.url === root + photo + '/thumbnail.webp') {
+        const frame = Uint8Array.from(atob('UklGRjoAAABXRUJQVlA4IC4AAACQAQCdASoEAAMAAUAmJaACdLoAA5gA/vtV4/+lwf/S4P/pcH/pcH8bss4bpAAA'), c=>c.charCodeAt(0));
+        return new Response(frame, {headers:{'Content-Type':'image/webp'}});
+      }
       const body = await req.json();
       if (req.url === 'https://api.resend.com/emails') {
         sent.push(body);
@@ -66,6 +77,8 @@ function harness() {
       if (body.p_property_id !== property) unexpected.push('wrong property');
       const prefix = 'https://db.example.test/rest/v1/rpc/';
       switch (req.url) {
+        case prefix + 'read_operations_demo':
+          return Response.json({rooms:[published]});
         case prefix + 'demo_email_candidates':
           return Response.json(ctx.bookings.map(booking => ({ booking, excluded: ctx.excluded })));
         case prefix + 'claim_demo_email': {
@@ -95,13 +108,13 @@ Deno.test('scheduler rejects unauthorized runs and invalid destinations before a
   assert.equal(ctx.calls, 0);
 }));
 
-Deno.test('scheduler runs all seven notices through the real dispatcher and tracks one outcome per claim', () => sandbox(async ctx => {
+Deno.test('all seven notices use the next available photo of a newly published room and track one outcome per claim', () => sandbox(async ctx => {
   ctx.bookings = [
     { ...pending, emailScheduleStartedAt: offset(-0.5) }, pending, { ...pending, holdUntil: offset(-1) },
     booked, { ...booked, arrival: '2027-01-02' }, { ...booked, checkedOutAt: offset(-1) },
     { ...booked, checkedOutAt: offset(-24) }, { ...booked, status: 'cancelled' as const },
     { ...booked, checkedInAt: offset(-1) }, { ...booked, emailScheduleStartedAt: undefined },
-  ].map((b, i) => ({ ...b, reference: 'QA-' + i }));
+  ].map((b, i) => ({ ...b, reference: 'QA-' + i, units:[{...b.units[0],type:published.id,name:published.name}] }));
   const responses = await Promise.all([ctx.invoke(), ctx.invoke()]);
   assert.ok(responses.every(r => r.status === 200));
   const messages = [...ctx.claimed.values()];
@@ -113,6 +126,8 @@ Deno.test('scheduler runs all seven notices through the real dispatcher and trac
     assert.deepEqual(mail?.to, [mailbox]);
     assert.equal(mail?.subject, '[TEST] ' + m.subject);
     assert.ok(mail?.html.includes(m.reference));
+    assert.ok(mail.html.includes('src="cid:room-0"'));
+    assert.ok(mail.attachments.some(file => file.content_id === 'room-0'));
     assert.deepEqual(ctx.finished.find(f => f.p_id === m.id)?.p_result, { status: 'accepted', providerId: provider });
   }
 }));

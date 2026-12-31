@@ -4,10 +4,32 @@ import header from './booking-header.json' with { type: 'json' };
 
 // Email-safe PNG export of apps/website/src/assets/folio-cove.svg.
 import cove from './booking-cove.json' with { type: 'json' };
+// Byte-for-byte copies of the website's booking-concepts/{villa,room}-1-thumb.webp.
+// Static imports keep the fictional gallery available in both Next and Supabase.
+import samples from './booking-samples.json' with { type: 'json' };
 
 export const bookingCove = { filename: 'booking-cove.png', content_id: 'booking-cove', content: cove.png };
 export const bookingHeader = { filename: 'booking-header.jpg', content_id: 'booking-header', content: header.jpeg };
-type Content = Pick<Communication, 'subject' | 'body' | 'kind' | 'rooms'>;
+const sampleVilla = { filename: 'sample-villa.webp', content_id: 'sample-villa', content: samples.villa };
+const sampleRoom = { filename: 'sample-room.webp', content_id: 'sample-room', content: samples.room };
+export const bookingImages = [bookingHeader, bookingCove, sampleVilla, sampleRoom];
+type Content = Pick<Communication, 'subject' | 'body' | 'kind' | 'rooms'> & Partial<Pick<Communication, 'guestId'>>;
+type Mode = 'email' | 'preview';
+
+function inlineImage(image: typeof bookingHeader, mode: Mode) {
+  const format = image.filename.split('.').pop();
+  return mode === 'preview' ? 'data:image/' + (format === 'jpg' ? 'jpeg' : format) + ';base64,' + image.content
+    : 'cid:' + image.content_id;
+}
+
+function roomImages(message: Content, mode: Mode, covers: (string | undefined)[]) {
+  if (message.guestId !== 'sample' || !message.rooms) return covers;
+  return message.rooms.map(({ id, name }, index) => {
+    if (covers[index]) return covers[index];
+    if (id === 'villa' && name === 'Sample Cove Villa') return inlineImage(sampleVilla, mode);
+    if (id === 'guest-room' && name === 'Sample Guest Room') return inlineImage(sampleRoom, mode);
+  });
+}
 
 const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, key => entities[key]);
@@ -54,7 +76,7 @@ function detailRow(label: string, value: string, emphasis = false) {
 }
 
 function ticket(title: string, reference: string, illustration: string, content: string) {
-  return `<div style="overflow-wrap:anywhere;margin:22px 0 24px;border:1px solid #e3edf5;border-radius:16px 16px 0 0;background:white;box-shadow:0 8px 24px rgba(16,56,95,.10)">
+  return `<div style="overflow-wrap:anywhere;margin:22px 0 24px;border:1px solid #dbe5ef;border-radius:16px;overflow:hidden;background:white;box-shadow:0 6px 18px rgba(16,56,95,.08)">
     ${table}<tr>
       <td bgcolor="#1256a0" style="border-radius:15px 0 0 0;padding:14px 0 14px 16px;color:white">
         <h2 style="margin:0 0 4px;font:normal 26px/1.15 Georgia,serif">${escapeHtml(title)}</h2>
@@ -105,14 +127,15 @@ function staySummary(text: string, illustration: string, covers: (string | undef
   const extra = lines.filter(line => !line.includes(' – ') && !/^(?:Original )?(?:arrival|departure): /i.test(line));
   if (extra.some(line => !line.includes(': '))) return;
   const units = rooms.replace(/^Accommodation: /, '').split(/, (?=\d+ × )/);
+  const hasPhotos = covers.length === units.length && covers.some(Boolean);
   const unitRows = units.map((unit, index) => {
-    const src = covers.length === units.length && covers[index];
-    const photo = src ? `<td width="66" valign="middle" style="padding:8px 0">
-      <img src="${escapeHtml(src)}" width="54" height="68" alt="" style="display:block;width:54px;height:68px;object-fit:cover;border-radius:27px 27px 4px 4px">
+    const src = covers[index];
+    const photo = hasPhotos ? `<td width="88" valign="middle" style="padding:8px 0">
+      ${src ? `<img src="${escapeHtml(src)}" width="76" height="57" alt="" style="display:block;width:76px;height:57px;object-fit:cover;border-radius:8px;border:0">` : ''}
     </td>` : '';
     const group = unit.match(/^(\d+) × (.+)$/);
-    return `<tr>${photo}<td ${!photo && covers.some(Boolean) && covers.length === units.length ? 'colspan="2"' : ''} style="padding:8px 8px 8px 0;font-weight:bold">${escapeHtml(group?.[2] ?? unit)}</td>
-      <td width="48" align="right" valign="middle" style="padding:3px 0">${group ? '× ' + group[1] : ''}</td></tr>`;
+    return `<tr>${photo}<td valign="middle" style="padding:8px 4px 8px 0;font-weight:bold">${escapeHtml(group?.[2] ?? unit)}</td>
+      <td width="36" align="right" valign="middle" style="padding:3px 0">${group ? '× ' + group[1] : ''}</td></tr>`;
   }).join('');
   const guests = extra.find(line => /^Guests: \d+$/.test(line));
   const count = guests?.slice('Guests: '.length);
@@ -129,7 +152,7 @@ function staySummary(text: string, illustration: string, covers: (string | undef
         ${table}${unitRows}</table>
       </div>
     </div>
-    ${fields ? slip(fields) : ''}${payment ?? ''}`);
+    ${fields || payment ? slip(fields + (payment ?? '')) : ''}`);
 }
 
 function slip(rows: string) {
@@ -140,23 +163,23 @@ function slip(rows: string) {
 function paymentSummary(text: string) {
   const match = text.match(/^Total: (.+)\nPaid: (.+)\n(Balance|Overpayment): (.+)$/);
   if (!match) return;
-  return slip(`<tr><td colspan="2" style="padding-bottom:8px;font:normal 21px/1.3 Georgia,serif">Payment summary</td></tr>
+  return `<tr><td colspan="2" style="padding:4px 0 8px;font:normal 21px/1.3 Georgia,serif">Payment summary</td></tr>
     ${detailRow('Total', match[1])}${detailRow('Paid', match[2])}
     <tr><td colspan="2" height="7" style="font-size:0;line-height:0">&nbsp;</td></tr>
-    ${detailRow(match[3], match[4], true)}`);
+    ${detailRow(match[3], match[4], true)}`;
 }
 
 // Render the saved snapshot, so a later change to guest details cannot rewrite history.
-export function bookingEmailHtml(message: Content, mode: 'email' | 'preview' = 'email', covers: (string | undefined)[] = [], manageUrl?: string) {
-  const src = mode === 'preview' ? 'data:image/jpeg;base64,' + header.jpeg : 'cid:' + bookingHeader.content_id;
-  const illustration = mode === 'preview' ? 'data:image/png;base64,' + cove.png : 'cid:' + bookingCove.content_id;
+export function bookingEmailHtml(message: Content, mode: Mode = 'email', covers: (string | undefined)[] = [], manageUrl?: string) {
+  const src = inlineImage(bookingHeader, mode);
+  const illustration = inlineImage(bookingCove, mode);
   const blocks = message.body.split('\n\n');
   if (blocks.length === 2 && privateLink.test(blocks[1])) blocks.unshift('');
   const payment = blocks[3] && paymentSummary(blocks[3]);
-  const stay = blocks[2] && staySummary(blocks[2], illustration, covers, payment);
+  const stay = blocks[2] && staySummary(blocks[2], illustration, roomImages(message, mode, covers), payment);
   // Older private links predate the dedicated template kind.
   const access = message.kind === 'access' || privateLink.test(blocks[2]);
-  const request = message.kind === 'update' && /^(Change|Cancellation) request · /.test(blocks[0]) &&
+  const request = message.kind === 'update' && /^(?:(Change|Cancellation) request · |Checkout payment )/.test(blocks[0]) &&
     blocks[1]?.startsWith('Booking ');
   const paragraphs = blocks.map((text, index) => {
     if (access && blocks.length >= 3) {
@@ -169,7 +192,7 @@ export function bookingEmailHtml(message: Content, mode: 'email' | 'preview' = '
         `<div style="padding:16px;font-weight:bold">${escapeHtml(text)}</div>`);
     }
     if (index === 2 && stay) return stay;
-    if (index === 3 && payment) return stay ? '' : payment;
+    if (index === 3 && payment) return stay ? '' : slip(payment);
     if (text === 'Manage Booking on the resort website using your booking reference and email.' ||
         text === 'Open Manage Booking on the resort website to review your reservation.') {
       return `<p style="margin:0 0 16px">${escapeHtml(text)}</p>` +
@@ -182,7 +205,7 @@ export function bookingEmailHtml(message: Content, mode: 'email' | 'preview' = '
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(message.subject)}</title></head>
 <body style="margin:0;background:#f4f7fa;color:#102c48;font:15px/1.55 Arial,sans-serif">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center">
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:white;text-align:left">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;max-width:560px;background:white;text-align:left;overflow-wrap:anywhere">
 <tr><td style="padding:0;background:#1256a0"><img src="${src}" width="560" alt="Fedenia Cove" style="display:block;width:100%;max-width:560px;height:auto;border:0;color:white;font:bold 18px/48px Arial,sans-serif;text-align:center"></td></tr>
 <tr><td style="padding:22px 4% 4px">
 <p style="margin:0;color:#496075;font-size:13px">Test email · Sample booking only</p>

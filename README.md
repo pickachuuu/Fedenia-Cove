@@ -81,7 +81,9 @@ With the Edge Function secrets `RESEND_BOOKINGS_API_KEY` and `BOOKING_TEST_RECIP
 
 Apply the email migrations before deploying `operations-demo` and `booking-delivery`. A test is submitted only after the booking is saved. Accepted means Resend returned an email ID. It does not verify delivery to a human inbox. For pending or unverified attempts, check the Resend logs before intentionally sending another test. A failed email does not cancel a reservation.
 
-Resort admins can use **Settings → Email templates** to preview 13 fictional examples, send tests to the configured inbox, check the most recent result for each template and pause individual schedules. Template tests have a separate log. Payment, payment failure and refund examples are test-only. No payment processor is connected.
+Resort admins can use **Settings → Email templates** to preview 14 fictional examples, send tests to the configured inbox, check the most recent result for each template and pause individual schedules. Template tests have a separate log. Payment, payment failure and refund examples are test-only.
+
+Booking emails and previews share the same design. The gallery uses published overnight listings when available and includes two website photos for the fictional sample rooms. For a reservation, each thumbnail comes from the matching published accommodation. If a photo is unavailable, the next photo from that listing is tried. The room name and quantity remain visible even without an image. Private access emails show only the resort branding, reference and link instructions.
 
 Deploy `booking-schedule` with the JWT configuration in `supabase/config.toml`. Store a random bearer token as both the Edge secret `BOOKING_SCHEDULE_KEY` and the Vault secret `fedenia_booking_schedule_key`. Store the Supabase project URL without a trailing slash in Vault as `fedenia_booking_url`. The scheduler runs every five minutes for new shared demo reservations only. It claims each message once per booking and rechecks the reservation and schedule before sending. Check communication history for failures before retrying. Temporary workspaces do not run background jobs.
 

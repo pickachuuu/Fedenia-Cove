@@ -4,6 +4,7 @@ import { demoCatalog } from '../demo/commerce.ts';
 import type { Reservation } from '../demo/preview-data.ts';
 import type { Communication } from '../demo/communications.ts';
 import { configuredMailbox, sendTestConfirmation } from '../demo/resend.ts';
+import { emailMedia, mailRooms } from '../demo/email-media.ts';
 import { api, charges, configuration, hostedUrl, session, type Config, type EventData } from './provider.ts';
 
 export type Attempt = {
@@ -175,11 +176,15 @@ export class Payments {
   }
   async deliver() {
     const rows = await this.store<{ message: Communication; tries: number }[]>('mail');
+    const media = rows.some(row => row.message.rooms?.length)
+      ? emailMedia(this.admin, this.property, await mailRooms(this.admin, this.property)) : undefined;
     for (const { message, tries } of rows) {
       const outcome = await sendTestConfirmation(
         message,
         Deno.env.get('RESEND_BOOKINGS_API_KEY'),
-        configuredMailbox(Deno.env.get('BOOKING_TEST_RECIPIENT'))
+        configuredMailbox(Deno.env.get('BOOKING_TEST_RECIPIENT')),
+        fetch,
+        media
       );
       if (tries < 6 && (outcome.status === 'unknown' || (outcome.status === 'failed' && outcome.retryable))) continue;
       await this.store('delivered', { id: message.id, outcome });

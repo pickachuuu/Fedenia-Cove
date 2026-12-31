@@ -8,6 +8,8 @@ export async function paymentFixture(t, identity = {}) {
   const db = await systemFixture(t, { ...identity, payments: true });
   const { origin, pool, property, admin } = db;
   const [[id, slug]] = guestCatalog;
+  const photo = crypto.randomUUID();
+  db.concepts.set(photo, slug + '/1');
   const visit = { kind: 'day', start: 480, end: 1020 };
   const rates = [
     { kind: 'overnight', start: 840, end: 720, price: 500000 },
@@ -17,6 +19,7 @@ export async function paymentFixture(t, identity = {}) {
     {
       id,
       name: 'Suite',
+      photoIds: [photo],
       capacity: 2,
       physical: [
         { id: '101', name: '101' },

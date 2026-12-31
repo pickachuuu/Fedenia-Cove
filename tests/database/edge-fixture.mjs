@@ -26,10 +26,11 @@ export async function edgeFixture(t, { user=crypto.randomUUID(), token='qa-sessi
       res.writeHead(status,{'Content-Type':'application/json'});
       res.end(JSON.stringify(out));
     };
-    if (path === '/functions/v1/guest-photo' && concepts.size) {
+    const thumbnail = path.match(/^\/storage\/v1\/object\/resort-media\/([^/]+)\/spaces\/([^/]+)\/thumbnail\.webp$/);
+    if (concepts.size && (path === '/functions/v1/guest-photo' || thumbnail?.[1] === property)) {
       const params = new URL(req.url, 'http://localhost').searchParams;
-      const photo = concepts.get(params.get('id'));
-      const size = params.get('size');
+      const photo = concepts.get(thumbnail ? thumbnail[2] : params.get('id'));
+      const size = thumbnail ? 'thumbnail' : params.get('size');
       if (!photo || !['card','thumbnail','gallery'].includes(size)) return reply({},404);
       try {
         const image = await readFile('apps/website/public/booking-concepts/' + photo + '-' + size + '.webp');

@@ -75,7 +75,11 @@ test('signed PayMongo checkout, combined allocation, admin refunds and review', 
   const data = await snapshot();
   assert.deepEqual(data.reservations.map((r) => r.deposits[0].amount).sort(), [100000, 250000]);
   assert.equal(data.communications.length, 2);
-  assert.equal((await (await fetch(origin + '/test-mail')).json()).length, 2);
+  const confirmations = await (await fetch(origin + '/test-mail')).json();
+  assert.equal(confirmations.length, 2);
+  for (const message of confirmations) {
+    assert.deepEqual(message.inlineImages, ['booking-header','booking-cove','room-0']);
+  }
   const report = await staff();
   assert.equal(report.payments.length, 1);
   assert.equal(report.payments[0].net, 349000);

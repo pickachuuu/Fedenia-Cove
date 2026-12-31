@@ -1,6 +1,7 @@
 import { isActivity, unavailablePromotion } from './commerce.ts';
 import {
   amountReceived,
+  accommodationGroups,
   begins, ends,
   localMinute,
   needsCancellationReview,
@@ -20,7 +21,7 @@ import {
 import { listedId, publicId } from './guest-catalog.ts';
 import type { ReservationDraft, WorkspaceState } from './workspace.ts';
 import type { DemoChange } from './commands.ts';
-import type { Communication } from './communications.ts';
+import { bookingDetails, type Communication } from './communications.ts';
 import { reservationNotification } from './reservation-notifications.ts';
 
 export type BookingState = { rooms: AccommodationType[]; policy?: ResortPolicy; reservations: Reservation[] };
@@ -257,6 +258,7 @@ export function recordRequest(r: Reservation, q: GuestRequest, actor: string, at
   };
   const notification = { ...reservationNotification(booking, { kind: 'request', at }), title: message };
   const communication: Communication = {
+    rooms: r.wholeResort || q.type === 'checkout' ? undefined : accommodationGroups(r.units),
     id: crypto.randomUUID(),
     reference: r.reference,
     guestId: r.guestId!,
@@ -268,8 +270,10 @@ export function recordRequest(r: Reservation, q: GuestRequest, actor: string, at
     status: 'simulated',
     subject: message + ' · ' + r.reference,
     body: [
-      message,
-      'Booking ' + r.reference,
+      // A payment under review must never look like a confirmed stay.
+      ...(q.type === 'checkout' ? [message, 'Booking ' + r.reference] : [
+        'Maayong adlaw, ' + r.guest.name + '!', message, bookingDetails(r, r.status === 'cancelled'),
+      ]),
       q.response,
       q.status === 'awaiting_payment' ? 'Open Manage Booking to check availability and pay the additional deposit. Your original stay remains confirmed until payment.' : '',
       q.status === 'paying' && q.payment ? 'Payment due ' + formatMoney(q.payment.amount) + '. Hold ends ' + q.payment.until + '.' : '',

@@ -49,10 +49,23 @@ function stayDetails(reservation: Reservation) {
   };
 }
 
+// Keep this section identical in every new stay email and in its saved plain-text copy.
+export function bookingDetails(reservation: Reservation, original = false) {
+  const details = stayDetails(reservation);
+  return [
+    'Booking reference: ' + reservation.reference,
+    'Accommodation: ' + details.Accommodation,
+    'Guests: ' + details.Guests,
+    (original ? 'Original arrival: ' : 'Arrival: ') + details.Arrival,
+    (original ? 'Original departure: ' : 'Departure: ') + details.Departure,
+    ...(!original && reservation.schedule?.kind === 'day' && reservation.expectedArrivalMinutes != null
+      ? ['Expected arrival: ' + formatArrivalTime(reservation.expectedArrivalMinutes)] : []),
+  ].join('\n');
+}
+
 export function confirmationContent(reservation: Reservation, changes?: string[]) {
   const { guest, reference, total } = reservation;
   const paid = amountReceived(reservation);
-  const details = stayDetails(reservation);
   return {
     rooms: reservation.wholeResort ? undefined : accommodationGroups(reservation.units),
     recipient: guest.email.trim(),
@@ -61,17 +74,9 @@ export function confirmationContent(reservation: Reservation, changes?: string[]
       `Maayong adlaw, ${guest.name}!`,
       changes ? 'Your reservation at Fedenia Cove is still confirmed. Here’s what changed:\n' + changes.join('\n')
         : 'Your reservation at Fedenia Cove is confirmed.',
+      bookingDetails(reservation),
       [
-        `Booking reference: ${reference}`,
-        `Accommodation: ${details.Accommodation}`,
-        `Guests: ${details.Guests}`,
-        `Arrival: ${details.Arrival}`,
-        `Departure: ${details.Departure}`,
-        ...(reservation.schedule?.kind === 'day' && reservation.expectedArrivalMinutes !== undefined
-          ? ['Expected arrival: ' + formatArrivalTime(reservation.expectedArrivalMinutes)] : []),
-      ].join('\n'),
-      [
-        `Total: ${details.Total}`,
+        `Total: ${formatMoney(total)}`,
         `Paid: ${formatMoney(paid)}`,
         paid > total ? `Overpayment: ${formatMoney(paid - total)}` : `Balance: ${formatMoney(total - paid)}`,
       ].join('\n'),
@@ -92,17 +97,10 @@ export function bookingCancellation(reservation: Reservation, actor: string): Co
     kind: 'cancellation', origin: 'automatic', recipient, subject: 'Booking cancellation · ' + reference,
   } as const;
   try {
-    const details = stayDetails(reservation);
     const body = [
       `Maayong adlaw, ${guest.name}!`,
       'Your reservation at Fedenia Cove has been cancelled.',
-      [
-        `Booking reference: ${reference}`,
-        `Accommodation: ${details.Accommodation}`,
-        `Guests: ${details.Guests}`,
-        `Original arrival: ${details.Arrival}`,
-        `Original departure: ${details.Departure}`,
-      ].join('\n'),
+      bookingDetails(reservation, true),
       'If you have questions about this cancellation, please contact Fedenia Cove and include your booking reference.',
     ].join('\n\n');
     return { ...attempt, rooms: reservation.wholeResort ? undefined : accommodationGroups(reservation.units), body, status: address.safeParse(recipient).success ? 'simulated' : 'skipped' };
